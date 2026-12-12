@@ -69,7 +69,7 @@
     if (!key) return "guest";
     var override = read("dollarama-preview-role-overrides", {})[key];
     if (override) return override;
-    if (key === "admin@dollarama.com") return "admin";
+    if (key === String((SITE.ownerEmail || "")).toLowerCase()) return "admin";
     if (key === "seller@dollarama.com") return "seller";
     var application = read("dollarama-preview-seller-application", null);
     if (application && application.status === "approved" && String(application.email).toLowerCase() === key) return "seller";

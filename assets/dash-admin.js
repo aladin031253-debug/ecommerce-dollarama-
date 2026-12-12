@@ -14,6 +14,8 @@
   var write = D.write;
 
   var STATE_KEY = "dollarama-preview-admin-state";
+  var GATE_KEY = "dollarama-admin-gate";
+  var GATE_HASH = "c821582b2be1c841675b1ef71f6ff1e093f14278a7d5e28da51aae217789fcc3";
   var APPLICATION_KEY = "dollarama-preview-seller-application";
   var TICKETS_KEY = "dollarama-preview-tickets";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
@@ -154,6 +156,13 @@
     var override = roleOverrides[String(account.email).toLowerCase()];
     if (override) account.role = override;
   });
+  var ownerEmail = String((D.SITE && D.SITE.ownerEmail) || "").toLowerCase();
+  state.customers.forEach(function (account) {
+    if (String(account.email).toLowerCase() === ownerEmail) {
+      account.role = "admin";
+      account.owner = true;
+    }
+  });
   write(STATE_KEY, state);
   function save() { write(STATE_KEY, state); }
   function log(action, entity) {
@@ -239,7 +248,8 @@
       var adminCount = customers.filter(function (user) { return user.role === "admin"; }).length;
       var suspendedCount = customers.filter(function (user) { return user.status !== "active"; }).length;
       var sessionEmail = (read(D.keys.user, null) || {}).email || "";
-      return '<div class="panel"><div class="panel-head"><h2>Users &amp; customers</h2><p>' + customers.length + " accounts registered in this browser</p></div>" +
+      return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts registered in this browser</p></div>" +
+        (D.currentRole() === "admin" && D.currentUser() ? '<button type="button" class="btn btn-outline btn-sm" id="keep-only-me">Keep only my account</button>' : "") + "</div>" +
         '<div class="stat-grid" style="margin-bottom:.7rem">' +
           [["Customers", customerCount, "users"], ["Sellers", sellerCount, "store"], ["Admins", adminCount, "shield"], ["Suspended", suspendedCount, "ban"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
@@ -257,7 +267,7 @@
         customers.map(function (user) {
           var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
           return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "")).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
-            '<td><span class="cell-main">' + esc(user.name) + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
+            '<td><span class="cell-main">' + esc(user.name) + (user.owner ? ' <span class="badge badge-dark">Owner</span>' : "") + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
             "<td>" + badge(user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
               (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
             "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
@@ -585,6 +595,32 @@
           renderPanel("customers");
         });
       });
+      var keepOnly = $("#keep-only-me");
+      if (keepOnly) keepOnly.addEventListener("click", function () {
+        var session = D.currentUser();
+        if (!session) return;
+        var email = String(session.email).toLowerCase();
+        if (!window.confirm("Remove every other account from this browser? Their saved carts, orders, addresses and roles will be deleted. This cannot be undone.")) return;
+        state.customers = state.customers.filter(function (item) { return String(item.email).toLowerCase() === email; });
+        write("dollarama-preview-registered-users", read("dollarama-preview-registered-users", []).filter(function (entry) {
+          return String(entry.email).toLowerCase() === email;
+        }));
+        var overrides = read("dollarama-preview-role-overrides", {});
+        Object.keys(overrides).forEach(function (key) { if (key !== email) delete overrides[key]; });
+        write("dollarama-preview-role-overrides", overrides);
+        Object.keys(localStorage).forEach(function (key) {
+          if (key.indexOf("dollarama-preview-") === 0 && key.indexOf("@@") !== -1 && !key.endsWith("@@" + email)) localStorage.removeItem(key);
+        });
+        state.applications = state.applications.filter(function (application) {
+          return String(application.email).toLowerCase() === email;
+        });
+        var application = read("dollarama-preview-seller-application", null);
+        if (application && String(application.email).toLowerCase() !== email) write("dollarama-preview-seller-application", null);
+        log("Removed other accounts", email);
+        save();
+        toast("Only " + session.name + "'s account remains in this browser.");
+        renderPanel("customers");
+      });
       applyUserFilters();
     }
     var productSearch = $("#admin-product-search");
@@ -796,8 +832,73 @@
     });
   }
 
+  async function sha256Hex(text) {
+    if (!(window.crypto && window.crypto.subtle)) return null;
+    var data = new TextEncoder().encode(text);
+    var digest = await window.crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(digest)).map(function (byte) {
+      return byte.toString(16).padStart(2, "0");
+    }).join("");
+  }
+
+  function renderGate() {
+    var mount = $("#admin-content");
+    if (!mount) return;
+    var session = D.currentUser();
+    var role = D.currentRole();
+    mount.innerHTML =
+      '<div class="auth-shell" style="max-width:64rem;margin:1.2rem auto">' +
+        '<section class="auth-card">' +
+          '<span class="admin-gate-icon">' + icon("lock", 22) + "</span>" +
+          '<p class="eyebrow" style="margin-top:.6rem">Restricted area</p>' +
+          '<h1 class="display">Admin access</h1>' +
+          '<p>' + (session
+            ? "Signed in as <strong>" + esc(session.name) + "</strong> (" + esc(session.email) + ") · role: " + esc(role) + ". This account does not have admin access."
+            : "You are not signed in with an admin account.") + "</p>" +
+          "<p>Enter the admin password to continue, or sign in with an admin account.</p>" +
+          '<form class="auth-form" id="admin-gate-form">' +
+            '<div class="field"><label class="label" for="admin-gate-password">Admin password</label>' +
+              '<input class="input" id="admin-gate-password" type="password" autocomplete="current-password" required></div>' +
+            '<p class="small" id="admin-gate-error" style="color:var(--red)" hidden></p>' +
+            '<button class="btn btn-dark btn-block" type="submit">Unlock admin</button>' +
+          "</form>" +
+          '<p class="small muted" style="margin-top:.7rem"><a class="link-inline" href="login.html">Sign in</a> · <a class="link-inline" href="index.html">Back to the marketplace</a></p>' +
+        "</section>" +
+        '<aside class="auth-side"><p class="eyebrow">Owner note</p><h2 class="display">One gate, two ways in.</h2>' +
+          "<ul><li>An account with admin access bypasses this screen</li><li>Anyone else needs the admin password</li><li>Use “Keep only my account” after unlocking to remove test accounts from this browser</li><li>This is a client-side gate on a static site, so it deters casual access but is not server-grade security</li></ul>" +
+        "</aside>" +
+      "</div>";
+
+    var form = $("#admin-gate-form");
+    if (form) form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var field = $("#admin-gate-password");
+      var error = $("#admin-gate-error");
+      var hash = await sha256Hex(field.value);
+      if (!hash) {
+        error.hidden = false;
+        error.textContent = "This browser can't check the password here. Open the site over HTTPS or localhost.";
+        return;
+      }
+      if (hash === GATE_HASH) {
+        try { sessionStorage.setItem(GATE_KEY, "granted"); } catch (storageError) { /* private mode */ }
+        renderAdminPage();
+      } else {
+        error.hidden = false;
+        error.textContent = "That password is not correct.";
+        field.value = "";
+        field.focus();
+      }
+    });
+  }
+
   function init() {
-    if (document.body.dataset.page === "admin") renderAdminPage();
+    if (document.body.dataset.page === "admin") {
+      var granted = false;
+      try { granted = sessionStorage.getItem(GATE_KEY) === "granted"; } catch (storageError) { granted = false; }
+      if (D.currentRole() === "admin" || granted) renderAdminPage();
+      else renderGate();
+    }
     D.reveal();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

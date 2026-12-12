@@ -143,6 +143,8 @@
     if (email === "customer@dollarama.com") return "Jordan Blake";
     if (email === "seller@dollarama.com") return "NovaTech Electronics";
     if (email === "admin@dollarama.com") return "Alex Admin";
+    var owner = String((D.SITE && D.SITE.ownerEmail) || "").toLowerCase();
+    if (owner && String(email).toLowerCase() === owner) return (D.SITE.ownerName || "Owner");
     var account = D.read("dollarama-preview-registered-users", []).find(function (entry) {
       return String(entry.email).toLowerCase() === String(email).toLowerCase();
     });
@@ -262,8 +264,7 @@
       '<p class="eyebrow">Welcome back</p><h1 class="display">Sign in</h1>' +
       "<p>Your wishlist, orders and saved details are waiting.</p>" +
       '<div class="auth-demo"><button type="button" class="chip" data-demo="customer@dollarama.com">Customer</button>' +
-      '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button>' +
-      '<button type="button" class="chip" data-demo="admin@dollarama.com">Admin</button></div>' +
+      '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button></div>' +
       '<form class="auth-form" id="login-form" novalidate>' +
         '<div class="field"><label class="label" for="login-email">Email address</label><input class="input" id="login-email" type="email" autocomplete="email" required></div>' +
         '<div class="field"><label class="label" for="login-password">Password</label><input class="input" id="login-password" type="password" autocomplete="current-password" required></div>' +

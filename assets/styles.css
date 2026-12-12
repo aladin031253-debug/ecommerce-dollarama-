@@ -956,3 +956,5 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
   .admin-shortcut .btn { margin-left: 0; }
 }
 
+
+.admin-gate-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 1rem; background: var(--charcoal); color: var(--yellow); }

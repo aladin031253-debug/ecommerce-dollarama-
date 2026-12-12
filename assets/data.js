@@ -7,6 +7,8 @@ window.SITE = {
   expressShipping: 1499,
   taxRate: 0.075,
   supportEmail: "support@dollarama.example",
+  ownerEmail: "aladin031253@gmail.com",
+  ownerName: "Aladin Khan",
   countries: {
     US: { label: "United States", shipping: 599, tax: 0.075 },
     CA: { label: "Canada", shipping: 799, tax: 0.05 },
