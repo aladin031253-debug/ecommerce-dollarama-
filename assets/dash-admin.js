@@ -128,6 +128,50 @@
       date: localApplication.date, description: localApplication.description
     });
   }
+  // Registered in this browser (register page) plus the current session.
+  read("dollarama-preview-registered-users", []).forEach(function (account) {
+    var email = String(account.email || "").toLowerCase();
+    if (!email) return;
+    var existing = state.customers.find(function (user) { return String(user.email).toLowerCase() === email; });
+    if (existing) {
+      existing.name = account.name || existing.name;
+      existing.orders = Math.max(Number(existing.orders) || 0, Number(account.orders) || 0);
+      existing.spent = Math.max(Number(existing.spent) || 0, Number(account.spent) || 0);
+    } else {
+      state.customers.push(Object.assign({ store: null }, account));
+    }
+  });
+  var sessionUser = read(D.keys.user, null);
+  if (sessionUser && sessionUser.email) {
+    var sessionEmail = String(sessionUser.email).toLowerCase();
+    if (!state.customers.some(function (user) { return String(user.email).toLowerCase() === sessionEmail; })) {
+      state.customers.push({
+        id: Date.now(), name: sessionUser.name, email: sessionUser.email, role: D.roleForEmail ? D.roleForEmail(sessionUser.email) : "customer",
+        status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null
+      });
+    }
+  }
+  // Approved sellers should be visibly sellers, not customers.
+  state.applications.forEach(function (application) {
+    var email = String(application.email || "").toLowerCase();
+    var match = state.customers.find(function (user) { return String(user.email).toLowerCase() === email; });
+    if (application.status === "approved") {
+      if (match) { match.role = "seller"; match.store = application.store; match.sellerPending = null; }
+      else {
+        state.customers.push({
+          id: 8000 + Number(application.id), name: application.applicant, email: application.email,
+          role: "seller", status: "active", joined: application.date, orders: 0, spent: 0, store: application.store
+        });
+      }
+    } else if (application.status === "pending" && match) {
+      match.sellerPending = application.store;
+    }
+  });
+  var roleOverrides = read("dollarama-preview-role-overrides", {});
+  state.customers.forEach(function (account) {
+    var override = roleOverrides[String(account.email).toLowerCase()];
+    if (override) account.role = override;
+  });
   write(STATE_KEY, state);
   function save() { write(STATE_KEY, state); }
   function log(action, entity) {
@@ -137,7 +181,7 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
-    { title: "Marketplace", items: [["customers", "Customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
+    { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
     { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
     { title: "Support", items: [["support", "Support tickets", "help"]] },
@@ -206,16 +250,41 @@
     }
 
     if (id === "customers") {
-      return '<div class="panel"><div class="panel-head"><h2>Customers &amp; accounts</h2><p>' + customers.length + " accounts</p></div>" +
-        '<div class="field" style="max-width:22rem">' + icon("search", 14) + '<label class="sr-only" for="admin-user-search">Search users</label><input class="input" id="admin-user-search" placeholder="Search name or email…" style="padding-left:2.2rem"></div>' +
-        '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table" id="admin-users-table"><thead><tr><th>Account</th><th>Role</th><th>Orders</th><th>Spent</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      var customerCount = customers.filter(function (user) { return user.role === "customer"; }).length;
+      var sellerCount = customers.filter(function (user) { return user.role === "seller"; }).length;
+      var adminCount = customers.filter(function (user) { return user.role === "admin"; }).length;
+      var suspendedCount = customers.filter(function (user) { return user.status !== "active"; }).length;
+      var sessionEmail = (read(D.keys.user, null) || {}).email || "";
+      return '<div class="panel"><div class="panel-head"><h2>Users &amp; customers</h2><p>' + customers.length + " accounts registered in this browser</p></div>" +
+        '<div class="stat-grid" style="margin-bottom:.7rem">' +
+          [["Customers", customerCount, "users"], ["Sellers", sellerCount, "store"], ["Admins", adminCount, "shield"], ["Suspended", suspendedCount, "ban"]].map(function (stat) {
+            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+          }).join("") + "</div>" +
+        '<div class="field" style="max-width:24rem">' + icon("search", 14) + '<label class="sr-only" for="admin-user-search">Search users</label><input class="input" id="admin-user-search" placeholder="Search name, email or store…" style="padding-left:2.2rem"></div>' +
+        '<div class="pill-row" style="margin:.55rem 0">' +
+          '<button type="button" class="chip" data-user-role="all" aria-pressed="true">All roles</button>' +
+          '<button type="button" class="chip" data-user-role="customer" aria-pressed="false">Customers</button>' +
+          '<button type="button" class="chip" data-user-role="seller" aria-pressed="false">Sellers</button>' +
+          '<button type="button" class="chip" data-user-role="admin" aria-pressed="false">Admins</button>' +
+          '<button type="button" class="chip" data-user-status="suspended" aria-pressed="false">Suspended only</button>' +
+          '<span class="small muted" id="admin-user-shown" style="margin-left:auto"></span>' +
+        "</div>" +
+        '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>Role</th><th>Orders</th><th>Spent</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
         customers.map(function (user) {
-          return '<tr data-user-row="' + esc((user.name + " " + user.email).toLowerCase()) + '"><td><span class="cell-main">' + esc(user.name) + '</span><span class="cell-sub">' + esc(user.email) + " · joined " + formatDate(user.joined) + "</span></td>" +
-            "<td>" + badge(user.role, "badge-yellow") + "</td><td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
+          var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
+          return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "")).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
+            '<td><span class="cell-main">' + esc(user.name) + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
+            "<td>" + badge(user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
+              (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
+            "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
             "<td>" + badge(user.status, user.status === "active" ? "badge-green" : "badge-yellow") + "</td>" +
-            '<td><button type="button" class="btn btn-ghost btn-sm" data-user="' + user.id + '">' + (user.status === "active" ? "Suspend" : "Activate") + "</button></td></tr>";
+            "<td>" + formatDate(user.joined) + "</td>" +
+            '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-user-view="' + user.id + '">View</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-user-admin="' + user.id + '">' + (user.role === "admin" ? "Remove admin" : "Make admin") + "</button>" +
+              '<button type="button" class="btn btn-ghost btn-sm" data-user="' + user.id + '">' + (user.status === "active" ? "Suspend" : "Activate") + "</button></div></td></tr>";
         }).join("") + "</tbody></table></div>" +
-        notice("Suspending an account would revoke sessions immediately in the full app. Here it only changes the preview state.", "") + "</div>";
+        '<dialog id="user-dialog" class="preview-dialog"><div class="dialog-body" id="user-dialog-body"></div></dialog>' +
+        notice("Registered accounts from the register page appear here automatically, and approved seller applications are shown as sellers. Suspending only changes this preview state.", "") + "</div>";
     }
 
     if (id === "sellers") {
@@ -401,10 +470,96 @@
       });
     });
     var userSearch = $("#admin-user-search");
-    if (userSearch) userSearch.addEventListener("input", function () {
-      var query = userSearch.value.trim().toLowerCase();
-      $$("[data-user-row]").forEach(function (row) { row.hidden = query && row.dataset.userRow.indexOf(query) === -1; });
-    });
+    if (userSearch) {
+      var roleFilter = "all";
+      var suspendedOnly = false;
+      var applyUserFilters = function () {
+        var query = userSearch.value.trim().toLowerCase();
+        var shown = 0;
+        $$("[data-user-row]").forEach(function (row) {
+          var matchesText = !query || row.dataset.userRow.indexOf(query) !== -1;
+          var matchesRole = roleFilter === "all" || row.dataset.role === roleFilter;
+          var matchesStatus = !suspendedOnly || row.dataset.status !== "active";
+          var visible = matchesText && matchesRole && matchesStatus;
+          row.hidden = !visible;
+          if (visible) shown += 1;
+        });
+        var counter = $("#admin-user-shown");
+        if (counter) counter.textContent = shown + " shown";
+      };
+      userSearch.addEventListener("input", applyUserFilters);
+      $$("[data-user-role]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          roleFilter = button.dataset.userRole;
+          $$("[data-user-role]").forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
+          applyUserFilters();
+        });
+      });
+      $$("[data-user-status]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          suspendedOnly = !suspendedOnly;
+          button.setAttribute("aria-pressed", String(suspendedOnly));
+          applyUserFilters();
+        });
+      });
+      $$("[data-user-view]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userView); });
+          if (!account) return;
+          var dialog = $("#user-dialog");
+          var mount = $("#user-dialog-body");
+          if (!dialog || !mount) return;
+          var initials = account.name.split(/\s+/).map(function (part) { return part[0]; }).slice(0, 2).join("").toUpperCase();
+          mount.innerHTML = '<div style="display:flex;gap:.7rem;align-items:center">' +
+            '<span class="avatar" style="display:grid;place-items:center;width:3rem;height:3rem;border-radius:999px;background:var(--yellow);font-weight:800">' + esc(initials) + "</span>" +
+            '<div><p style="font-weight:800">' + esc(account.name) + '</p><p class="small muted">' + esc(account.email) + "</p></div></div>" +
+            '<div class="mini-grid" style="margin-top:.7rem">' +
+              '<div class="mini-card"><h3>Role</h3><p style="text-transform:capitalize">' + esc(account.role) + "</p></div>" +
+              '<div class="mini-card"><h3>Status</h3><p style="text-transform:capitalize">' + esc(account.status) + "</p></div>" +
+              '<div class="mini-card"><h3>Orders</h3><p>' + account.orders + "</p></div>" +
+              '<div class="mini-card"><h3>Lifetime spend</h3><p>' + money(account.spent) + "</p></div>" +
+              (account.store ? '<div class="mini-card"><h3>Store</h3><p>' + esc(account.store) + "</p></div>" : "") +
+              (account.sellerPending ? '<div class="mini-card"><h3>Seller application</h3><p>' + esc(account.sellerPending) + " · pending</p></div>" : "") +
+              '<div class="mini-card"><h3>Joined</h3><p>' + formatDate(account.joined) + "</p></div>" +
+            "</div>" +
+            '<div class="pill-row" style="margin-top:.7rem;justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" data-dialog-close>Close</button>' +
+              '<button type="button" class="btn btn-dark btn-sm" data-dialog-user="' + account.id + '">' + (account.status === "active" ? "Suspend account" : "Activate account") + "</button></div>";
+          $("[data-dialog-user]", mount).addEventListener("click", function () {
+            state.customers = state.customers.map(function (item) {
+              return item.id === account.id ? Object.assign({}, item, { status: item.status === "active" ? "suspended" : "active" }) : item;
+            });
+            log("Account status changed", "user #" + account.id);
+            save();
+            dialog.close();
+            renderPanel("customers");
+          });
+          if (typeof dialog.showModal === "function") dialog.showModal();
+        });
+      });
+      $$("[data-user-admin]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userAdmin); });
+          if (!account) return;
+          var email = String(account.email).toLowerCase();
+          var overrides = read("dollarama-preview-role-overrides", {});
+          var nextRole = account.role === "admin" ? (account.store ? "seller" : "customer") : "admin";
+          overrides[email] = nextRole;
+          write("dollarama-preview-role-overrides", overrides);
+          state.customers = state.customers.map(function (item) {
+            return item.id === account.id ? Object.assign({}, item, { role: nextRole }) : item;
+          });
+          var session = D.currentUser();
+          if (session && String(session.email).toLowerCase() === email) {
+            D.setUser(Object.assign({}, session, { role: nextRole }));
+          }
+          log("User role changed to " + nextRole, email);
+          toast(account.name + " is now " + (nextRole === "admin" ? "an admin" : nextRole) + ".");
+          save();
+          renderPanel("customers");
+        });
+      });
+      applyUserFilters();
+    }
     var productSearch = $("#admin-product-search");
     if (productSearch) productSearch.addEventListener("input", function () {
       var query = productSearch.value.trim().toLowerCase();
@@ -417,6 +572,26 @@
         state.applications = state.applications.map(function (application) {
           return application.id === Number(button.dataset.application) ? Object.assign({}, application, { status: status }) : application;
         });
+        var reviewed = state.applications.find(function (application) { return application.id === Number(button.dataset.application); });
+        var reviewedEmail = reviewed ? String(reviewed.email).toLowerCase() : "";
+        if (reviewed && status === "approved") {
+          var matched = false;
+          state.customers = state.customers.map(function (user) {
+            if (String(user.email).toLowerCase() !== reviewedEmail) return user;
+            matched = true;
+            return Object.assign({}, user, { role: "seller", store: reviewed.store, sellerPending: null });
+          });
+          if (!matched) {
+            state.customers.push({
+              id: 8000 + Number(reviewed.id), name: reviewed.applicant, email: reviewed.email, role: "seller",
+              status: "active", joined: reviewed.date, orders: 0, spent: 0, store: reviewed.store
+            });
+          }
+        } else if (reviewed && status === "rejected") {
+          state.customers = state.customers.map(function (user) {
+            return String(user.email).toLowerCase() === reviewedEmail ? Object.assign({}, user, { sellerPending: null }) : user;
+          });
+        }
         var local = read(APPLICATION_KEY, null);
         if (local && status === "approved") { local.status = "approved"; write(APPLICATION_KEY, local); }
         if (local && status === "rejected") { local.status = "rejected"; local.note = "Rejected in the admin preview."; write(APPLICATION_KEY, local); }

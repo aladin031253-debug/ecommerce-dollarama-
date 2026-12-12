@@ -84,20 +84,13 @@
   }
   function profile() {
     var user = D.currentUser();
-    return read(PROFILE_KEY, {
-      name: user ? user.name : "Jordan Blake",
-      email: user ? user.email : "customer@dollarama.com",
-      phone: "(302) 555-0148",
-      dob: "1994-06-12",
-      gender: "",
-      line1: "48 Willow Creek Road",
-      city: "Dover",
-      state: "DE",
-      postal: "19901",
-      country: "United States"
-    });
+    var sample = D.isNewAccount()
+      ? { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" }
+      : { name: user ? user.name : "Jordan Blake", email: user ? user.email : "customer@dollarama.com", phone: "(302) 555-0148", dob: "1994-06-12", gender: "", line1: "48 Willow Creek Road", city: "Dover", state: "DE", postal: "19901", country: "United States" };
+    return read(PROFILE_KEY, sample);
   }
   function addresses() {
+    if (D.isNewAccount()) return read(ADDRESS_KEY, []);
     return read(ADDRESS_KEY, [
       { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
       { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
@@ -141,14 +134,19 @@
     return showNotice("Preview only: this form runs in your browser. Nothing is sent to a server and passwords are never stored.", "");
   }
   function routeForEmail(email) {
-    if (email === "admin@dollarama.com") return "admin.html";
-    if (email === "seller@dollarama.com") return "seller-dashboard.html";
+    var role = D.roleForEmail ? D.roleForEmail(email) : "customer";
+    if (role === "admin") return "admin.html";
+    if (role === "seller") return "seller-dashboard.html";
     return "account.html";
   }
   function nameFromEmail(email) {
     if (email === "customer@dollarama.com") return "Jordan Blake";
     if (email === "seller@dollarama.com") return "NovaTech Electronics";
     if (email === "admin@dollarama.com") return "Alex Admin";
+    var account = D.read("dollarama-preview-registered-users", []).find(function (entry) {
+      return String(entry.email).toLowerCase() === String(email).toLowerCase();
+    });
+    if (account && account.name) return account.name;
     return email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   }
   function renderAuthPage() {
@@ -185,6 +183,12 @@
         if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return toast("Use at least 8 characters with a letter and a number.");
         if (password !== $("#reg-confirm").value) return toast("Those passwords don't match.");
         if (!$("#reg-terms").checked) return toast("Please accept the terms to continue.");
+        var registry = read("dollarama-preview-registered-users", []);
+        if (!registry.some(function (account) { return String(account.email).toLowerCase() === email; })) {
+          registry.push({ id: Date.now(), name: name, email: email, role: "customer", status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null });
+          write("dollarama-preview-registered-users", registry);
+        }
+        write("dollarama-preview-seller-application", null);
         D.setUser({ name: name, email: email, verified: false });
         write("dollarama-preview-profile", Object.assign(profile(), { name: name, email: email }));
         location.href = "verify-email.html?email=" + encodeURIComponent(email);
@@ -920,6 +924,15 @@
     var list = localOrders();
     list.unshift(order);
     write(ORDERS_KEY, list);
+    var account = D.currentUser();
+    if (account && account.email) {
+      var registry = read("dollarama-preview-registered-users", []);
+      registry = registry.map(function (entry) {
+        if (String(entry.email).toLowerCase() !== String(account.email).toLowerCase()) return entry;
+        return Object.assign({}, entry, { orders: (entry.orders || 0) + 1, spent: (entry.spent || 0) + order.total });
+      });
+      write("dollarama-preview-registered-users", registry);
+    }
     write(D.keys.cart, {});
     if (checkoutState.accepted) write("dollarama-preview-coupon", null);
     location.href = "confirmation.html?order=" + encodeURIComponent(number);

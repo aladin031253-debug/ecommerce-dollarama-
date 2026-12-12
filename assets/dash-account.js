@@ -34,7 +34,10 @@
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function localOrders() { return read(ORDERS_KEY, []); }
-  function allOrders() { return localOrders().concat(window.DEMO_ORDERS || []); }
+  function allOrders() {
+    var local = localOrders();
+    return D.isNewAccount() ? local : local.concat(window.DEMO_ORDERS || []);
+  }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
   function orderStatus(order) { return statusOverrides()[order.number] || order.status; }
   function orderTotal(order) {
@@ -83,19 +86,20 @@
   }
   function profile() {
     var user = D.currentUser();
-    return read(PROFILE_KEY, {
-      name: user ? user.name : "Jordan Blake", email: user ? user.email : "customer@dollarama.com",
-      phone: "(302) 555-0148", dob: "1994-06-12", gender: "",
-      line1: "48 Willow Creek Road", city: "Dover", state: "DE", postal: "19901", country: "United States"
-    });
+    var sample = D.isNewAccount()
+      ? { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" }
+      : { name: user ? user.name : "Jordan Blake", email: user ? user.email : "customer@dollarama.com", phone: "(302) 555-0148", dob: "1994-06-12", gender: "", line1: "48 Willow Creek Road", city: "Dover", state: "DE", postal: "19901", country: "United States" };
+    return read(PROFILE_KEY, sample);
   }
   function addresses() {
+    if (D.isNewAccount()) return read(ADDRESS_KEY, []);
     return read(ADDRESS_KEY, [
       { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
       { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
     ]);
   }
   function savedCards() {
+    if (D.isNewAccount()) return read(CARDS_KEY, []);
     return read(CARDS_KEY, [
       { id: 1, brand: "Visa", last4: "4242", expiry: "12/30", isDefault: true },
       { id: 2, brand: "Mastercard", last4: "4444", expiry: "08/29", isDefault: false }
@@ -344,7 +348,7 @@
     }
 
     if (id === "returns") {
-      var returns = read(RETURNS_KEY, [
+      var returns = read(RETURNS_KEY, D.isNewAccount() ? [] : [
         { id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }
       ]);
       var delivered = orders.filter(function (order) { return orderStatus(order) === "delivered"; });
@@ -583,7 +587,7 @@
     if (id === "delete") {
       $("#delete-account").addEventListener("click", function () {
         if ($("#delete-confirm").value.trim().toUpperCase() !== "DELETE") return toast("Type DELETE to confirm.");
-        Object.keys(localStorage).filter(function (key) { return key.indexOf("dollarama-preview-") === 0; }).forEach(function (key) { localStorage.removeItem(key); });
+        D.clearAccount();
         toast("Preview data cleared.");
         location.href = "index.html";
       });

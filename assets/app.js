@@ -18,6 +18,27 @@
   var NEWSLETTER_KEY = "dollarama-preview-newsletter";
   var REVIEWS_KEY = "dollarama-preview-reviews";
 
+  /* Keys that belong to one signed-in account. The registry of accounts and the
+     admin preview state stay global; everything else is namespaced by email so a
+     newly created account starts with no history. */
+  var SCOPED_KEYS = [
+    CART_KEY, WISH_KEY, COUPON_KEY, CURRENCY_KEY, COUNTRY_KEY, NOTIF_KEY, VIEWED_KEY, RECENT_KEY, REVIEWS_KEY,
+    "dollarama-preview-profile", "dollarama-preview-addresses", "dollarama-preview-cards",
+    "dollarama-preview-tickets", "dollarama-preview-returns", "dollarama-preview-privacy",
+    "dollarama-preview-settings", "dollarama-preview-order-status", "dollarama-preview-messages",
+    "dollarama-preview-orders", "dollarama-preview-chat", "dollarama-preview-seller-catalog",
+    "dollarama-preview-seller-payouts", "dollarama-preview-store-profile",
+    "dollarama-preview-seller-coupons", "dollarama-preview-seller-messages",
+    "dollarama-preview-crypto-deposits"
+  ];
+
+  function accountScope() {
+    return user && user.email ? String(user.email).toLowerCase() : "guest";
+  }
+  function storageKey(key) {
+    return SCOPED_KEYS.indexOf(key) === -1 ? key : key + "@@" + accountScope();
+  }
+
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
 
@@ -29,13 +50,35 @@
 
   function read(key, fallback) {
     try {
-      var raw = localStorage.getItem(key);
+      var raw = localStorage.getItem(storageKey(key));
       return raw === null ? fallback : JSON.parse(raw);
     } catch (error) { return fallback; }
   }
   function write(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
+    try { localStorage.setItem(storageKey(key), JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
   }
+  function isNewAccount() {
+    if (!user || !user.email) return false;
+    var email = String(user.email).toLowerCase();
+    return read("dollarama-preview-registered-users", []).some(function (account) {
+      return String(account.email).toLowerCase() === email;
+    });
+  }
+  function roleForEmail(email) {
+    var key = String(email || "").toLowerCase();
+    if (!key) return "guest";
+    var override = read("dollarama-preview-role-overrides", {})[key];
+    if (override) return override;
+    if (key === "admin@dollarama.com") return "admin";
+    if (key === "seller@dollarama.com") return "seller";
+    var application = read("dollarama-preview-seller-application", null);
+    if (application && application.status === "approved" && String(application.email).toLowerCase() === key) return "seller";
+    var account = read("dollarama-preview-registered-users", []).find(function (entry) {
+      return String(entry.email).toLowerCase() === key;
+    });
+    return account && account.role ? account.role : "customer";
+  }
+  function currentRole() { return user && user.email ? roleForEmail(user.email) : "guest"; }
 
   /* ── currency / country ───────────────────────────── */
   function currentCurrency() { return read(CURRENCY_KEY, "USD"); }
@@ -70,11 +113,18 @@
     });
     return next;
   }
+  var user = read(USER_KEY, null);
   var cart = normalizeCart(read(CART_KEY, {}));
   var wishlist = new Set(read(WISH_KEY, []));
   var coupon = read(COUPON_KEY, null);
-  var user = read(USER_KEY, null);
-  var notifications = read(NOTIF_KEY, window.DEMO_NOTIFICATIONS || []);
+  var notifications = read(NOTIF_KEY, isNewAccount() ? [] : (window.DEMO_NOTIFICATIONS || []));
+
+  function reloadScopedState() {
+    cart = normalizeCart(read(CART_KEY, {}));
+    wishlist = new Set(read(WISH_KEY, []));
+    coupon = read(COUPON_KEY, null);
+    notifications = read(NOTIF_KEY, isNewAccount() ? [] : (window.DEMO_NOTIFICATIONS || []));
+  }
 
   function productIdFromKey(key) { return Number(String(key).split("|")[0]); }
   function cartCount() {
@@ -278,12 +328,32 @@
 
   /* ── user session (browser-only preview) ─────────── */
   function currentUser() { return user; }
-  function setUser(next) { user = next; write(USER_KEY, next); renderHeader(); }
+  function setUser(next) {
+    if (next && next.email && !next.role) next = Object.assign({}, next, { role: roleForEmail(next.email) });
+    user = next;
+    write(USER_KEY, next);
+    reloadScopedState();
+    renderHeader();
+  }
   function signOut() {
     user = null;
     write(USER_KEY, null);
+    reloadScopedState();
     renderHeader();
     toast("Signed out of the preview.");
+  }
+  function clearAccount() {
+    var suffix = "@@" + accountScope();
+    Object.keys(localStorage).forEach(function (key) {
+      if (key.indexOf("dollarama-preview-") === 0 && (key.slice(-suffix.length) === suffix || key === USER_KEY)) {
+        localStorage.removeItem(key);
+      }
+    });
+    user = null;
+    cart = {};
+    wishlist = new Set();
+    coupon = null;
+    notifications = [];
   }
 
   /* ── notifications ───────────────────────────────── */
@@ -330,6 +400,7 @@
     var mount = $("#site-header");
     if (!mount) return;
     var page = document.body.dataset.page;
+    var role = currentRole();
 
     mount.innerHTML =
       '<div class="announce">Free shipping over <strong>' + money(SITE.freeShipping || 5000) + '</strong> · 30-day returns · Independent sellers, one checkout</div>' +
@@ -353,6 +424,7 @@
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
           '<a href="support.html">Support</a>' +
+          (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
           '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' +
         "</nav>" +
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
@@ -362,6 +434,7 @@
           '<div class="search-suggest" id="search-suggest" hidden></div>' +
         "</form>" +
         '<div class="header-actions">' +
+          (role === "admin" ? '<a class="btn btn-primary btn-sm admin-link" href="admin.html">' + icon("shield", 13) + " Admin</a>" : "") +
           '<details class="menu-pop account-pop"><summary class="icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
             '<div class="menu-panel account-panel">' +
               '<div class="menu-user">' +
@@ -372,7 +445,7 @@
               (user
                 ? ""
                 : '<a class="btn btn-dark btn-sm btn-block" href="login.html">Sign in</a><a class="btn btn-outline btn-sm btn-block" style="margin-top:.35rem" href="register.html">Create account</a>') +
-              '<ul class="menu-links">' + ACCOUNT_LINKS.map(function (link) {
+              '<ul class="menu-links">' + (role === "admin" ? [["Admin dashboard", "admin.html"]].concat(ACCOUNT_LINKS) : ACCOUNT_LINKS).map(function (link) {
                 return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
               }).join("") + "</ul>" +
               (user ? '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" : "") +
@@ -712,6 +785,16 @@
     if (viewedSection && viewedMount) {
       viewedSection.hidden = viewed.length === 0;
       viewedMount.innerHTML = viewed.slice(0, 8).map(productCard).join("");
+    }
+
+    var adminMount = $("#admin-shortcut");
+    if (adminMount) {
+      adminMount.innerHTML = currentRole() === "admin"
+        ? '<div class="admin-shortcut"><span class="admin-shortcut-icon">' + icon("shield", 20) + '</span>' +
+          '<div><p class="eyebrow">Admin mode</p><p class="admin-shortcut-title">You can manage this marketplace.</p>' +
+          '<p class="small muted">Review seller applications, moderate products, handle refunds and support, or change settings.</p></div>' +
+          '<a class="btn btn-dark btn-sm" href="admin.html">Open admin dashboard ' + icon("arrow", 12) + "</a></div>"
+        : "";
     }
 
     startCountdown();
@@ -1262,7 +1345,8 @@
     shippingCost: shippingCost, countryConfig: countryConfig,
     wishlistHas: function (id) { return wishlist.has(Number(id)); },
     toggleWish: toggleWish,
-    currentUser: currentUser, setUser: setUser, signOut: signOut,
+    currentUser: currentUser, setUser: setUser, signOut: signOut, isNewAccount: isNewAccount, clearAccount: clearAccount,
+    roleForEmail: roleForEmail, currentRole: currentRole,
     getNotifications: getNotifications, setNotifications: setNotifications,
     refreshBadges: updateBadges,
     renderHeader: renderHeader, renderFooter: renderFooter,

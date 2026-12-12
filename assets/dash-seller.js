@@ -21,7 +21,14 @@
   var MESSAGE_KEY = "dollarama-preview-seller-messages";
   var RETURN_KEY = "dollarama-preview-returns";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
+  var CRYPTO_KEY = "dollarama-preview-crypto-deposits";
   var COMMISSION = 0.10;
+  var CRYPTO_NETWORKS = {
+    "Bitcoin (BTC)": "DEMO-BTC-ADDRESS-DO-NOT-SEND",
+    "Ethereum (ETH / USDT-ERC20)": "DEMO-ETH-ADDRESS-DO-NOT-SEND",
+    "USDT (TRC20)": "DEMO-TRC20-ADDRESS-DO-NOT-SEND",
+    "Solana (SOL)": "DEMO-SOL-ADDRESS-DO-NOT-SEND"
+  };
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() { return read("dollarama-preview-orders", []).concat(window.DEMO_ORDERS || []); }
@@ -42,7 +49,8 @@
 
   function catalog() {
     var stored = read(CATALOG_KEY, null);
-    return stored || PRODUCTS.filter(function (product) { return product.storeSlug === "novatech-electronics"; });
+    if (stored) return stored;
+    return D.isNewAccount() ? [] : PRODUCTS.filter(function (product) { return product.storeSlug === "novatech-electronics"; });
   }
   function saveCatalog(list) { write(CATALOG_KEY, list); }
   function catalogIds() { return catalog().map(function (product) { return product.id; }); }
@@ -61,25 +69,45 @@
     }, 0);
   }
   function payouts() {
-    return read(PAYOUT_KEY, [
+    var stored = read(PAYOUT_KEY, null);
+    if (stored) return stored;
+    if (D.isNewAccount()) return [];
+    return [
       { id: 1, amount: 118000, status: "requested", method: "bank_transfer", date: "2026-12-10", note: "" },
       { id: 2, amount: 240000, status: "paid", method: "bank_transfer", date: "2026-10-02", note: "Payout #A-2041" }
-    ]);
+    ];
   }
+  function cryptoDeposits() { return read(CRYPTO_KEY, []); }
   function storeProfile() {
-    return read(STORE_KEY, {
+    var stored = read(STORE_KEY, null);
+    if (stored) return stored;
+    if (D.isNewAccount()) {
+      var user = D.currentUser();
+      return {
+        name: user ? user.name : "Your store", tagline: "", description: "",
+        supportEmail: user ? user.email : "", payoutEmail: user ? user.email : ""
+      };
+    }
+    return {
       name: "NovaTech Electronics", tagline: "Tested tech, honest prices.",
       description: "Independent electronics store offering tested gadgets, audio and accessories with real support.",
       supportEmail: "support@novatech.example", payoutEmail: "payouts@novatech.example"
-    });
+    };
   }
   function earnings() {
     var delivered = sellerOrders().filter(function (order) { return orderStatus(order) === "delivered"; });
     var gross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
     var net = Math.round(gross * (1 - COMMISSION));
+    var deposits = cryptoDeposits().filter(function (deposit) { return deposit.status === "confirmed"; })
+      .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
+    var pending = sellerOrders().filter(function (order) { return ["delivered", "cancelled", "refunded"].indexOf(orderStatus(order)) === -1; })
+      .reduce(function (sum, order) { return sum + Math.round(sellerOrderTotal(order) * (1 - COMMISSION)); }, 0);
     var reserved = payouts().filter(function (payout) { return ["requested", "processing", "paid"].indexOf(payout.status) !== -1; })
       .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
-    return { gross: gross, net: net, reserved: reserved, available: Math.max(0, net - reserved), delivered: delivered.length };
+    return {
+      gross: gross, net: net, deposits: deposits, pending: pending, reserved: reserved,
+      available: Math.max(0, net + deposits - reserved), delivered: delivered.length
+    };
   }
   function sellerArt(product) {
     if (product.id < 9000) return '<img src="' + D.productImage(product, 1) + '" alt="" width="600" height="600" loading="lazy">';
@@ -90,7 +118,7 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"]] },
-    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["inventory", "Inventory", "layers"], ["earnings", "Earnings & payouts", "wallet"]] },
+    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"]] },
     { title: "Customers", items: [["reviews", "Reviews", "star"], ["messages", "Messages", "message"], ["returns", "Return requests", "refresh"]] },
     { title: "Store", items: [["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
     { title: "Help", items: [["support", "Seller support", "help"], ["notifications", "Notifications", "bell"]] }
@@ -187,19 +215,65 @@
     if (id === "earnings") {
       var earn = earnings();
       var payoutList = payouts();
+      var deposits = cryptoDeposits();
+      var networks = Object.keys(CRYPTO_NETWORKS);
+      var ledger = [];
+      sellerOrders().forEach(function (order) {
+        if (orderStatus(order) === "delivered") {
+          ledger.push({ date: order.date, type: "Sale", text: order.number, amount: Math.round(sellerOrderTotal(order) * (1 - COMMISSION)), status: "settled" });
+        }
+      });
+      deposits.forEach(function (deposit) {
+        ledger.push({ date: deposit.date, type: "Crypto deposit", text: deposit.network + " · " + (deposit.txHash || "no tx hash"), amount: Number(deposit.amount), status: deposit.status });
+      });
+      payoutList.forEach(function (payout) {
+        ledger.push({ date: payout.date, type: "Payout", text: payout.method.replace(/_/g, " ") + (payout.note ? " · " + payout.note : ""), amount: -payout.amount, status: payout.status });
+      });
+      ledger.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+
       return '<div class="stat-grid">' +
-        [["Gross sales", money(earn.gross), "chart"], ["Net after commission", money(earn.net), "wallet"], ["Available now", money(earn.available), "wallet"], ["Delivered orders", earn.delivered, "package"]].map(function (stat) {
+        [["Available now", money(earn.available), "wallet"], ["Sales (net)", money(earn.net), "chart"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Request a payout</h2><p>10% commission · minimum $10</p></div>' +
+        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is 10% of each sale.</p>" +
+
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-yellow">Interface demo</span></div>' +
+          notice("These addresses are placeholders. Never send crypto to them — they cannot receive funds. The form below only records a demo deposit in your browser.", "warn") +
+          '<div class="form-grid" style="margin-top:.6rem">' +
+            '<div class="field"><label class="label" for="crypto-network">Network</label><select class="select" id="crypto-network">' + networks.map(function (network) {
+              return '<option value="' + esc(network) + '">' + esc(network) + "</option>";
+            }).join("") + "</select></div>" +
+            '<div class="field"><label class="label" for="crypto-address">Deposit address</label><div style="display:flex;gap:.35rem"><input class="input" id="crypto-address" readonly value="' + esc(CRYPTO_NETWORKS[networks[0]]) + '"><button class="btn btn-outline btn-sm" type="button" id="crypto-copy">Copy</button></div></div>' +
+          "</div>" +
+          '<form id="crypto-form" class="form-grid" style="margin-top:.6rem">' +
+            '<div class="field"><label class="label" for="crypto-amount">Amount (USD equivalent)</label><input class="input" id="crypto-amount" inputmode="decimal" placeholder="100.00"></div>' +
+            '<div class="field"><label class="label" for="crypto-tx">Transaction hash <span class="font-normal muted">(optional)</span></label><input class="input" id="crypto-tx" placeholder="0x… or demo"></div>' +
+            '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Record demo deposit</button></div>' +
+          "</form>" +
+          '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Date</th><th>Network</th><th>Amount</th><th>Transaction</th><th>Status</th></tr></thead><tbody>' +
+            (deposits.length ? deposits.map(function (deposit) {
+              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + esc(deposit.network) + "</td><td>" + money(deposit.amount) + "</td><td>" + esc(deposit.txHash || "—") + "</td><td>" + badge(deposit.status, deposit.status === "confirmed" ? "badge-green" : "badge-yellow") + "</td></tr>";
+            }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No deposits recorded yet.</td></tr>') +
+          "</tbody></table></div>" +
+          '<p class="small muted" style="margin-top:.4rem">In production, deposits would be matched to your account by the payment provider with network confirmations before funds become available.</p>' +
+        "</div>" +
+
+        '<div class="panel"><div class="panel-head"><h2>Request a payout</h2><p>10% commission · minimum $10</p></div>' +
           '<form id="payout-form" class="form-grid"><div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + (Math.min(earn.available, 5000) / 100).toFixed(2) + '"></div>' +
           '<div class="field"><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
           '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
-          '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (earn.available < 1000 ? " disabled" : "") + ">Request payout</button>" + (earn.available < 1000 ? '<p class="small muted" style="margin-top:.3rem">You need $10 available.</p>' : "") + "</div></form></div>" +
-        '<div class="panel"><div class="panel-head"><h2>Payout history</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
-        payoutList.map(function (payout) {
-          return "<tr><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : payout.status === "rejected" ? "badge-yellow" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
-        }).join("") + "</tbody></table></div></div>";
+          '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (earn.available < 1000 ? " disabled" : "") + ">Request payout</button>" + (earn.available < 1000 ? '<p class="small muted" style="margin-top:.3rem">You need $10 available.</p>' : "") + "</div></form>" +
+          '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
+          (payoutList.length ? payoutList.map(function (payout) {
+            return "<tr><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
+          }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No payouts yet.</td></tr>') +
+          "</tbody></table></div></div>" +
+
+        '<div class="panel"><div class="panel-head"><h2>Funds ledger</h2><p>Sales, deposits and payouts</p></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead><tbody>' +
+          (ledger.length ? ledger.map(function (row) {
+            return "<tr><td>" + formatDate(row.date) + "</td><td>" + esc(row.type) + "</td><td>" + esc(row.text) + "</td><td style=\"font-weight:700;color:" + (row.amount < 0 ? "var(--red)" : "var(--green)") + "\">" + (row.amount < 0 ? "−" : "+") + money(Math.abs(row.amount)) + "</td><td>" + badge(row.status, row.status === "paid" || row.status === "settled" || row.status === "confirmed" ? "badge-green" : "badge-yellow") + "</td></tr>";
+          }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">Your sales, deposits and payouts will appear here.</td></tr>') +
+        "</tbody></table></div></div>";
     }
 
     if (id === "reviews") {
@@ -377,6 +451,33 @@
     }
 
     if (id === "earnings") {
+      var networkSelect = $("#crypto-network");
+      if (networkSelect) networkSelect.addEventListener("change", function () {
+        $("#crypto-address").value = CRYPTO_NETWORKS[networkSelect.value] || "";
+      });
+      var copyAddress = $("#crypto-copy");
+      if (copyAddress) copyAddress.addEventListener("click", function () {
+        var value = $("#crypto-address").value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(function () { toast("Placeholder address copied."); }, function () { toast(value); });
+        } else { toast(value); }
+      });
+      var cryptoForm = $("#crypto-form");
+      if (cryptoForm) cryptoForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var depositAmount = Math.round(Number($("#crypto-amount").value) * 100);
+        if (!(depositAmount > 0)) return toast("Enter a deposit amount above zero.");
+        var depositList = cryptoDeposits();
+        depositList.unshift({
+          id: Date.now(), network: $("#crypto-network").value, amount: depositAmount,
+          txHash: $("#crypto-tx").value.trim() || "demo-" + Date.now().toString(36),
+          status: "confirmed", date: new Date().toISOString().slice(0, 10)
+        });
+        write(CRYPTO_KEY, depositList);
+        toast("Demo deposit recorded in your browser.");
+        renderPanel("earnings");
+      });
+
       var payoutForm = $("#payout-form");
       if (payoutForm) payoutForm.addEventListener("submit", function (event) {
         event.preventDefault();
