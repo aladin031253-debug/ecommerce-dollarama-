@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOLLARAMA · Everyday finds, extraordinary prices</title>
+  <meta name="description" content="DOLLARAMA is a multi-vendor marketplace demo. This static preview lets you browse the catalogue, filter products and use a browser-only cart.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="home">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="container hero">
+      <section class="hero-card" aria-labelledby="hero-title">
+        <div>
+          <span class="hero-badge">✦ New season · Up to 33% off</span>
+          <h1 class="display" id="hero-title">Everyday finds,<br><em>extraordinary</em> prices.</h1>
+          <p class="lead">
+            Products from independent sellers across home, tech, style and more.
+            Free shipping over $50, and a 30-day return window.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-dark" href="shop.html">Shop the edit</a>
+            <a class="btn btn-outline" href="about.html">How this preview works</a>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><strong>12</strong><span>Categories</span></div>
+            <div class="hero-stat"><strong>13</strong><span>Independent stores</span></div>
+            <div class="hero-stat"><strong>87</strong><span>Products listed</span></div>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-tile t1">🛋️<span class="tile-label">Home &amp; Living</span></div>
+          <div class="hero-tile t2">🎧<span class="tile-label">Electronics</span></div>
+          <div class="hero-tile t3">👟<span class="tile-label">Fashion</span></div>
+        </div>
+      </section>
+
+      <div class="trust" aria-label="Why shop with DOLLARAMA">
+        <div class="trust-item"><span data-icon="truck" data-size="18"></span><span>Fast delivery<small>3–6 business days</small></span></div>
+        <div class="trust-item"><span data-icon="shield" data-size="18"></span><span>Buyer protection<small>Every order covered</small></span></div>
+        <div class="trust-item"><span data-icon="refresh" data-size="18"></span><span>30-day returns<small>No awkward questions</small></span></div>
+        <div class="trust-item"><span data-icon="store" data-size="18"></span><span>Checked sellers<small>Reviewed before launch</small></span></div>
+      </div>
+    </div>
+
+    <section class="section container" aria-labelledby="categories-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="categories-title">Shop by category</h2>
+          <p>Eight departments, dozens of independent stores.</p>
+        </div>
+        <a class="link-arrow" href="shop.html">All products <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="category-grid" id="home-categories"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="featured-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="featured-title">Editor&rsquo;s picks</h2>
+          <p>Well-reviewed pieces our team keeps coming back to.</p>
+        </div>
+        <a class="link-arrow" href="shop.html?sort=rating">Top rated <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="featured-grid"></div>
+    </section>
+
+    <section class="section container">
+      <div class="promo-grid">
+        <div class="promo a">
+          <span class="promo-art" aria-hidden="true">🎒</span>
+          <span class="eyebrow">Outdoors week</span>
+          <h3 class="display" style="margin-top:.3rem">Gear for the long way round.</h3>
+          <p>Trail-ready packs, layers and little things that make a weekend outside easier.</p>
+          <a class="btn btn-dark" href="shop.html?cat=outdoors">Shop outdoors</a>
+        </div>
+        <div class="promo b">
+          <span class="promo-art" aria-hidden="true">🛏️</span>
+          <span class="eyebrow">Small joys for home</span>
+          <h3 class="display" style="margin-top:.3rem">Make a room feel finished.</h3>
+          <p>Warm textiles, stoneware and the accent pieces that pull it together.</p>
+          <a class="btn btn-outline" href="shop.html?cat=home-living">Shop home</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" aria-labelledby="deals-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="deals-title">Today&rsquo;s deals</h2>
+          <p>Marked down by the sellers themselves.</p>
+        </div>
+        <a class="link-arrow" href="shop.html?sort=price-asc">More value <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="deals-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="fresh-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="fresh-title">Fresh from independent stores</h2>
+          <p>Small shops, real people, careful packing.</p>
+        </div>
+        <a class="link-arrow" href="shop.html">View all <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="fresh-grid"></div>
+    </section>
+
+    <section class="section container">
+      <div class="doc-card" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between">
+        <div style="max-width:38rem">
+          <p class="eyebrow">Static preview</p>
+          <h2 class="display" style="font-size:1.4rem;margin-top:.3rem">This is the storefront, running without a server.</h2>
+          <p style="margin-top:.4rem">Browsing, search, filters, wishlist and the cart all work in your browser. Sign-in, orders, reviews and payments need the full Next.js app with its database.</p>
+        </div>
+        <a class="btn btn-dark" href="about.html">See what works where</a>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

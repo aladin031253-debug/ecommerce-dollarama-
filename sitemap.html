@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sitemap · DOLLARAMA preview</title>
+  <meta name="description" content="Every page in the DOLLARAMA static preview.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="sitemap">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="container" style="max-width:960px">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="index.html">Home</a><span class="sep">/</span><span>Sitemap</span>
+      </nav>
+      <div class="doc-hero">
+        <p class="eyebrow">Find your way</p>
+        <h1 class="display">Sitemap</h1>
+        <p>A plain index of this static preview. Every link here opens a real page.</p>
+      </div>
+
+      <div class="doc-grid">
+        <section class="doc-card">
+          <h2>Main pages</h2>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="shop.html">Shop all products</a></li>
+            <li><a href="cart.html">Cart</a></li>
+            <li><a href="about.html">About this preview</a></li>
+            <li><a href="sitemap.html">Sitemap</a></li>
+          </ul>
+        </section>
+
+        <section class="doc-card">
+          <h2>Categories</h2>
+          <ul>
+            <li><a href="shop.html?cat=electronics">Electronics</a></li>
+            <li><a href="shop.html?cat=fashion">Fashion</a></li>
+            <li><a href="shop.html?cat=home-living">Home &amp; Living</a></li>
+            <li><a href="shop.html?cat=beauty">Beauty</a></li>
+            <li><a href="shop.html?cat=toys-kids">Toys &amp; Kids</a></li>
+            <li><a href="shop.html?cat=books-media">Books &amp; Media</a></li>
+            <li><a href="shop.html?cat=grocery">Grocery</a></li>
+            <li><a href="shop.html?cat=outdoors">Outdoors</a></li>
+          </ul>
+        </section>
+
+        <section class="doc-card">
+          <h2>Help &amp; project</h2>
+          <ul>
+            <li><a href="about.html#run">Run the full app</a></li>
+            <li><a href="about.html#deploy">Deploy it</a></li>
+            <li><a href="about.html#faq">Preview FAQ</a></li>
+            <li><a href="https://github.com/aladin031253-debug/ecommerce-dollarama-" target="_blank" rel="noreferrer">GitHub repository</a></li>
+          </ul>
+        </section>
+
+        <section class="doc-card">
+          <h2>Legal in the full app</h2>
+          <p>The complete marketplace includes privacy, terms, cookies, returns, shipping, cancellation, seller agreement, buyer protection, payment and accessibility pages. They aren't duplicated in this preview.</p>
+        </section>
+      </div>
+
+      <section class="doc-card" style="margin-top:.8rem">
+        <h2>Products</h2>
+        <ul id="sitemap-products" style="grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    document.getElementById("sitemap-products").innerHTML = (window.PRODUCTS || [])
+      .map(function (product) {
+        return '<li><a href="product.html?id=' + product.id + '">' + product.name + "</a></li>";
+      })
+      .join("");
+  </script>
+</body>
+</html>

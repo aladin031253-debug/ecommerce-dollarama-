@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About this preview · DOLLARAMA</title>
+  <meta name="description" content="What the DOLLARAMA static preview does, what needs the full app, and how to run or deploy it.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="about">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="index.html">Home</a><span class="sep">/</span><span>About this preview</span>
+      </nav>
+
+      <div class="doc-hero">
+        <p class="eyebrow">Honest documentation</p>
+        <h1 class="display">A storefront you can open anywhere.</h1>
+        <p>
+          DOLLARAMA is a full multi-vendor marketplace built with Next.js, SQLite and server-side auth.
+          This <strong>static preview</strong> is a plain HTML/CSS/JS slice of the storefront, published so the
+          design and catalogue can be viewed on GitHub Pages. Dynamic features live in the full app.
+        </p>
+        <div class="about-links">
+          <a class="btn btn-dark btn-sm" href="shop.html">Browse the catalogue</a>
+          <a class="btn btn-outline btn-sm" href="#run">Run the full app</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/aladin031253-debug/ecommerce-dollarama-" target="_blank" rel="noreferrer">Source on GitHub</a>
+        </div>
+      </div>
+
+      <div class="doc-grid">
+        <section class="doc-card">
+          <h2>✅ What works in this preview</h2>
+          <ul>
+            <li>Browse 14 products from the real demo catalogue</li>
+            <li>Search, category filter, sorting and wishlist-only view</li>
+            <li>Product pages with quantity, related items and details</li>
+            <li>Cart and wishlist saved in your browser (localStorage)</li>
+            <li>Coupon calculations: WELCOME10, SAVE20, FREESHIP</li>
+            <li>Responsive layout, keyboard focus styles and reduced-motion support</li>
+          </ul>
+        </section>
+        <section class="doc-card">
+          <h2>🔒 What needs the full app</h2>
+          <ul>
+            <li class="no">Sign up, sign in and account dashboards</li>
+            <li class="no">Checkout, payments and order records</li>
+            <li class="no">Order tracking and returns</li>
+            <li class="no">Reviews tied to delivered purchases</li>
+            <li class="no">Seller and admin dashboards</li>
+            <li class="no">Support tickets, messages and notifications</li>
+          </ul>
+          <p>These need a server and a database, which GitHub Pages can't run.</p>
+        </section>
+        <section class="doc-card">
+          <h2>🧱 The full stack</h2>
+          <ul>
+            <li>Next.js 16 App Router + React 19 + TypeScript</li>
+            <li>Tailwind CSS 4 with a custom brand design system</li>
+            <li>SQLite via Node's built-in <code>node:sqlite</code></li>
+            <li>Signed JWT sessions (<code>jose</code>) and bcrypt passwords</li>
+            <li>Demo payments: card validation without storing card data</li>
+          </ul>
+        </section>
+        <section class="doc-card">
+          <h2>🗺️ Pages in this preview</h2>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="shop.html">Shop</a></li>
+            <li><a href="product.html?id=1">Product detail</a></li>
+            <li><a href="cart.html">Cart</a></li>
+            <li><a href="about.html">About (this page)</a></li>
+            <li><a href="sitemap.html">Sitemap</a></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="section" id="run">
+        <div class="section-head">
+          <div>
+            <h2 class="display">Run the full marketplace</h2>
+            <p>Node 22.5+ is required because the database uses <code>node:sqlite</code>.</p>
+          </div>
+        </div>
+        <div class="doc-grid" style="margin-top:0">
+          <div class="doc-card">
+            <h2>💻 Locally</h2>
+            <div class="code-block">npm install
+npm run dev
+# open http://localhost:3000</div>
+            <p>The database is created and seeded automatically on the first request.</p>
+          </div>
+          <div class="doc-card">
+            <h2>🔑 Demo accounts</h2>
+            <p>Password for all three: <code>Demo1234!</code></p>
+            <div class="code-block">customer@dollarama.com
+seller@dollarama.com
+admin@dollarama.com</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="deploy">
+        <div class="section-head">
+          <div>
+            <h2 class="display">Deploy it</h2>
+            <p>GitHub Pages can host this preview, not the marketplace.</p>
+          </div>
+        </div>
+        <div class="doc-grid" style="margin-top:0">
+          <div class="doc-card">
+            <h2>🟢 Render (full app)</h2>
+            <p>The repo includes a <code>render.yaml</code> blueprint with a Docker service, a generated <code>AUTH_SECRET</code> and a persistent disk for SQLite.</p>
+            <div class="code-block">New → Blueprint → select repo → Apply</div>
+            <p>A disk requires a paid instance type; without it the database resets on deploy.</p>
+          </div>
+          <div class="doc-card">
+            <h2>🐙 GitHub Pages (this preview)</h2>
+            <p>In the repo: <strong>Settings → Pages → Source</strong>, choose <em>Deploy from a branch</em>, then <code>main</code> and <code>/docs</code>. The files in this folder are plain HTML and need no build step.</p>
+            <p>The marketplace itself can't run on Pages because it needs API routes, sessions and a database.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="faq">
+        <div class="section-head">
+          <div>
+            <h2 class="display">Preview FAQ</h2>
+            <p>The short version of what this page is.</p>
+          </div>
+        </div>
+        <div class="faq-list">
+          <details open>
+            <summary>Is this the real DOLLARAMA app?</summary>
+            <p>It's a static preview of the same design and catalogue data. The real app adds accounts, checkout, orders, seller and admin tools, and a database.</p>
+          </details>
+          <details>
+            <summary>Why doesn't checkout work here?</summary>
+            <p>Payments and orders need a server. The cart page explains this and points you to the full app instead of pretending to charge you.</p>
+          </details>
+          <details>
+            <summary>Where is my cart stored?</summary>
+            <p>In your browser's localStorage. It stays on this device and disappears if you clear site data. Nothing is sent anywhere.</p>
+          </details>
+          <details>
+            <summary>Are the prices and products real?</summary>
+            <p>The products, stores, prices and ratings come from the demo database. No real order can be placed from this preview.</p>
+          </details>
+          <details>
+            <summary>Can I modify it?</summary>
+            <p>Yes. It's plain HTML, CSS and JavaScript in the <code>docs/</code> folder. Edit and re-publish.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop all products · DOLLARAMA preview</title>
+  <meta name="description" content="Browse the DOLLARAMA catalogue: search, filter by category and sort. Cart and wishlist work in your browser.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="shop">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="index.html">Home</a><span class="sep">/</span><span>Shop</span>
+      </nav>
+      <div class="page-head">
+        <p class="eyebrow">The catalogue</p>
+        <h1 class="display">All products</h1>
+        <p>Independent sellers, one shelf. Search, filter and add to a browser-only cart.</p>
+      </div>
+
+      <div class="toolbar" role="search">
+        <div class="field">
+          <span data-icon="search" data-size="15"></span>
+          <label class="sr-only" for="shop-q">Search products</label>
+          <input class="input" id="shop-q" type="search" placeholder="Search by product, brand or store…" autocomplete="off">
+        </div>
+        <div>
+          <label class="sr-only" for="shop-cat">Category</label>
+          <select class="select" id="shop-cat"></select>
+        </div>
+        <div>
+          <label class="sr-only" for="shop-sort">Sort by</label>
+          <select class="select" id="shop-sort">
+            <option value="featured">Featured</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="rating">Top rated</option>
+          </select>
+        </div>
+        <button class="chip" type="button" id="wish-filter" aria-pressed="false">♡ Wishlist only</button>
+      </div>
+
+      <div class="results-note">
+        <span id="shop-count">14 products</span>
+        <span>Cart &amp; wishlist are stored in this browser · no account needed</span>
+      </div>
+
+      <div class="product-grid" id="shop-grid"></div>
+
+      <div class="empty-state" id="shop-empty" hidden>
+        <div class="big" aria-hidden="true">🧺</div>
+        <h2>Nothing on this shelf</h2>
+        <p>Try a different search or category. Wishlist-only mode hides products you haven&rsquo;t saved.</p>
+        <a class="btn btn-outline btn-sm" href="shop.html" style="margin-top:.8rem">Clear filters</a>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
