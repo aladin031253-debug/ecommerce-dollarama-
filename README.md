@@ -37,6 +37,23 @@ AUTH_SECRET=replace-with-a-long-random-secret
 
 > The session cookie is `Secure` in production builds, so serve the app over **HTTPS** in production (localhost is treated as secure by browsers).
 
+## Deploy
+
+**GitHub Pages cannot host this app.** Pages serves static files only, while DOLLARAMA needs a Node server (API routes, sessions, SQLite). The repo itself is fine to publish; the `github.io` URL will 404.
+
+**Render (recommended, one click):** create a new Blueprint on Render and point it at this repo. `render.yaml` defines a Docker web service, a generated `AUTH_SECRET`, `DATABASE_PATH=/var/data/dollarama.db`, and a 1 GB persistent disk mounted at `/var/data`. A disk requires a paid instance type. Without the disk the database is wiped on every deploy.
+
+**Docker anywhere:**
+
+```bash
+docker build -t dollarama .
+docker run -p 3000:3000 -e AUTH_SECRET=... -v dollarama-data:/var/data -e DATABASE_PATH=/var/data/dollarama.db dollarama
+```
+
+**Railway / Fly.io / a VPS:** run `npm ci && npm run build` then `npm start`, set `AUTH_SECRET`, and point `DATABASE_PATH` at a persistent volume. Node 22.5+ is required.
+
+**Vercel:** it will build, but SQLite does not persist on serverless. Migrate the database to Supabase/Postgres first (see below).
+
 ---
 
 ## Demo accounts
