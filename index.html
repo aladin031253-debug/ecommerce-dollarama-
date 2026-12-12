@@ -15,7 +15,7 @@
     <div class="container hero">
       <section class="hero-card" aria-labelledby="hero-title">
         <div>
-          <span class="hero-badge">✦ New season · Up to 33% off</span>
+          <span class="hero-badge">✦ New season · Fresh drops daily</span>
           <h1 class="display" id="hero-title">Everyday finds,<br><em>extraordinary</em> prices.</h1>
           <p class="lead">
             Products from independent sellers across home, tech, style and more.
@@ -28,7 +28,7 @@
           <div class="hero-stats">
             <div class="hero-stat"><strong>12</strong><span>Categories</span></div>
             <div class="hero-stat"><strong>13</strong><span>Independent stores</span></div>
-            <div class="hero-stat"><strong>87</strong><span>Products listed</span></div>
+            <div class="hero-stat"><strong>26</strong><span>Products listed</span></div>
           </div>
         </div>
         <div class="hero-visual" aria-hidden="true">
@@ -109,12 +109,108 @@
       <div class="product-grid" id="fresh-grid"></div>
     </section>
 
+    <section class="section container" aria-labelledby="limited-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="limited-title">Limited-time offers</h2>
+          <p>These prices reset at midnight.</p>
+        </div>
+        <span class="countdown">Ends in <span data-countdown>00:00:00</span></span>
+      </div>
+      <div class="product-grid" id="limited-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="trending-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="trending-title">Trending now</h2>
+          <p>What shoppers are opening most this week.</p>
+        </div>
+        <a class="link-arrow" href="shop.html?sort=popularity">Most popular <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="trending-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="bestsellers-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="bestsellers-title">Best sellers</h2>
+          <p>Proven favourites with the most reviews.</p>
+        </div>
+        <a class="link-arrow" href="shop.html?sort=rating">Shop best sellers <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="bestsellers-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="new-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="new-title">New arrivals</h2>
+          <p>Fresh listings from independent stores.</p>
+        </div>
+        <a class="link-arrow" href="shop.html?sort=newest">See what's new <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="new-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="recommended-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="recommended-title">Recommended for you</h2>
+          <p>Based on what's popular across the marketplace.</p>
+        </div>
+        <a class="link-arrow" href="shop.html">Browse everything <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="product-grid" id="recommended-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="toprated-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="toprated-title">Top rated</h2>
+          <p>The highest-scoring products from verified buyers.</p>
+        </div>
+      </div>
+      <div class="product-grid" id="toprated-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="sellers-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="sellers-title">Featured sellers</h2>
+          <p>Independent stores doing the small things right.</p>
+        </div>
+        <a class="link-arrow" href="sellers.html">All sellers <span data-icon="arrow" data-size="12"></span></a>
+      </div>
+      <div class="seller-grid" id="sellers-grid"></div>
+    </section>
+
+    <section class="section container" aria-labelledby="testimonials-title">
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="testimonials-title">What customers say</h2>
+          <p>Realistic sample reviews from the demo dataset.</p>
+        </div>
+      </div>
+      <div class="product-grid" id="testimonials-grid"></div>
+    </section>
+
+    <section class="section container" id="recently-viewed-section" aria-labelledby="viewed-title" hidden>
+      <div class="section-head">
+        <div>
+          <h2 class="display" id="viewed-title">Recently viewed</h2>
+          <p>Pick up where you left off.</p>
+        </div>
+      </div>
+      <div class="product-grid" id="recently-viewed-grid"></div>
+    </section>
+
     <section class="section container">
       <div class="doc-card" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between">
         <div style="max-width:38rem">
           <p class="eyebrow">Static preview</p>
           <h2 class="display" style="font-size:1.4rem;margin-top:.3rem">This is the storefront, running without a server.</h2>
-          <p style="margin-top:.4rem">Browsing, search, filters, wishlist and the cart all work in your browser. Sign-in, orders, reviews and payments need the full Next.js app with its database.</p>
+          <p style="margin-top:.4rem">Browsing, search, filters, wishlist and the cart all work in your browser. Checkout, dashboards, tickets and tracking run as a local demo; real accounts, payments and shared data need a server and database.</p>
         </div>
         <a class="btn btn-dark" href="about.html">See what works where</a>
       </div>

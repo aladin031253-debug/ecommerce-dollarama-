@@ -21,13 +21,14 @@
         <p class="eyebrow">Honest documentation</p>
         <h1 class="display">A storefront you can open anywhere.</h1>
         <p>
-          DOLLARAMA is a full multi-vendor marketplace built with Next.js, SQLite and server-side auth.
-          This <strong>static preview</strong> is a plain HTML/CSS/JS slice of the storefront, published so the
-          design and catalogue can be viewed on GitHub Pages. Dynamic features live in the full app.
+          DOLLARAMA is a multi-vendor marketplace. This repository contains its
+          <strong>static front-end preview</strong> — plain HTML, CSS and JavaScript that opens
+          anywhere, including GitHub Pages. Every screen is here; the data you create is saved in
+          your browser with localStorage instead of a server database.
         </p>
         <div class="about-links">
           <a class="btn btn-dark btn-sm" href="shop.html">Browse the catalogue</a>
-          <a class="btn btn-outline btn-sm" href="#run">Run the full app</a>
+          <a class="btn btn-outline btn-sm" href="#run">How to open it</a>
           <a class="btn btn-ghost btn-sm" href="https://github.com/aladin031253-debug/ecommerce-dollarama-" target="_blank" rel="noreferrer">Source on GitHub</a>
         </div>
       </div>
@@ -36,34 +37,34 @@
         <section class="doc-card">
           <h2>✅ What works in this preview</h2>
           <ul>
-            <li>Browse 14 products from the real demo catalogue</li>
-            <li>Search, category filter, sorting and wishlist-only view</li>
-            <li>Product pages with quantity, related items and details</li>
-            <li>Cart and wishlist saved in your browser (localStorage)</li>
-            <li>Coupon calculations: WELCOME10, SAVE20, FREESHIP</li>
-            <li>Responsive layout, keyboard focus styles and reduced-motion support</li>
+            <li>Browse 26 products across 12 categories from the demo catalogue</li>
+            <li>Search with suggestions, filters, sorting and wishlist-only view</li>
+            <li>Product pages with image gallery, zoom, variants, reviews and bundles</li>
+            <li>Cart, wishlist, coupons and a 6-step demo checkout</li>
+            <li>Account, seller and admin dashboards saved in your browser</li>
+            <li>Support tickets, live-chat preview, FAQ search and all legal pages</li>
+            <li>Responsive layout, animations, keyboard focus styles and reduced motion</li>
           </ul>
         </section>
         <section class="doc-card">
-          <h2>🔒 What needs the full app</h2>
+          <h2>🔒 What needs a real backend</h2>
           <ul>
-            <li class="no">Sign up, sign in and account dashboards</li>
-            <li class="no">Checkout, payments and order records</li>
-            <li class="no">Order tracking and returns</li>
-            <li class="no">Reviews tied to delivered purchases</li>
-            <li class="no">Seller and admin dashboards</li>
-            <li class="no">Support tickets, messages and notifications</li>
+            <li class="no">Real accounts, password checks and email verification</li>
+            <li class="no">Real payments and money movement</li>
+            <li class="no">Shared orders and data across devices</li>
+            <li class="no">Seller verification and moderated marketplace permissions</li>
+            <li class="no">Live stock, shipping updates and customer emails</li>
           </ul>
-          <p>These need a server and a database, which GitHub Pages can't run.</p>
+          <p>A static site can demonstrate every screen, but it can't securely hold accounts, payments or a shared database. That needs a server. The original full-stack version of this marketplace used Next.js, SQLite, signed sessions and bcrypt hashing; this repo is the front end.</p>
         </section>
         <section class="doc-card">
-          <h2>🧱 The full stack</h2>
+          <h2>🧱 The stack in this repo</h2>
           <ul>
-            <li>Next.js 16 App Router + React 19 + TypeScript</li>
-            <li>Tailwind CSS 4 with a custom brand design system</li>
-            <li>SQLite via Node's built-in <code>node:sqlite</code></li>
-            <li>Signed JWT sessions (<code>jose</code>) and bcrypt passwords</li>
-            <li>Demo payments: card validation without storing card data</li>
+            <li>Plain HTML, CSS and vanilla JavaScript</li>
+            <li>Generated SVG product artwork, no image CDN</li>
+            <li>localStorage for cart, wishlist and dashboard demo data</li>
+            <li>No build step and no dependencies</li>
+            <li>Deployable to GitHub Pages, Netlify or Cloudflare Pages</li>
           </ul>
         </section>
         <section class="doc-card">
@@ -82,21 +83,22 @@
       <section class="section" id="run">
         <div class="section-head">
           <div>
-            <h2 class="display">Run the full marketplace</h2>
-            <p>Node 22.5+ is required because the database uses <code>node:sqlite</code>.</p>
+            <h2 class="display">Open the preview</h2>
+            <p>No install or build step. It works straight from the folder.</p>
           </div>
         </div>
         <div class="doc-grid" style="margin-top:0">
           <div class="doc-card">
             <h2>💻 Locally</h2>
-            <div class="code-block">npm install
-npm run dev
-# open http://localhost:3000</div>
-            <p>The database is created and seeded automatically on the first request.</p>
+            <div class="code-block"># double-click index.html, or serve the folder:
+npx serve .
+# or
+python -m http.server 8000</div>
+            <p>Opening index.html directly is enough. A local server helps if your browser restricts file:// pages.</p>
           </div>
           <div class="doc-card">
-            <h2>🔑 Demo accounts</h2>
-            <p>Password for all three: <code>Demo1234!</code></p>
+            <h2>🔑 Preview sign-in</h2>
+            <p>The sign-in page has Customer, Seller and Admin buttons. Passwords are not checked or stored in this preview; it only remembers a display name in your browser.</p>
             <div class="code-block">customer@dollarama.com
 seller@dollarama.com
 admin@dollarama.com</div>
@@ -113,15 +115,17 @@ admin@dollarama.com</div>
         </div>
         <div class="doc-grid" style="margin-top:0">
           <div class="doc-card">
-            <h2>🟢 Render (full app)</h2>
-            <p>The repo includes a <code>render.yaml</code> blueprint with a Docker service, a generated <code>AUTH_SECRET</code> and a persistent disk for SQLite.</p>
-            <div class="code-block">New → Blueprint → select repo → Apply</div>
-            <p>A disk requires a paid instance type; without it the database resets on deploy.</p>
+            <h2>🌐 Any static host</h2>
+            <p>There is nothing to build. Upload the folder to Netlify, Cloudflare Pages, Vercel (static), or any web server.</p>
+            <div class="code-block"># Netlify / Cloudflare Pages
+Publish directory: ./
+Build command: (none)</div>
+            <p>A custom domain works the same way. No server or environment variables are needed.</p>
           </div>
           <div class="doc-card">
-            <h2>🐙 GitHub Pages (this preview)</h2>
-            <p>In the repo: <strong>Settings → Pages → Source</strong>, choose <em>Deploy from a branch</em>, then <code>main</code> and <code>/docs</code>. The files in this folder are plain HTML and need no build step.</p>
-            <p>The marketplace itself can't run on Pages because it needs API routes, sessions and a database.</p>
+            <h2>🐙 GitHub Pages</h2>
+            <p>In the repo: <strong>Settings → Pages → Source</strong>, choose <em>Deploy from a branch</em>, then <code>main</code> and <code>/ (root)</code>. Plain HTML needs no build step.</p>
+            <p>If you prefer keeping the files in a folder, use <code>/docs</code> instead and move them there.</p>
           </div>
         </div>
       </section>
@@ -136,11 +140,11 @@ admin@dollarama.com</div>
         <div class="faq-list">
           <details open>
             <summary>Is this the real DOLLARAMA app?</summary>
-            <p>It's a static preview of the same design and catalogue data. The real app adds accounts, checkout, orders, seller and admin tools, and a database.</p>
+            <p>It's a static front-end preview. The screens and interactions are real, but accounts, payments and shared data need a backend.</p>
           </details>
           <details>
             <summary>Why doesn't checkout work here?</summary>
-            <p>Payments and orders need a server. The cart page explains this and points you to the full app instead of pretending to charge you.</p>
+            <p>Checkout works as a demo: it validates the form, creates an order in your browser and shows a confirmation with tracking. No payment is taken and nothing is sent to a server.</p>
           </details>
           <details>
             <summary>Where is my cart stored?</summary>

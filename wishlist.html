@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My wishlist · DOLLARAMA</title>
+  <meta name="description" content="Products you saved on DOLLARAMA, stored in your browser.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="wishlist">
+  <div id="site-header"></div>
+  <main id="main">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="index.html">Home</a><span class="sep">/</span><span>Wishlist</span>
+      </nav>
+      <div class="page-head">
+        <p class="eyebrow">Saved for later</p>
+        <h1 class="display">My wishlist</h1>
+        <p id="wishlist-count">0 saved items</p>
+      </div>
+      <div class="product-grid" id="wishlist-grid"></div>
+      <div class="empty-state" id="wishlist-empty" hidden>
+        <div class="big" aria-hidden="true">♡</div>
+        <h2>Nothing saved yet</h2>
+        <p>Tap the heart on any product and it will wait for you here.</p>
+        <a class="btn btn-dark btn-sm" href="shop.html" style="margin-top:.8rem">Browse products</a>
+      </div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+        <a class="btn btn-outline btn-sm" href="shop.html?wishlist=1">Shop wishlist items</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="wishlist-clear" hidden>Clear wishlist</button>
+      </div>
+      <p class="small muted" style="margin-top:.8rem">Saved in this browser only. Sign in with the full app to keep a wishlist across devices.</p>
+    </div>
+  </main>
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shop all products · DOLLARAMA preview</title>
-  <meta name="description" content="Browse the DOLLARAMA catalogue: search, filter by category and sort. Cart and wishlist work in your browser.">
+  <title>Shop all products · DOLLARAMA</title>
+  <meta name="description" content="Browse the DOLLARAMA catalogue: search, filter by category, brand, price, colour, size and availability, then sort. Cart and wishlist work in your browser.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
@@ -22,7 +22,7 @@
         <p>Independent sellers, one shelf. Search, filter and add to a browser-only cart.</p>
       </div>
 
-      <div class="toolbar" role="search">
+      <div class="toolbar shop-toolbar" role="search">
         <div class="field">
           <span data-icon="search" data-size="15"></span>
           <label class="sr-only" for="shop-q">Search products</label>
@@ -36,17 +36,40 @@
           <label class="sr-only" for="shop-sort">Sort by</label>
           <select class="select" id="shop-sort">
             <option value="featured">Featured</option>
+            <option value="popularity">Popularity</option>
+            <option value="newest">Newest</option>
+            <option value="rating">Best rated</option>
+            <option value="discount">Biggest discount</option>
             <option value="price-asc">Price: low to high</option>
             <option value="price-desc">Price: high to low</option>
-            <option value="rating">Top rated</option>
           </select>
         </div>
         <button class="chip" type="button" id="wish-filter" aria-pressed="false">♡ Wishlist only</button>
       </div>
 
+      <details class="filters-panel">
+        <summary>More filters <span class="muted small">brand · price · colour · size · availability</span></summary>
+        <div class="filter-grid">
+          <div class="field"><label class="label" for="shop-brand">Brand</label><select class="select" id="shop-brand"></select></div>
+          <div class="field"><label class="label" for="shop-color">Colour</label><select class="select" id="shop-color"></select></div>
+          <div class="field"><label class="label" for="shop-size">Size / model</label><select class="select" id="shop-size"></select></div>
+          <div class="field"><label class="label" for="shop-min">Min price ($)</label><input class="input" id="shop-min" inputmode="decimal" placeholder="0"></div>
+          <div class="field"><label class="label" for="shop-max">Max price ($)</label><input class="input" id="shop-max" inputmode="decimal" placeholder="Any"></div>
+          <div class="field"><label class="label" for="shop-stock">Availability</label><select class="select" id="shop-stock"><option value="">All items</option><option value="in">In stock only</option></select></div>
+          <div class="field" style="justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" id="clear-filters">Clear all filters</button></div>
+        </div>
+      </details>
+
       <div class="results-note">
-        <span id="shop-count">14 products</span>
-        <span>Cart &amp; wishlist are stored in this browser · no account needed</span>
+        <span id="shop-count" aria-live="polite">26 products</span>
+        <span id="shop-shown">Showing 8 of 26</span>
+      </div>
+
+      <div class="product-grid" id="shop-skeleton" aria-hidden="true">
+        <div class="skeleton-card"><div class="skeleton skeleton-art"></div><div class="skeleton-body"><div class="skeleton" style="height:.6rem;width:40%"></div><div class="skeleton" style="height:.8rem;width:80%"></div><div class="skeleton" style="height:.7rem;width:55%"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton skeleton-art"></div><div class="skeleton-body"><div class="skeleton" style="height:.6rem;width:40%"></div><div class="skeleton" style="height:.8rem;width:80%"></div><div class="skeleton" style="height:.7rem;width:55%"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton skeleton-art"></div><div class="skeleton-body"><div class="skeleton" style="height:.6rem;width:40%"></div><div class="skeleton" style="height:.8rem;width:80%"></div><div class="skeleton" style="height:.7rem;width:55%"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton skeleton-art"></div><div class="skeleton-body"><div class="skeleton" style="height:.6rem;width:40%"></div><div class="skeleton" style="height:.8rem;width:80%"></div><div class="skeleton" style="height:.7rem;width:55%"></div></div></div>
       </div>
 
       <div class="product-grid" id="shop-grid"></div>
@@ -56,6 +79,10 @@
         <h2>Nothing on this shelf</h2>
         <p>Try a different search or category. Wishlist-only mode hides products you haven&rsquo;t saved.</p>
         <a class="btn btn-outline btn-sm" href="shop.html" style="margin-top:.8rem">Clear filters</a>
+      </div>
+
+      <div style="display:flex;justify-content:center;margin-top:1rem">
+        <button type="button" class="btn btn-outline btn-sm" id="load-more" hidden>Load more products</button>
       </div>
     </div>
   </main>
