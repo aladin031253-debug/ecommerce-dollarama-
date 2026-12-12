@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Dotted Notebook A5">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(354 74% 95%)"/>
+      <stop offset="1" stop-color="hsl(22 62% 85%)"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="300" cy="300" r="170" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="34"/>
+    <circle cx="300" cy="300" r="115" fill="rgba(255,255,255,.38)"/>
+    <circle cx="150" cy="165" r="26" fill="hsl(354 60% 82% / .6)"/>
+  <text x="300" y="368" text-anchor="middle" font-size="215"
+    font-family="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif"
+    transform="rotate(-2 300 300)">📒</text>
+  <text x="300" y="548" text-anchor="middle" font-size="19" letter-spacing="7"
+    fill="rgba(41,41,41,.42)" font-family="Plus Jakarta Sans, Arial, sans-serif" font-weight="700">DOLLARAMA</text>
+</svg>

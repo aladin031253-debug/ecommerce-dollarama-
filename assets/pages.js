@@ -1,0 +1,1014 @@
+/* DOLLARAMA static preview: storefront support pages. Requires assets/app.js (window.DRM). */
+(function () {
+  "use strict";
+
+  var D = window.DRM;
+  if (!D) return;
+
+  var $ = D.$, $$ = D.$$;
+  var PRODUCTS = D.PRODUCTS;
+  var CATEGORIES = D.CATEGORIES;
+  var money = D.money;
+  var escapeHtml = D.escapeHtml;
+  var icon = D.icon;
+  var toast = D.toast;
+  var read = D.read;
+  var write = D.write;
+
+  var ORDERS_KEY = "dollarama-preview-orders";
+  var TICKETS_KEY = "dollarama-preview-tickets";
+  var CHAT_KEY = "dollarama-preview-chat";
+  var PROFILE_KEY = "dollarama-preview-profile";
+  var ADDRESS_KEY = "dollarama-preview-addresses";
+  var CARDS_KEY = "dollarama-preview-cards";
+  var APPLICATION_KEY = "dollarama-preview-seller-application";
+
+  var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
+  var STATUS_LABEL = {
+    placed: "Order placed", payment_confirmed: "Payment confirmed", processing: "Processing", packed: "Packed",
+    shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled",
+    return_requested: "Return requested", refunded: "Refunded"
+  };
+
+  function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
+  function localOrders() { return read(ORDERS_KEY, []); }
+  function allOrders() { return localOrders().concat(window.DEMO_ORDERS || []); }
+  function orderTotal(order) {
+    if (typeof order.total === "number") return order.total;
+    return (order.items || []).reduce(function (sum, item) {
+      var product = productById(item.productId);
+      return sum + (product ? product.price * item.qty : 0);
+    }, 0);
+  }
+  function orderItemCount(order) {
+    return (order.items || []).reduce(function (sum, item) { return sum + item.qty; }, 0);
+  }
+  function orderProgress(order) {
+    var done = (order.timeline || []).map(function (event) { return event.status; });
+    var step = -1;
+    ORDER_FLOW.forEach(function (status, index) { if (done.indexOf(status) !== -1) step = index; });
+    return step;
+  }
+  function formatDate(value) {
+    if (!value) return "—";
+    var date = new Date(String(value).replace(" ", "T"));
+    if (isNaN(date.getTime())) return String(value);
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+  function formatDateTime(value) {
+    if (!value) return "—";
+    var date = new Date(String(value).replace(" ", "T"));
+    if (isNaN(date.getTime())) return String(value);
+    return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  function isValidEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value).trim()); }
+  function luhn(number) {
+    var digits = String(number).replace(/\D/g, "");
+    if (digits.length < 12 || digits.length > 19) return false;
+    var sum = 0, double = false;
+    for (var i = digits.length - 1; i >= 0; i--) {
+      var digit = Number(digits[i]);
+      if (double) { digit *= 2; if (digit > 9) digit -= 9; }
+      sum += digit;
+      double = !double;
+    }
+    return sum % 10 === 0;
+  }
+  function cardBrand(number) {
+    var digits = String(number).replace(/\D/g, "");
+    if (/^4/.test(digits)) return "Visa";
+    if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
+    if (/^3[47]/.test(digits)) return "Amex";
+    if (/^6(?:011|5)/.test(digits)) return "Discover";
+    return "Card";
+  }
+  function profile() {
+    var user = D.currentUser();
+    return read(PROFILE_KEY, {
+      name: user ? user.name : "Jordan Blake",
+      email: user ? user.email : "customer@dollarama.com",
+      phone: "(302) 555-0148",
+      dob: "1994-06-12",
+      gender: "",
+      line1: "48 Willow Creek Road",
+      city: "Dover",
+      state: "DE",
+      postal: "19901",
+      country: "United States"
+    });
+  }
+  function addresses() {
+    return read(ADDRESS_KEY, [
+      { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
+      { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
+    ]);
+  }
+  function savedCards() {
+    return read(CARDS_KEY, [
+      { id: 1, brand: "Visa", last4: "4242", expiry: "12/30", isDefault: true },
+      { id: 2, brand: "Mastercard", last4: "4444", expiry: "08/29", isDefault: false }
+    ]);
+  }
+  function showNotice(text, tone) {
+    return '<div class="notice' + (tone ? " " + tone : "") + '">' + icon(tone === "warn" ? "alert" : tone === "ok" ? "check-circle" : "info", 14) + "<span>" + escapeHtml(text) + "</span></div>";
+  }
+
+  /* ══════════════════════════════════════════════════
+     Categories
+     ══════════════════════════════════════════════════ */
+  function renderCategoriesPage() {
+    var mount = $("#category-tree");
+    if (!mount) return;
+    var counts = {};
+    PRODUCTS.forEach(function (product) { counts[product.categorySlug] = (counts[product.categorySlug] || 0) + 1; });
+    mount.innerHTML = CATEGORIES.map(function (category) {
+      var count = counts[category.slug] || 0;
+      return '<section class="cat-block reveal">' +
+        '<div class="cat-top"><span class="emoji" aria-hidden="true">' + category.emoji + '</span>' +
+          '<h2><a href="shop.html?cat=' + category.slug + '">' + escapeHtml(category.name) + "</a></h2>" +
+          '<span class="badge badge-yellow">' + count + " product" + (count === 1 ? "" : "s") + "</span></div>" +
+        '<div class="cat-children">' + category.children.map(function (child) {
+          return '<a href="shop.html?q=' + encodeURIComponent(child) + '">' + escapeHtml(child) + "</a>";
+        }).join("") + "</div></section>";
+    }).join("");
+    D.reveal(mount);
+  }
+
+  /* ══════════════════════════════════════════════════
+     Auth (browser-only preview)
+     ══════════════════════════════════════════════════ */
+  function authNotice() {
+    return showNotice("Preview only: this form runs in your browser. Nothing is sent to a server and passwords are never stored.", "");
+  }
+  function routeForEmail(email) {
+    if (email === "admin@dollarama.com") return "admin.html";
+    if (email === "seller@dollarama.com") return "seller-dashboard.html";
+    return "account.html";
+  }
+  function nameFromEmail(email) {
+    if (email === "customer@dollarama.com") return "Jordan Blake";
+    if (email === "seller@dollarama.com") return "NovaTech Electronics";
+    if (email === "admin@dollarama.com") return "Alex Admin";
+    return email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+  function renderAuthPage() {
+    var mount = $("#auth-content");
+    if (!mount) return;
+    var mode = document.body.dataset.auth || "login";
+    var next = new URLSearchParams(location.search).get("next") || "";
+    var side = '<aside class="auth-side"><p class="eyebrow">DOLLARAMA marketplace</p>' +
+      '<h2 class="display">One cart.<br>Many good stores.</h2>' +
+      "<ul><li>Buy from independent sellers in one checkout</li><li>Track every parcel from your account</li><li>30-day returns and human support</li><li>Seller tools and admin moderation built in</li></ul>" +
+      '<p class="small muted" style="margin-top:1rem">This static preview keeps your choices in this browser.</p></aside>';
+
+    if (mode === "register") {
+      mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
+        '<p class="eyebrow">Join DOLLARAMA</p><h1 class="display">Create your account</h1>' +
+        "<p>Save your wishlist, keep orders in one place and check out faster.</p>" +
+        '<form class="auth-form" id="register-form" novalidate>' +
+          '<div class="field"><label class="label" for="reg-name">Full name</label><input class="input" id="reg-name" autocomplete="name" required></div>' +
+          '<div class="field"><label class="label" for="reg-email">Email address</label><input class="input" id="reg-email" type="email" autocomplete="email" required></div>' +
+          '<div class="field"><label class="label" for="reg-password">Password</label><input class="input" id="reg-password" type="password" autocomplete="new-password" minlength="8" required><p class="small muted">At least 8 characters, with a letter and a number.</p></div>' +
+          '<div class="field"><label class="label" for="reg-confirm">Confirm password</label><input class="input" id="reg-confirm" type="password" autocomplete="new-password" required></div>' +
+          '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start"><input type="checkbox" id="reg-terms" style="margin-top:.2rem"> I agree to the <a class="link-inline" href="terms-and-conditions.html">terms</a> and <a class="link-inline" href="privacy-policy.html">privacy policy</a>.</label>' +
+          '<button class="btn btn-dark btn-block" type="submit">Create account</button>' +
+        "</form>" + authNotice() +
+        '<p class="small muted" style="margin-top:.7rem">Already have an account? <a class="link-inline" href="login.html">Sign in</a></p>' +
+        "</section>" + side + "</div>";
+      $("#register-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = $("#reg-name").value.trim();
+        var email = $("#reg-email").value.trim().toLowerCase();
+        var password = $("#reg-password").value;
+        if (name.length < 2) return toast("Enter your full name.");
+        if (!isValidEmail(email)) return toast("Enter a valid email address.");
+        if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return toast("Use at least 8 characters with a letter and a number.");
+        if (password !== $("#reg-confirm").value) return toast("Those passwords don't match.");
+        if (!$("#reg-terms").checked) return toast("Please accept the terms to continue.");
+        D.setUser({ name: name, email: email, verified: false });
+        write("dollarama-preview-profile", Object.assign(profile(), { name: name, email: email }));
+        location.href = "verify-email.html?email=" + encodeURIComponent(email);
+      });
+      return;
+    }
+
+    if (mode === "forgot") {
+      mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
+        '<p class="eyebrow">Account help</p><h1 class="display">Forgot your password?</h1>' +
+        "<p>Enter the email on your account and we'll show you the next step.</p>" +
+        '<form class="auth-form" id="forgot-form"><div class="field"><label class="label" for="forgot-email">Email address</label><input class="input" id="forgot-email" type="email" required autocomplete="email"></div>' +
+        '<button class="btn btn-dark btn-block" type="submit">Continue</button></form>' +
+        '<div id="forgot-result" hidden></div>' + authNotice() +
+        '<p class="small muted" style="margin-top:.7rem"><a class="link-inline" href="login.html">Back to sign in</a></p></section>' + side + "</div>";
+      $("#forgot-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var email = $("#forgot-email").value.trim();
+        if (!isValidEmail(email)) return toast("Enter a valid email address.");
+        var result = $("#forgot-result");
+        result.hidden = false;
+        result.innerHTML = showNotice("In a real deployment we'd email a reset link. In this preview, continue to the reset form directly.", "ok") +
+          '<a class="btn btn-outline btn-block" style="margin-top:.5rem" href="reset-password.html?email=' + encodeURIComponent(email) + '">Continue to reset password</a>';
+      });
+      return;
+    }
+
+    if (mode === "reset") {
+      var email = new URLSearchParams(location.search).get("email") || "";
+      mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
+        '<p class="eyebrow">Account help</p><h1 class="display">Choose a new password</h1>' +
+        "<p>" + (email ? "For " + escapeHtml(email) + ". " : "") + "Use at least 8 characters with a letter and a number.</p>" +
+        '<form class="auth-form" id="reset-form">' +
+          '<div class="field"><label class="label" for="reset-password">New password</label><input class="input" id="reset-password" type="password" autocomplete="new-password" required></div>' +
+          '<div class="field"><label class="label" for="reset-confirm">Confirm new password</label><input class="input" id="reset-confirm" type="password" autocomplete="new-password" required></div>' +
+          '<button class="btn btn-dark btn-block" type="submit">Update password</button>' +
+        "</form>" + authNotice() +
+        '<div id="reset-result" hidden></div></section>' + side + "</div>";
+      $("#reset-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var password = $("#reset-password").value;
+        if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return toast("Use at least 8 characters with a letter and a number.");
+        if (password !== $("#reset-confirm").value) return toast("Those passwords don't match.");
+        var result = $("#reset-result");
+        result.hidden = false;
+        result.innerHTML = showNotice("Password updated in the full app. This preview doesn't store passwords, so nothing was saved.", "ok") +
+          '<a class="btn btn-dark btn-block" style="margin-top:.5rem" href="login.html">Back to sign in</a>';
+        $("#reset-form").reset();
+      });
+      return;
+    }
+
+    if (mode === "verify") {
+      var verifyEmail = new URLSearchParams(location.search).get("email") || (D.currentUser() ? D.currentUser().email : "");
+      mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
+        '<p class="eyebrow">One more step</p><h1 class="display">Verify your email</h1>' +
+        "<p>We sent a verification link to " + (verifyEmail ? "<strong>" + escapeHtml(verifyEmail) + "</strong>" : "your inbox") + ". It expires in 24 hours.</p>" +
+        '<div class="notice" style="margin-top:1rem">' + icon("mail", 14) + "<span>In this static preview there is no email to click, so use the button below to mark it verified in this browser.</span></div>" +
+        '<div class="pill-row" style="margin-top:.8rem"><button class="btn btn-dark btn-sm" type="button" id="verify-btn">Mark email verified</button>' +
+        '<a class="btn btn-outline btn-sm" href="account.html">Go to my account</a></div>' +
+        '<p class="small muted" style="margin-top:.8rem">Wrong address? <a class="link-inline" href="register.html">Create the account again</a>.</p>' +
+        "</section>" + side + "</div>";
+      $("#verify-btn").addEventListener("click", function () {
+        var user = D.currentUser();
+        if (user) D.setUser(Object.assign({}, user, { verified: true }));
+        toast("Email marked verified in this preview.");
+      });
+      return;
+    }
+
+    mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
+      '<p class="eyebrow">Welcome back</p><h1 class="display">Sign in</h1>' +
+      "<p>Your wishlist, orders and saved details are waiting.</p>" +
+      '<div class="auth-demo"><button type="button" class="chip" data-demo="customer@dollarama.com">Customer</button>' +
+      '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button>' +
+      '<button type="button" class="chip" data-demo="admin@dollarama.com">Admin</button></div>' +
+      '<form class="auth-form" id="login-form" novalidate>' +
+        '<div class="field"><label class="label" for="login-email">Email address</label><input class="input" id="login-email" type="email" autocomplete="email" required></div>' +
+        '<div class="field"><label class="label" for="login-password">Password</label><input class="input" id="login-password" type="password" autocomplete="current-password" required></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><label class="small muted" style="display:flex;gap:.35rem;align-items:center"><input type="checkbox" id="login-remember" checked> Remember me</label><a class="link-inline small" href="forgot-password.html">Forgot password?</a></div>' +
+        '<button class="btn btn-dark btn-block" type="submit">Sign in</button>' +
+      "</form>" + authNotice() +
+      '<p class="small muted" style="margin-top:.7rem">New here? <a class="link-inline" href="register.html">Create an account</a></p>' +
+      "</section>" + side + "</div>";
+
+    $$("[data-demo]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        $("#login-email").value = button.dataset.demo;
+        $("#login-password").value = "Demo1234!";
+      });
+    });
+    $("#login-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var email = $("#login-email").value.trim().toLowerCase();
+      var password = $("#login-password").value;
+      if (!isValidEmail(email)) return toast("Enter a valid email address.");
+      if (password.length < 4) return toast("Enter your password.");
+      D.setUser({ name: nameFromEmail(email), email: email, verified: true });
+      write("dollarama-preview-profile", Object.assign(profile(), { name: nameFromEmail(email), email: email }));
+      toast("Signed in to the browser preview.");
+      location.href = next || routeForEmail(email);
+    });
+  }
+
+  /* ══════════════════════════════════════════════════
+     Sellers directory + become a seller
+     ══════════════════════════════════════════════════ */
+  function storeStats() {
+    var map = {};
+    PRODUCTS.forEach(function (product) {
+      var entry = map[product.storeSlug] || (map[product.storeSlug] = {
+        name: product.store, slug: product.storeSlug, count: 0, rating: 0, hue: product.hue,
+        emoji: product.emoji, categories: {}
+      });
+      entry.count += 1;
+      entry.rating += product.rating;
+      entry.categories[product.categorySlug] = true;
+    });
+    return Object.keys(map).map(function (key) {
+      var entry = map[key];
+      entry.average = entry.rating / entry.count;
+      entry.categoryList = Object.keys(entry.categories).map(function (slug) {
+        var category = CATEGORIES.find(function (item) { return item.slug === slug; });
+        return category ? category.name : slug;
+      });
+      return entry;
+    }).sort(function (a, b) { return b.average - a.average; });
+  }
+
+  function renderSellersPage() {
+    var mount = $("#sellers-content");
+    if (!mount) return;
+    var stores = storeStats();
+    mount.innerHTML =
+      '<div class="doc-hero"><p class="eyebrow">Independent stores</p><h1 class="display">Meet the sellers</h1>' +
+      "<p>Every store is run by a different person or small team. Same cart, same buyer protection, same support team.</p></div>" +
+      '<div class="toolbar" style="grid-template-columns:1fr auto;margin-top:1rem">' +
+        '<div class="field">' + icon("search", 15) + '<label class="sr-only" for="seller-search">Search stores</label><input class="input" id="seller-search" placeholder="Search stores or categories…"></div>' +
+        '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>' +
+      "</div>" +
+      '<p class="results-note"><span id="seller-count">' + stores.length + " stores</span><span>Ratings come from the demo catalogue</span></p>" +
+      '<div class="seller-grid" id="seller-grid"></div>';
+
+    function render(list) {
+      $("#seller-grid").innerHTML = list.map(function (store) {
+        return '<article class="seller-card reveal" style="align-items:flex-start">' +
+          '<span class="seller-avatar" style="--hue:' + store.hue + ';width:2.8rem;height:2.8rem">' + store.emoji + "</span>" +
+          "<span><span class=\"seller-name\">" + escapeHtml(store.name) + '</span><span class="seller-meta">' + store.count + " product" + (store.count === 1 ? "" : "s") + " · " + store.average.toFixed(1) + "★</span>" +
+          '<span class="seller-meta" style="margin-top:.2rem">' + escapeHtml(store.categoryList.slice(0, 3).join(" · ")) + "</span></span>" +
+          '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">Visit</a></article>';
+      }).join("") || '<div class="empty-state"><div class="big">🏪</div><h2>No stores match</h2><p>Try another word.</p></div>';
+      $("#seller-count").textContent = list.length + " store" + (list.length === 1 ? "" : "s");
+    }
+    render(stores);
+    $("#seller-search").addEventListener("input", function () {
+      var query = this.value.trim().toLowerCase();
+      render(stores.filter(function (store) {
+        return (store.name + " " + store.categoryList.join(" ")).toLowerCase().indexOf(query) !== -1;
+      }));
+    });
+  }
+
+  function renderSellerApplyPage() {
+    var mount = $("#seller-apply-content");
+    if (!mount) return;
+    var existing = read(APPLICATION_KEY, null);
+
+    if (existing && existing.status === "pending") {
+      mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">Application received</p><h1 class="display">We&rsquo;re reviewing your store</h1>' +
+        "<p>Thanks, " + escapeHtml(existing.name) + ". Your application for <strong>" + escapeHtml(existing.store) + "</strong> was submitted on " + formatDate(existing.date) + ".</p></div>" +
+        '<div class="notice ok" style="margin-top:1rem">' + icon("clock", 14) + "<span>Status: pending review. Our team checks business details and store descriptions within 2–3 business days. You&rsquo;ll get a notification when there&rsquo;s an update.</span></div>" +
+        '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h2>What happens next</h2></div><ol class="timeline">' +
+          ["Application received", "Verification review", "Decision and store creation", "Start listing products"].map(function (step, index) {
+            return '<li class="timeline-item ' + (index === 0 ? "current" : "") + '"><span class="timeline-dot"></span><div><p>' + step + "</p><span>" + (index === 0 ? "Done" : "Waiting") + "</span></div></li>";
+          }).join("") + "</ol></div>" +
+        '<div class="pill-row" style="margin-top:.8rem"><a class="btn btn-outline btn-sm" href="account.html">My account</a><a class="btn btn-ghost btn-sm" href="support.html">Contact support</a></div>' +
+        '<p class="small muted" style="margin-top:.6rem">Admin review can be simulated on the <a class="link-inline" href="admin.html">admin dashboard</a>.</p>';
+      return;
+    }
+
+    if (existing && existing.status === "approved") {
+      mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">You&rsquo;re approved</p><h1 class="display">Your store is live</h1>' +
+        "<p>" + escapeHtml(existing.store) + " has been approved. Open your dashboard to add products and manage orders.</p></div>" +
+        '<div class="pill-row" style="margin-top:1rem"><a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(existing.store) + '">View storefront</a></div>';
+      return;
+    }
+
+    mount.innerHTML =
+      '<div class="doc-hero"><p class="eyebrow">Open your store</p><h1 class="display">Sell on DOLLARAMA</h1>' +
+      "<p>Join a marketplace built around small, thoughtful stores. We handle checkout, buyer protection and support; you focus on great products.</p></div>" +
+      (existing && existing.status === "rejected" ? showNotice("Your previous application wasn't approved. " + (existing.note || "You can update your details and apply again."), "warn") : "") +
+      '<div class="doc-grid" style="margin-top:1.2rem">' +
+        '<section class="doc-card"><h2>Why sell here</h2><ul><li>No listing fees, commission only on sales</li><li>Payouts after delivery, reviewed by finance</li><li>Storefront, inventory and order tools included</li><li>One support team for buyers and sellers</li></ul></section>' +
+        '<section class="doc-card"><h2>What you need</h2><ul><li>Business name, address and contact details</li><li>A clear store name and description</li><li>Country and business type</li><li>Verification documents (names are enough in this preview)</li></ul></section>' +
+      "</div>" +
+      '<form class="panel" id="seller-apply-form" style="margin-top:1rem" novalidate>' +
+        '<div class="panel-head"><h2>Seller application</h2><p>All fields are required unless marked optional.</p></div>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label class="label" for="sa-name">Full name</label><input class="input" id="sa-name" value="' + escapeHtml(existing ? existing.name : (D.currentUser() ? D.currentUser().name : "")) + '" required></div>' +
+          '<div class="field"><label class="label" for="sa-business">Business name</label><input class="input" id="sa-business" value="' + escapeHtml(existing ? existing.business : "") + '" required></div>' +
+          '<div class="field"><label class="label" for="sa-email">Business email</label><input class="input" id="sa-email" type="email" value="' + escapeHtml(existing ? existing.email : (D.currentUser() ? D.currentUser().email : "")) + '" required></div>' +
+          '<div class="field"><label class="label" for="sa-phone">Phone number</label><input class="input" id="sa-phone" type="tel" value="' + escapeHtml(existing ? existing.phone : "") + '" placeholder="+1 555 000 0000" required></div>' +
+          '<div class="field full"><label class="label" for="sa-address">Business address</label><input class="input" id="sa-address" value="' + escapeHtml(existing ? existing.address : "") + '" placeholder="Street, city, state, postal code" required></div>' +
+          '<div class="field"><label class="label" for="sa-country">Country</label><select class="select" id="sa-country">' + Object.keys(D.SITE.countries || {}).map(function (code) {
+            return '<option value="' + escapeHtml(D.SITE.countries[code].label) + '">' + escapeHtml(D.SITE.countries[code].label) + "</option>";
+          }).join("") + "</select></div>" +
+          '<div class="field"><label class="label" for="sa-type">Business type</label><select class="select" id="sa-type">' +
+            ["Sole proprietorship", "Partnership", "LLC", "Corporation", "Non-profit", "Individual maker"].map(function (type) { return "<option>" + type + "</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="field"><label class="label" for="sa-store">Store name</label><input class="input" id="sa-store" value="' + escapeHtml(existing ? existing.store : "") + '" maxlength="90" required></div>' +
+          '<div class="field"><label class="label" for="sa-logo">Store logo <span class="font-normal muted">(optional)</span></label><input class="input" id="sa-logo" type="file" accept="image/*"></div>' +
+          '<div class="field full"><label class="label" for="sa-description">What will you sell?</label><textarea class="textarea" id="sa-description" rows="5" maxlength="2000" placeholder="Products, how you make or source them, and where you ship." required>' + escapeHtml(existing ? existing.description : "") + "</textarea><p class=\"small muted\">At least 40 characters. Be specific and honest.</p></div>" +
+          '<div class="field full"><label class="label" for="sa-docs">Verification documents <span class="font-normal muted">(optional in preview)</span></label><input class="input" id="sa-docs" type="file" multiple accept=".pdf,image/*"><p class="small muted">Business registration, tax certificate or ID. In this preview only the file names are kept, never the files.</p></div>' +
+        "</div>" +
+        '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.8rem"><input type="checkbox" id="sa-agree" style="margin-top:.2rem"> I agree to the <a class="link-inline" href="seller-agreement.html">seller agreement</a> and confirm the details are accurate.</label>' +
+        '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Reviewed in 2–3 business days.</p><button class="btn btn-dark" type="submit">Submit application</button></div>' +
+      "</form>";
+
+    $("#seller-apply-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = $("#sa-name").value.trim();
+      var business = $("#sa-business").value.trim();
+      var email = $("#sa-email").value.trim();
+      var phone = $("#sa-phone").value.trim();
+      var address = $("#sa-address").value.trim();
+      var store = $("#sa-store").value.trim();
+      var description = $("#sa-description").value.trim();
+      if (name.length < 2) return toast("Enter your full name.");
+      if (business.length < 2) return toast("Enter your business name.");
+      if (!isValidEmail(email)) return toast("Enter a valid business email.");
+      if (phone.length < 6) return toast("Enter a contact phone number.");
+      if (address.length < 6) return toast("Enter your business address.");
+      if (store.length < 2) return toast("Choose a store name.");
+      if (description.length < 40) return toast("Describe your products in at least 40 characters.");
+      if (!$("#sa-agree").checked) return toast("Please accept the seller agreement.");
+      var docs = Array.prototype.map.call($("#sa-docs").files || [], function (file) { return file.name; });
+      write(APPLICATION_KEY, {
+        name: name, business: business, email: email, phone: phone, address: address,
+        country: $("#sa-country").value, type: $("#sa-type").value, store: store,
+        description: description, documents: docs, status: "pending", date: new Date().toISOString(), note: ""
+      });
+      toast("Application submitted for review.");
+      renderSellerApplyPage();
+    });
+  }
+
+  /* ══════════════════════════════════════════════════
+     FAQ
+     ══════════════════════════════════════════════════ */
+  function renderFaqPage() {
+    var mount = $("#faq-content");
+    if (!mount) return;
+    var groups = window.FAQ_GROUPS || [];
+    var active = "All";
+    mount.innerHTML =
+      '<div class="doc-hero"><p class="eyebrow">Help centre</p><h1 class="display">How can we help?</h1>' +
+      "<p>Answers to the questions we get most. Search, or pick a category.</p></div>" +
+      '<div class="faq-controls">' + icon("search", 15) +
+        '<label class="sr-only" for="faq-search">Search the help centre</label>' +
+        '<input class="input" id="faq-search" type="search" placeholder="Search questions, e.g. refund, shipping…">' +
+        '<a class="btn btn-outline btn-sm" href="support.html">Contact support</a>' +
+      "</div>" +
+      '<div class="faq-cats" id="faq-cats">' + ["All"].concat(groups.map(function (group) { return group.category; })).map(function (category, index) {
+        return '<button type="button" class="chip" data-faq-cat="' + escapeHtml(category) + '" aria-pressed="' + (index === 0) + '">' + escapeHtml(category) + "</button>";
+      }).join("") + "</div>" +
+      '<div id="faq-groups"></div>' +
+      '<div class="notice" style="margin-top:1rem">' + icon("info", 14) + "<span>Still stuck? <a class=\"link-inline\" href=\"support.html\">Send a support request</a> and a human will reply within one business day.</span></div>";
+
+    function render() {
+      var query = $("#faq-search").value.trim().toLowerCase();
+      var html = groups.filter(function (group) { return active === "All" || group.category === active; }).map(function (group) {
+        var items = group.items.filter(function (item) {
+          return !query || (item[0] + " " + item[1]).toLowerCase().indexOf(query) !== -1;
+        });
+        if (!items.length) return "";
+        return '<section class="faq-group"><h2>' + escapeHtml(group.category) + ' <span class="badge badge-yellow">' + items.length + "</span></h2>" +
+          items.map(function (item) {
+            return '<details class="faq-item"><summary>' + escapeHtml(item[0]) + "</summary><p>" + escapeHtml(item[1]) + "</p></details>";
+          }).join("") + "</section>";
+      }).join("");
+      $("#faq-groups").innerHTML = html || '<div class="empty-state"><div class="big">🔎</div><h2>No answers found</h2><p>Try a shorter word, or contact support.</p><a class="btn btn-outline btn-sm" style="margin-top:.6rem" href="support.html">Contact support</a></div>';
+    }
+    $("#faq-search").addEventListener("input", render);
+    $("#faq-cats").addEventListener("click", function (event) {
+      var button = event.target.closest("[data-faq-cat]");
+      if (!button) return;
+      active = button.dataset.faqCat;
+      $$("[data-faq-cat]").forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
+      render();
+    });
+    render();
+  }
+
+  /* ══════════════════════════════════════════════════
+     Support
+     ══════════════════════════════════════════════════ */
+  function renderSupportPage() {
+    var mount = $("#support-content");
+    if (!mount) return;
+    var tickets = read(TICKETS_KEY, []);
+
+    mount.innerHTML =
+      '<div class="doc-hero"><p class="eyebrow">We&rsquo;re here to help</p><h1 class="display">Contact support</h1>' +
+      "<p>Ask about an order, start a return or get help with your account. Real people read every message.</p></div>" +
+      '<div class="support-grid">' +
+        '<form class="panel" id="support-form" novalidate><div class="panel-head"><h2>Send us a message</h2><p>We reply within one business day.</p></div>' +
+          '<div class="form-grid">' +
+            '<div class="field"><label class="label" for="sup-name">Your name</label><input class="input" id="sup-name" value="' + escapeHtml(profile().name) + '" required></div>' +
+            '<div class="field"><label class="label" for="sup-email">Email</label><input class="input" id="sup-email" type="email" value="' + escapeHtml(profile().email) + '" required></div>' +
+            '<div class="field"><label class="label" for="sup-order">Order number <span class="font-normal muted">(optional)</span></label><input class="input" id="sup-order" placeholder="DRM-2026-1001"></div>' +
+            '<div class="field"><label class="label" for="sup-topic">Topic</label><select class="select" id="sup-topic">' +
+              ["Order assistance", "Payment assistance", "Shipping assistance", "Returns and refunds", "Account assistance", "Seller assistance", "Product question", "Other"].map(function (topic) { return "<option>" + topic + "</option>"; }).join("") +
+            "</select></div>" +
+            '<div class="field full"><label class="label" for="sup-subject">Subject</label><input class="input" id="sup-subject" maxlength="140" required></div>' +
+            '<div class="field full"><label class="label" for="sup-message">Message</label><textarea class="textarea" id="sup-message" rows="5" maxlength="4000" required placeholder="What happened, what you expected, and anything you already tried."></textarea></div>' +
+            '<div class="field full"><label class="label" for="sup-attachment">Attachment <span class="font-normal muted">(optional, name only in this preview)</span></label><input class="input" id="sup-attachment" type="file" accept="image/*,.pdf"></div>' +
+          "</div>" +
+          '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Never include card numbers or passwords.</p><button class="btn btn-dark" type="submit">Submit request</button></div>' +
+        "</form>" +
+        "<div>" +
+          '<section class="panel"><div class="panel-head"><h2>Faster answers</h2></div><div class="support-topics">' +
+            [["track", "Where is my order?", "Live tracking by order number", "track.html"],
+             ["refresh", "How returns work", "30-day window and refund timing", "return-refund-policy.html"],
+             ["truck", "Delivery estimates", "Carriers, costs and timelines", "shipping-delivery-policy.html"],
+             ["help", "Read the FAQs", "Payments, accounts, sellers and more", "faq.html"]].map(function (item) {
+              return '<a class="support-topic" href="' + item[3] + '"><span class="notif-icon">' + icon(item[0], 14) + "</span><span><strong>" + item[1] + "</strong><span>" + item[2] + "</span></span></a>";
+            }).join("") +
+          "</div></section>" +
+          '<section class="panel"><div class="panel-head"><h2>Your requests</h2><p>' + tickets.length + " saved</p></div><div id=\"ticket-list\"></div></section>" +
+        "</div>" +
+      "</div>" +
+      '<button type="button" class="chat-launcher" id="chat-launcher">' + icon("message", 15) + " Live chat</button>" +
+      '<section class="chat-panel" id="chat-panel" aria-label="Live chat">' +
+        '<div class="chat-head"><span class="notif-icon" style="background:#f5d76e;color:#292929">' + icon("message", 14) + '</span><div><strong>DOLLARAMA support</strong><span>Preview chat · not a real agent</span></div><button type="button" id="chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
+        '<div class="chat-log" id="chat-log"></div>' +
+        '<form class="chat-form" id="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" placeholder="Write a message…" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form>' +
+      "</section>";
+
+    function renderTickets() {
+      var list = read(TICKETS_KEY, []);
+      var mountTickets = $("#ticket-list");
+      if (!mountTickets) return;
+      if (!list.length) {
+        mountTickets.innerHTML = '<div class="empty-mini">No requests yet. When you send one it appears here with its status.</div>';
+        return;
+      }
+      mountTickets.innerHTML = list.map(function (ticket) {
+        return '<details class="faq-item"><summary><span>' + escapeHtml(ticket.number) + " · " + escapeHtml(ticket.subject) + '</span><span class="badge ' + (ticket.status === "open" ? "badge-yellow" : "badge-green") + '">' + ticket.status + "</span></summary>" +
+          '<p><strong>' + escapeHtml(ticket.topic) + "</strong> · opened " + formatDateTime(ticket.date) + (ticket.order ? " · order " + escapeHtml(ticket.order) : "") + "</p>" +
+          '<p style="white-space:pre-line">' + escapeHtml(ticket.message) + "</p>" +
+          "<p class=\"small muted\">Replies from support will appear in the full app. This preview stores the ticket in your browser.</p></details>";
+      }).join("");
+    }
+    renderTickets();
+
+    $("#support-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = $("#sup-name").value.trim();
+      var email = $("#sup-email").value.trim();
+      var subject = $("#sup-subject").value.trim();
+      var message = $("#sup-message").value.trim();
+      if (name.length < 2) return toast("Enter your name.");
+      if (!isValidEmail(email)) return toast("Enter a valid email.");
+      if (subject.length < 4) return toast("Add a short subject.");
+      if (message.length < 10) return toast("Add a few more details.");
+      var attachment = $("#sup-attachment").files[0];
+      var list = read(TICKETS_KEY, []);
+      list.unshift({
+        id: Date.now(), number: "TKT-" + String(Date.now()).slice(-7), name: name, email: email,
+        topic: $("#sup-topic").value, order: $("#sup-order").value.trim(), subject: subject, message: message,
+        attachment: attachment ? attachment.name : null, status: "open", date: new Date().toISOString()
+      });
+      write(TICKETS_KEY, list);
+      this.reset();
+      $("#sup-name").value = name;
+      $("#sup-email").value = email;
+      toast("Request sent. We'll reply within one business day.");
+      renderTickets();
+    });
+
+    /* chat */
+    var chat = read(CHAT_KEY, [
+      { role: "system", text: "This is the preview chat. Replies are automated and stored in this browser." },
+      { role: "agent", text: "Hi! I'm the DOLLARAMA preview assistant. Ask about orders, returns or your account." }
+    ]);
+    var panel = $("#chat-panel");
+    var log = $("#chat-log");
+    function renderChat() {
+      log.innerHTML = chat.map(function (message) {
+        return '<div class="chat-msg ' + (message.role === "me" ? "me" : message.role === "system" ? "system" : "") + '">' + escapeHtml(message.text) + "</div>";
+      }).join("");
+      log.scrollTop = log.scrollHeight;
+    }
+    renderChat();
+    $("#chat-launcher").addEventListener("click", function () { panel.classList.add("open"); $("#chat-input").focus(); });
+    $("#chat-close").addEventListener("click", function () { panel.classList.remove("open"); });
+    $("#chat-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var text = $("#chat-input").value.trim();
+      if (!text) return;
+      chat.push({ role: "me", text: text });
+      $("#chat-input").value = "";
+      var reply = /refund|return/i.test(text)
+        ? "Refunds go back to the original payment method after the return is inspected. You can read the 30-day policy, or send a request above with your order number."
+        : /order|track|delivery/i.test(text)
+          ? "You can track any order from the Track order page. Paste your order number there for the latest scan."
+          : /seller|sell/i.test(text)
+            ? "Sellers apply from Become a seller. Applications are reviewed in 2–3 business days."
+            : "Thanks! A real agent would pick this up in the full app. In this preview, the FAQ and support form above have the most detail.";
+      setTimeout(function () {
+        chat.push({ role: "agent", text: reply });
+        write(CHAT_KEY, chat);
+        renderChat();
+      }, 500);
+      write(CHAT_KEY, chat);
+      renderChat();
+    });
+  }
+
+  /* ══════════════════════════════════════════════════
+     Tracking
+     ══════════════════════════════════════════════════ */
+  function renderTrackPage() {
+    var mount = $("#track-content");
+    if (!mount) return;
+    var prefill = new URLSearchParams(location.search).get("order") || "";
+    mount.innerHTML =
+      '<div class="doc-hero"><p class="eyebrow">Order tracking</p><h1 class="display">Where is my order?</h1>' +
+      "<p>Enter an order number from your confirmation. Demo orders work offline in this preview.</p></div>" +
+      '<form class="panel" id="track-form" style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:end">' +
+        '<div class="field" style="flex:1;min-width:14rem"><label class="label" for="track-input">Order number</label><input class="input" id="track-input" value="' + escapeHtml(prefill) + '" placeholder="DRM-2026-1001" autocomplete="off"></div>' +
+        '<button class="btn btn-dark" type="submit">Track order</button>' +
+      "</form>" +
+      '<div class="pill-row" style="margin-top:.5rem">' + allOrders().slice(0, 4).map(function (order) {
+        return '<button type="button" class="chip" data-track-sample="' + escapeHtml(order.number) + '">' + escapeHtml(order.number) + "</button>";
+      }).join("") + "</div>" +
+      '<div id="track-result" style="margin-top:1rem"></div>' +
+      '<section class="panel" style="margin-top:1rem"><div class="panel-head"><h2>All order statuses</h2><p>What each step means</p></div><div class="pill-row">' +
+        Object.keys(STATUS_LABEL).map(function (status) { return '<span class="chip">' + escapeHtml(STATUS_LABEL[status]) + "</span>"; }).join("") +
+      "</div></section>";
+
+    function show(orderNumber) {
+      var order = allOrders().find(function (item) { return item.number === orderNumber.trim(); });
+      var result = $("#track-result");
+      if (!order) {
+        result.innerHTML = '<div class="empty-state"><div class="big">📦</div><h2>No order with that number</h2><p>Check the confirmation email, or try one of the sample numbers above.</p></div>';
+        return;
+      }
+      var overrides = read("dollarama-preview-order-status", {});
+      var status = overrides[order.number] || order.status;
+      var timeline = (order.timeline || []).slice();
+      if (overrides[order.number] && !timeline.some(function (event) { return event.status === overrides[order.number]; })) {
+        timeline.push({ status: overrides[order.number], message: "Updated by the seller dashboard preview.", date: new Date().toISOString() });
+      }
+      var progress = orderProgress({ timeline: timeline });
+      var tracking = "DRM" + order.number.replace(/\D/g, "").slice(-10) + "US";
+      result.innerHTML =
+        '<section class="panel"><div class="panel-head"><div><h2>' + escapeHtml(order.number) + '</h2><p>Placed ' + formatDate(order.date) + " · " + orderItemCount(order) + " item" + (orderItemCount(order) === 1 ? "" : "s") + " · " + money(orderTotal(order)) + "</p></div>" +
+          '<span class="badge badge-yellow">' + escapeHtml(STATUS_LABEL[status] || status) + "</span></div>" +
+          '<div class="progress-mini" aria-label="Order progress"><span style="width:' + Math.max(8, Math.round(((progress + 1) / ORDER_FLOW.length) * 100)) + '%"></span></div>' +
+          '<p class="small muted" style="margin-top:.4rem">Tracking number (demo): <strong>' + tracking + "</strong> · Carrier: Dollarama Express</p>" +
+          '<ol class="timeline">' + ORDER_FLOW.map(function (step, index) {
+            var event = timeline.find(function (item) { return item.status === step; });
+            var cls = event ? (index === progress ? "current" : "done") : "";
+            return '<li class="timeline-item ' + cls + '"><span class="timeline-dot"></span><div><p>' + STATUS_LABEL[step] + "</p><span>" + (event ? escapeHtml(event.message) + " · " + formatDateTime(event.date) : "Waiting") + "</span></div></li>";
+          }).join("") + "</ol>" +
+        "</section>";
+    }
+
+    $("#track-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!$("#track-input").value.trim()) return toast("Enter an order number.");
+      show($("#track-input").value);
+    });
+    $$("[data-track-sample]").forEach(function (button) {
+      button.addEventListener("click", function () { $("#track-input").value = button.dataset.trackSample; show(button.dataset.trackSample); });
+    });
+    if (prefill) show(prefill);
+  }
+
+  /* ══════════════════════════════════════════════════
+     Checkout
+     ══════════════════════════════════════════════════ */
+  var checkoutState = null;
+
+  function initCheckout() {
+    var entries = D.cartEntries();
+    var mount = $("#checkout-content");
+    if (!mount) return;
+    if (!entries.length) {
+      mount.innerHTML = '<div class="empty-state" style="margin-top:1.2rem"><div class="big">🛍️</div><h2>Your cart is empty</h2><p>Add something you like, then come back to check out.</p><a class="btn btn-dark btn-sm" style="margin-top:.7rem" href="shop.html">Browse products</a></div>';
+      return;
+    }
+    var savedAddresses = addresses();
+    checkoutState = {
+      step: 1,
+      info: { name: profile().name, email: profile().email, phone: profile().phone },
+      addressId: savedAddresses.length ? savedAddresses[0].id : "new",
+      newAddress: { name: profile().name, line1: "", line2: "", city: "", state: "", postal: "", country: D.countryConfig().label, phone: "" },
+      shipping: "standard",
+      payment: "card",
+      card: { number: "", name: "", expiry: "", cvv: "" },
+      paypal: "",
+      notes: "",
+      accepted: false
+    };
+    renderCheckout();
+  }
+
+  function checkoutTotals() {
+    var subtotal = D.cartSubtotal();
+    var result = D.couponResult(subtotal);
+    var shipping = checkoutState.shipping === "express" ? Number(D.SITE.expressShipping || 1499) : D.shippingCost(subtotal);
+    if (result.freeShipping && checkoutState.shipping === "standard") shipping = 0;
+    var taxable = Math.max(0, subtotal - result.discount);
+    var tax = Math.round(taxable * D.countryConfig().tax);
+    return { subtotal: subtotal, coupon: result, shipping: shipping, tax: tax, total: taxable + tax + shipping };
+  }
+
+  function selectedAddress() {
+    if (checkoutState.addressId === "new") {
+      var a = checkoutState.newAddress;
+      return { name: a.name, line1: a.line1, line2: a.line2, city: a.city, state: a.state, postal: a.postal, country: a.country, phone: a.phone };
+    }
+    var found = addresses().find(function (address) { return String(address.id) === String(checkoutState.addressId); });
+    return found ? { name: found.name, line1: found.line1, line2: found.line2, city: found.city, state: found.state, postal: found.postal, country: found.country, phone: found.phone } : null;
+  }
+
+  function stepValid(step) {
+    if (step === 1) {
+      if (checkoutState.info.name.trim().length < 2) return "Enter your full name.";
+      if (!isValidEmail(checkoutState.info.email)) return "Enter a valid email.";
+      if (checkoutState.info.phone.trim().length < 6) return "Enter a phone number for delivery updates.";
+    }
+    if (step === 2) {
+      var address = selectedAddress();
+      if (!address) return "Choose a shipping address.";
+      if (!address.line1 || !address.city || !address.state || !address.postal) return "Complete the street, city, state and postal code.";
+    }
+    if (step === 4) {
+      if (checkoutState.payment === "card") {
+        if (!luhn(checkoutState.card.number)) return "That card number doesn't look right.";
+        if (!/^\d{1,2}\s*\/\s*\d{2,4}$/.test(checkoutState.card.expiry)) return "Enter the expiry as MM/YY.";
+        var parts = checkoutState.card.expiry.split("/");
+        var month = Number(parts[0].trim());
+        var year = Number(parts[1].trim());
+        if (year < 100) year += 2000;
+        if (month < 1 || month > 12 || new Date(year, month, 1) < new Date()) return "That card is expired.";
+        if (!/^\d{3,4}$/.test(checkoutState.card.cvv)) return "Enter the security code.";
+        if (checkoutState.card.name.trim().length < 2) return "Enter the name on the card.";
+      }
+      if (checkoutState.payment === "paypal" && !isValidEmail(checkoutState.paypal)) return "Enter the email for your PayPal account.";
+    }
+    if (step === 5 && !checkoutState.accepted) return "Please accept the terms and return policy.";
+    return "";
+  }
+
+  function goToStep(step) {
+    checkoutState.step = Math.max(1, Math.min(6, step));
+    renderCheckout();
+    var top = $("#checkout-content");
+    if (top) top.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderCheckout() {
+    var mount = $("#checkout-content");
+    var totals = checkoutTotals();
+    var entries = D.cartEntries();
+    var steps = ["Information", "Address", "Delivery", "Payment", "Review", "Place order"];
+    var stepNames = ["Your details", "Shipping address", "Delivery method", "Payment", "Review your order", "Confirm and place"];
+
+    var body = "";
+    if (checkoutState.step === 1) {
+      body = '<div class="form-grid">' +
+        '<div class="field"><label class="label" for="co-name">Full name</label><input class="input" id="co-name" value="' + escapeHtml(checkoutState.info.name) + '"></div>' +
+        '<div class="field"><label class="label" for="co-email">Email</label><input class="input" id="co-email" type="email" value="' + escapeHtml(checkoutState.info.email) + '"></div>' +
+        '<div class="field"><label class="label" for="co-phone">Phone</label><input class="input" id="co-phone" type="tel" value="' + escapeHtml(checkoutState.info.phone) + '"></div>' +
+      "</div>" + showNotice("You can check out as a guest. An account makes tracking and returns easier.", "");
+    } else if (checkoutState.step === 2) {
+      var saved = addresses();
+      body = '<div class="pill-row" role="radiogroup" aria-label="Shipping address">' + saved.map(function (address) {
+        return '<label class="option-card" style="flex:1;min-width:15rem"><input type="radio" name="address-choice" value="' + address.id + '"' + (String(checkoutState.addressId) === String(address.id) ? " checked" : "") + ">" +
+          "<span><strong>" + escapeHtml(address.label) + (address.isDefault ? " · default" : "") + "</strong><span>" + escapeHtml(address.name) + ", " + escapeHtml(address.line1) + (address.line2 ? ", " + escapeHtml(address.line2) : "") + ", " + escapeHtml(address.city) + ", " + escapeHtml(address.state) + " " + escapeHtml(address.postal) + " · " + escapeHtml(address.country) + "</span></span></label>";
+      }).join("") +
+        '<label class="option-card" style="flex:1;min-width:15rem"><input type="radio" name="address-choice" value="new"' + (checkoutState.addressId === "new" ? " checked" : "") + "><span><strong>Use a new address</strong><span>Enter it below</span></span></label></div>" +
+        '<div class="form-grid" id="new-address-fields" style="margin-top:.7rem"' + (checkoutState.addressId === "new" ? "" : " hidden") + ">" +
+          '<div class="field full"><label class="label" for="addr-line1">Street address</label><input class="input" id="addr-line1" value="' + escapeHtml(checkoutState.newAddress.line1) + '"></div>' +
+          '<div class="field"><label class="label" for="addr-line2">Apartment, suite <span class="font-normal muted">(optional)</span></label><input class="input" id="addr-line2" value="' + escapeHtml(checkoutState.newAddress.line2) + '"></div>' +
+          '<div class="field"><label class="label" for="addr-city">City</label><input class="input" id="addr-city" value="' + escapeHtml(checkoutState.newAddress.city) + '"></div>' +
+          '<div class="field"><label class="label" for="addr-state">State / province</label><input class="input" id="addr-state" value="' + escapeHtml(checkoutState.newAddress.state) + '"></div>' +
+          '<div class="field"><label class="label" for="addr-postal">Postal code</label><input class="input" id="addr-postal" value="' + escapeHtml(checkoutState.newAddress.postal) + '"></div>' +
+          '<div class="field"><label class="label" for="addr-country">Country</label><select class="select" id="addr-country">' + Object.keys(D.SITE.countries || {}).map(function (code) {
+            var label = D.SITE.countries[code].label;
+            return '<option' + (label === checkoutState.newAddress.country ? " selected" : "") + ">" + escapeHtml(label) + "</option>";
+          }).join("") + "</select></div>" +
+        "</div>";
+    } else if (checkoutState.step === 3) {
+      body = [["standard", "Standard delivery", "3–6 business days", totals.coupon.freeShipping || D.cartSubtotal() >= (D.SITE.freeShipping || 5000) ? 0 : D.shippingCost(D.cartSubtotal())],
+        ["express", "Express delivery", "1–3 business days", Number(D.SITE.expressShipping || 1499)]].map(function (option) {
+        return '<label class="option-card"><input type="radio" name="shipping-choice" value="' + option[0] + '"' + (checkoutState.shipping === option[0] ? " checked" : "") + ">" +
+          "<span><strong>" + option[1] + "</strong><span>" + option[2] + "</span></span><span class=\"price\">" + (option[3] === 0 ? "Free" : money(option[3])) + "</span></label>";
+      }).join("") + showNotice("Delivery estimates start when the seller hands the parcel to the carrier.", "");
+    } else if (checkoutState.step === 4) {
+      body = '<label class="option-card"><input type="radio" name="payment-choice" value="card"' + (checkoutState.payment === "card" ? " checked" : "") + "><span><strong>Credit or debit card</strong><span>Visa, Mastercard, Amex, Discover</span></span></label>" +
+        (checkoutState.payment === "card" ? '<div class="form-grid" style="margin:.6rem 0"><div class="field full"><label class="label" for="card-number">Card number</label><input class="input" id="card-number" inputmode="numeric" autocomplete="cc-number" value="' + escapeHtml(checkoutState.card.number) + '" placeholder="4242 4242 4242 4242"></div>' +
+          '<div class="field full"><label class="label" for="card-name">Name on card</label><input class="input" id="card-name" autocomplete="cc-name" value="' + escapeHtml(checkoutState.card.name) + '"></div>' +
+          '<div class="field"><label class="label" for="card-expiry">Expiry (MM/YY)</label><input class="input" id="card-expiry" autocomplete="cc-exp" value="' + escapeHtml(checkoutState.card.expiry) + '" placeholder="12/30"></div>' +
+          '<div class="field"><label class="label" for="card-cvv">Security code</label><input class="input" id="card-cvv" inputmode="numeric" autocomplete="cc-csc" value="' + escapeHtml(checkoutState.card.cvv) + '" placeholder="123"></div></div>' : "") +
+        '<label class="option-card"><input type="radio" name="payment-choice" value="paypal"' + (checkoutState.payment === "paypal" ? " checked" : "") + "><span><strong>PayPal</strong><span>Pay with your PayPal balance</span></span></label>" +
+        (checkoutState.payment === "paypal" ? '<div class="field" style="margin:.6rem 0"><label class="label" for="paypal-email">PayPal email</label><input class="input" id="paypal-email" type="email" value="' + escapeHtml(checkoutState.paypal) + '"></div>' : "") +
+        '<label class="option-card"><input type="radio" name="payment-choice" value="cod"' + (checkoutState.payment === "cod" ? " checked" : "") + "><span><strong>Cash on delivery</strong><span>Pay the carrier when your parcel arrives</span></span></label>" +
+        showNotice("Demo mode: no money is charged. Card fields are validated in your browser and only the brand and last four digits are saved with the demo order.", "");
+    } else if (checkoutState.step === 5) {
+      var address = selectedAddress() || {};
+      body = '<div class="review-box"><strong>Contact</strong><br>' + escapeHtml(checkoutState.info.name) + " · " + escapeHtml(checkoutState.info.email) + " · " + escapeHtml(checkoutState.info.phone) + "</div>" +
+        '<div class="review-box"><strong>Ship to</strong><br>' + [address.name, address.line1, address.line2, address.city + ", " + address.state + " " + address.postal, address.country].filter(Boolean).map(escapeHtml).join("<br>") + "</div>" +
+        '<div class="review-box"><strong>Delivery</strong><br>' + (checkoutState.shipping === "express" ? "Express · 1–3 business days" : "Standard · 3–6 business days") + " · " + (totals.shipping === 0 ? "Free" : money(totals.shipping)) + "</div>" +
+        '<div class="review-box"><strong>Payment</strong><br>' + (checkoutState.payment === "card" ? "Card ending " + escapeHtml(String(checkoutState.card.number).replace(/\D/g, "").slice(-4)) : checkoutState.payment === "paypal" ? "PayPal · " + escapeHtml(checkoutState.paypal) : "Cash on delivery") + "</div>" +
+        '<div class="form-grid" style="margin-top:.6rem"><div class="field full"><label class="label" for="order-notes">Delivery note <span class="font-normal muted">(optional)</span></label><textarea class="textarea" id="order-notes" rows="2" maxlength="500">' + escapeHtml(checkoutState.notes) + "</textarea></div></div>" +
+        '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.6rem"><input type="checkbox" id="accept-terms"' + (checkoutState.accepted ? " checked" : "") + ' style="margin-top:.2rem"> I agree to the <a class="link-inline" href="terms-and-conditions.html">terms</a> and <a class="link-inline" href="return-refund-policy.html">return policy</a>, and confirm my details are correct.</label>';
+    } else {
+      body = '<div class="notice ok">' + icon("check-circle", 14) + "<span>Everything is ready. Place the demo order to see the confirmation and tracking flow.</span></div>" +
+        '<div class="review-box" style="margin-top:.6rem"><strong>' + entries.length + " line item" + (entries.length === 1 ? "" : "s") + "</strong> · " + money(totals.total) + " estimated total<br>Payment: " + (checkoutState.payment === "card" ? "demo card" : checkoutState.payment) + " · Delivery: " + checkoutState.shipping + "</div>" +
+        '<button class="btn btn-dark" type="button" id="place-order" style="margin-top:.7rem">' + icon("lock", 14) + " Place demo order</button>";
+    }
+
+    mount.innerHTML =
+      '<div class="dash-head" style="margin-top:.6rem"><div><h1 class="display">Checkout</h1><p>Step ' + checkoutState.step + " of 6 · " + stepNames[checkoutState.step - 1] + "</p></div>" +
+        '<a class="btn btn-ghost btn-sm" href="cart.html">' + icon("arrow-left", 13) + " Back to cart</a></div>" +
+      '<div class="steps">' + steps.map(function (step, index) {
+        var n = index + 1;
+        return '<span class="step ' + (n === checkoutState.step ? "active" : n < checkoutState.step ? "done" : "") + '"><span class="num">' + (n < checkoutState.step ? "✓" : n) + "</span>" + step + "</span>";
+      }).join("") + "</div>" +
+      '<div class="checkout-grid"><section class="checkout-section"><h2>' + stepNames[checkoutState.step - 1] + "</h2>" + body +
+        '<div class="pill-row" style="margin-top:.9rem;justify-content:space-between">' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="checkout-back"' + (checkoutState.step === 1 ? " disabled" : "") + ">Back</button>" +
+          (checkoutState.step < 6 ? '<button class="btn btn-dark btn-sm" type="button" id="checkout-next">Continue</button>' : "") +
+        "</div></section>" +
+        '<aside class="summary-card"><h2>Your order</h2><ul class="checkout-lines">' + entries.map(function (entry) {
+          return '<li><img src="' + D.productImage(entry.product, 1) + '" alt="" width="600" height="600"><span><strong>' + escapeHtml(entry.product.name) + "</strong>" + (entry.variant ? "<span>" + escapeHtml(entry.variant) + " · </span>" : "") + "<span>Qty " + entry.qty + "</span></span><span class=\"price\">" + money(entry.product.price * entry.qty) + "</span></li>";
+        }).join("") + "</ul>" +
+          '<div style="margin-top:.5rem"><div class="summary-row"><span>Subtotal</span><span>' + money(totals.subtotal) + "</span></div>" +
+          (totals.coupon.discount ? '<div class="summary-row" style="color:var(--green)"><span>Coupon</span><span>−' + money(totals.coupon.discount) + "</span></div>" : "") +
+          '<div class="summary-row"><span>Shipping</span><span>' + (totals.shipping === 0 ? "Free" : money(totals.shipping)) + "</span></div>" +
+          '<div class="summary-row"><span>Tax</span><span>' + money(totals.tax) + "</span></div>" +
+          '<div class="summary-row total"><span>Total</span><span>' + money(totals.total) + "</span></div></div>" +
+          '<p class="checkout-note">' + icon("lock", 11) + " Demo checkout. No card data is stored.</p></aside></div>";
+
+    function syncInputs() {
+      if (checkoutState.step === 1) {
+        checkoutState.info.name = $("#co-name").value;
+        checkoutState.info.email = $("#co-email").value;
+        checkoutState.info.phone = $("#co-phone").value;
+      }
+      if (checkoutState.step === 2) {
+        var choice = $("input[name='address-choice']:checked");
+        if (choice) checkoutState.addressId = choice.value;
+        if (checkoutState.addressId === "new") {
+          checkoutState.newAddress.line1 = $("#addr-line1").value;
+          checkoutState.newAddress.line2 = $("#addr-line2").value;
+          checkoutState.newAddress.city = $("#addr-city").value;
+          checkoutState.newAddress.state = $("#addr-state").value;
+          checkoutState.newAddress.postal = $("#addr-postal").value;
+          checkoutState.newAddress.country = $("#addr-country").value;
+        }
+      }
+      if (checkoutState.step === 3) {
+        var ship = $("input[name='shipping-choice']:checked");
+        if (ship) checkoutState.shipping = ship.value;
+      }
+      if (checkoutState.step === 4) {
+        var pay = $("input[name='payment-choice']:checked");
+        if (pay) checkoutState.payment = pay.value;
+        if (checkoutState.payment === "card") {
+          checkoutState.card.number = $("#card-number").value;
+          checkoutState.card.name = $("#card-name").value;
+          checkoutState.card.expiry = $("#card-expiry").value;
+          checkoutState.card.cvv = $("#card-cvv").value;
+        }
+        if (checkoutState.payment === "paypal" && $("#paypal-email")) checkoutState.paypal = $("#paypal-email").value;
+      }
+      if (checkoutState.step === 5) {
+        checkoutState.notes = $("#order-notes") ? $("#order-notes").value : "";
+        checkoutState.accepted = $("#accept-terms") ? $("#accept-terms").checked : false;
+      }
+    }
+
+    var back = $("#checkout-back");
+    if (back) back.addEventListener("click", function () { syncInputs(); goToStep(checkoutState.step - 1); });
+    var next = $("#checkout-next");
+    if (next) next.addEventListener("click", function () {
+      syncInputs();
+      var problem = stepValid(checkoutState.step);
+      if (problem) return toast(problem);
+      goToStep(checkoutState.step + 1);
+    });
+    $$("input, textarea, select", mount).forEach(function (input) {
+      input.addEventListener("change", function () {
+        syncInputs();
+        if (input.name === "payment-choice" || input.name === "address-choice" || input.name === "shipping-choice") renderCheckout();
+      });
+    });
+    var place = $("#place-order");
+    if (place) place.addEventListener("click", function () { placeDemoOrder(); });
+  }
+
+  function placeDemoOrder() {
+    var address = selectedAddress();
+    var totals = checkoutTotals();
+    var entries = D.cartEntries();
+    var digits = String(checkoutState.card.number).replace(/\D/g, "");
+    var number = "DRM-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + String(Math.floor(Math.random() * 90000 + 10000));
+    var now = new Date().toISOString();
+    var order = {
+      id: Date.now(),
+      number: number,
+      date: now.slice(0, 10),
+      status: checkoutState.payment === "cod" ? "placed" : "processing",
+      paymentStatus: checkoutState.payment === "cod" ? "pending" : "paid",
+      paymentMethod: checkoutState.payment,
+      card: checkoutState.payment === "card" ? { brand: cardBrand(digits), last4: digits.slice(-4) } : null,
+      items: entries.map(function (entry) { return { productId: entry.product.id, qty: entry.qty, variant: entry.variant }; }),
+      subtotal: totals.subtotal, discount: totals.coupon.discount, shipping: totals.shipping, tax: totals.tax, total: totals.total,
+      coupon: totals.coupon.code,
+      address: address,
+      customer: { name: checkoutState.info.name, email: checkoutState.info.email, phone: checkoutState.info.phone },
+      notes: checkoutState.notes,
+      timeline: [
+        { status: "placed", message: "Order placed.", date: now },
+        { status: checkoutState.payment === "cod" ? "placed" : "payment_confirmed", message: checkoutState.payment === "cod" ? "Cash on delivery selected." : "Payment confirmed (demo).", date: now }
+      ]
+    };
+    var list = localOrders();
+    list.unshift(order);
+    write(ORDERS_KEY, list);
+    write(D.keys.cart, {});
+    if (checkoutState.accepted) write("dollarama-preview-coupon", null);
+    location.href = "confirmation.html?order=" + encodeURIComponent(number);
+  }
+
+  /* ══════════════════════════════════════════════════
+     Confirmation
+     ══════════════════════════════════════════════════ */
+  function renderConfirmationPage() {
+    var mount = $("#confirmation-content");
+    if (!mount) return;
+    var number = new URLSearchParams(location.search).get("order") || "";
+    var order = allOrders().find(function (item) { return item.number === number; });
+    if (!order) {
+      mount.innerHTML = '<div class="empty-state" style="margin-top:1.5rem"><div class="big">🧾</div><h2>Order not found</h2><p>We couldn&rsquo;t find that order in this browser. Place a demo order from checkout first.</p><a class="btn btn-dark btn-sm" style="margin-top:.7rem" href="shop.html">Start shopping</a></div>';
+      return;
+    }
+    mount.innerHTML =
+      '<div class="success-hero"><span class="success-icon">' + icon("check", 26) + "</span>" +
+        '<h1 class="display">Thank you, ' + escapeHtml(String(order.customer ? order.customer.name : "friend").split(" ")[0]) + "!</h1>" +
+        "<p>Your order is confirmed. In the full app a confirmation email would be on its way now. This preview saved the order in your browser.</p>" +
+        '<span class="order-number">' + escapeHtml(order.number) + "</span></div>" +
+      '<div class="checkout-grid"><section class="checkout-section"><h2>Order summary</h2>' +
+        '<ul class="checkout-lines">' + (order.items || []).map(function (item) {
+          var product = productById(item.productId);
+          return product ? '<li><img src="' + D.productImage(product, 1) + '" alt="" width="600" height="600"><span><strong>' + escapeHtml(product.name) + "</strong>" + (item.variant ? "<span>" + escapeHtml(item.variant) + " · </span>" : "") + "<span>Qty " + item.qty + "</span></span><span class=\"price\">" + money(product.price * item.qty) + "</span></li>" : "";
+        }).join("") + "</ul>" +
+        '<div style="margin-top:.5rem"><div class="summary-row"><span>Subtotal</span><span>' + money(order.subtotal || orderTotal(order)) + "</span></div>" +
+        (order.shipping ? '<div class="summary-row"><span>Shipping</span><span>' + money(order.shipping) + "</span></div>" : "") +
+        (order.tax ? '<div class="summary-row"><span>Tax</span><span>' + money(order.tax) + "</span></div>" : "") +
+        '<div class="summary-row total"><span>Total</span><span>' + money(order.total || orderTotal(order)) + "</span></div></div></section>" +
+      '<aside class="summary-card"><h2>What happens next</h2><ol class="timeline">' +
+        ["Sellers prepare your items", "You get a shipping notification", "Track each parcel from your account"].map(function (step, index) {
+          return '<li class="timeline-item ' + (index === 0 ? "current" : "") + '"><span class="timeline-dot"></span><div><p>' + step + "</p><span>" + (index === 0 ? "Now" : "Coming up") + "</span></div></li>";
+        }).join("") + "</ol>" +
+        '<div class="pill-row" style="margin-top:.8rem"><a class="btn btn-dark btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">Track order</a><a class="btn btn-outline btn-sm" href="account.html#orders">My orders</a></div>' +
+        '<a class="link-arrow" style="display:inline-flex;margin-top:.8rem" href="shop.html">Keep shopping ' + icon("arrow", 12) + "</a></aside></div>";
+  }
+
+  /* ══════════════════════════════════════════════════
+     Legal / company documents
+     ══════════════════════════════════════════════════ */
+  function renderDocPage() {
+    var mount = $("#doc-content");
+    if (!mount) return;
+    var legal = document.body.dataset.page === "legal";
+    var slug = legal ? document.body.dataset.doc : document.body.dataset.topic;
+    var source = legal ? (window.LEGAL_DOCS || {}) : (window.COMPANY_PAGES || {});
+    var doc = source[slug];
+    if (!doc) {
+      mount.innerHTML = '<div class="empty-state"><h2>Page not found</h2><p><a class="link-inline" href="sitemap.html">Open the sitemap</a>.</p></div>';
+      return;
+    }
+    var related = legal ? Object.keys(source).filter(function (key) { return key !== slug; }).slice(0, 6) : Object.keys(source).filter(function (key) { return key !== slug; });
+    mount.innerHTML =
+      '<div class="doc-page"><p class="eyebrow">' + (legal ? "Legal & policies" : "Company") + "</p>" +
+      '<h1 class="display">' + escapeHtml(doc.title) + "</h1>" +
+      '<div class="doc-meta">' + (doc.updated ? "<span>Last updated " + escapeHtml(doc.updated) + "</span>" : "") + '<span class="badge badge-yellow">Template</span></div>' +
+      '<p class="doc-intro">' + escapeHtml(doc.intro) + "</p>" +
+      (doc.notice ? '<div class="notice warn" style="margin-top:.8rem">' + icon("alert", 14) + "<span>" + escapeHtml(doc.notice) + "</span></div>" : "") +
+      (doc.sections && doc.sections.length ? '<div class="doc-toc"><p>On this page</p><ol>' + doc.sections.map(function (section, index) {
+        return '<li><a href="#sec-' + index + '">' + escapeHtml(section[0]) + "</a></li>";
+      }).join("") + "</ol></div>" : "") +
+      (doc.sections || []).map(function (section, index) {
+        return '<section class="doc-section" id="sec-' + index + '"><h2>' + escapeHtml(section[0]) + "</h2><p>" + escapeHtml(section[1]) + "</p></section>";
+      }).join("") +
+      '<div class="doc-related"><span class="small muted" style="width:100%">More ' + (legal ? "policies" : "company pages") + ":</span>" + related.map(function (key) {
+        return '<a class="chip" href="' + (legal ? key : key) + '.html">' + escapeHtml(source[key].title) + "</a>";
+      }).join("") + "</div></div>";
+  }
+
+  /* ══════════════════════════════════════════════════
+     Boot
+     ══════════════════════════════════════════════════ */
+  function init() {
+    var page = document.body.dataset.page;
+    if (page === "categories") renderCategoriesPage();
+    if (page === "auth") renderAuthPage();
+    if (page === "sellers") renderSellersPage();
+    if (page === "seller-apply") renderSellerApplyPage();
+    if (page === "faq") renderFaqPage();
+    if (page === "support") renderSupportPage();
+    if (page === "track") renderTrackPage();
+    if (page === "checkout") initCheckout();
+    if (page === "confirmation") renderConfirmationPage();
+    if (page === "legal" || page === "company") renderDocPage();
+    D.reveal();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

@@ -1,0 +1,486 @@
+/* DOLLARAMA static preview: seller dashboard. */
+(function () {
+  "use strict";
+
+  var D = window.DRM;
+  if (!D) return;
+
+  var $ = D.$, $$ = D.$$;
+  var PRODUCTS = D.PRODUCTS;
+  var money = D.money;
+  var esc = D.escapeHtml;
+  var icon = D.icon;
+  var toast = D.toast;
+  var read = D.read;
+  var write = D.write;
+
+  var CATALOG_KEY = "dollarama-preview-seller-catalog";
+  var PAYOUT_KEY = "dollarama-preview-seller-payouts";
+  var STORE_KEY = "dollarama-preview-store-profile";
+  var COUPON_KEY = "dollarama-preview-seller-coupons";
+  var MESSAGE_KEY = "dollarama-preview-seller-messages";
+  var RETURN_KEY = "dollarama-preview-returns";
+  var ORDER_STATUS_KEY = "dollarama-preview-order-status";
+  var COMMISSION = 0.10;
+
+  function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
+  function allOrders() { return read("dollarama-preview-orders", []).concat(window.DEMO_ORDERS || []); }
+  function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
+  function orderStatus(order) { return statusOverrides()[order.number] || order.status; }
+  function orderTotal(order) {
+    if (typeof order.total === "number") return order.total;
+    return (order.items || []).reduce(function (sum, item) {
+      var product = productById(item.productId);
+      return sum + (product ? product.price * item.qty : 0);
+    }, 0);
+  }
+  function formatDate(value) {
+    if (!value) return "—";
+    var date = new Date(String(value).replace(" ", "T"));
+    return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function catalog() {
+    var stored = read(CATALOG_KEY, null);
+    return stored || PRODUCTS.filter(function (product) { return product.storeSlug === "novatech-electronics"; });
+  }
+  function saveCatalog(list) { write(CATALOG_KEY, list); }
+  function catalogIds() { return catalog().map(function (product) { return product.id; }); }
+  function sellerOrders() {
+    var ids = catalogIds();
+    return allOrders().filter(function (order) {
+      return (order.items || []).some(function (item) { return ids.indexOf(item.productId) !== -1; });
+    });
+  }
+  function sellerOrderTotal(order) {
+    var ids = catalogIds();
+    return (order.items || []).reduce(function (sum, item) {
+      if (ids.indexOf(item.productId) === -1) return sum;
+      var product = productById(item.productId);
+      return sum + (product ? product.price * item.qty : 0);
+    }, 0);
+  }
+  function payouts() {
+    return read(PAYOUT_KEY, [
+      { id: 1, amount: 118000, status: "requested", method: "bank_transfer", date: "2026-12-10", note: "" },
+      { id: 2, amount: 240000, status: "paid", method: "bank_transfer", date: "2026-10-02", note: "Payout #A-2041" }
+    ]);
+  }
+  function storeProfile() {
+    return read(STORE_KEY, {
+      name: "NovaTech Electronics", tagline: "Tested tech, honest prices.",
+      description: "Independent electronics store offering tested gadgets, audio and accessories with real support.",
+      supportEmail: "support@novatech.example", payoutEmail: "payouts@novatech.example"
+    });
+  }
+  function earnings() {
+    var delivered = sellerOrders().filter(function (order) { return orderStatus(order) === "delivered"; });
+    var gross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+    var net = Math.round(gross * (1 - COMMISSION));
+    var reserved = payouts().filter(function (payout) { return ["requested", "processing", "paid"].indexOf(payout.status) !== -1; })
+      .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
+    return { gross: gross, net: net, reserved: reserved, available: Math.max(0, net - reserved), delivered: delivered.length };
+  }
+  function sellerArt(product) {
+    if (product.id < 9000) return '<img src="' + D.productImage(product, 1) + '" alt="" width="600" height="600" loading="lazy">';
+    return '<span class="seller-avatar" style="--hue:' + (product.hue || 45) + '">' + (product.emoji || "📦") + "</span>";
+  }
+  function badge(text, tone) { return '<span class="badge ' + (tone || "badge-yellow") + '">' + esc(text) + "</span>"; }
+  function notice(text, tone) { return '<div class="notice ' + (tone || "") + '">' + icon(tone === "warn" ? "alert" : "info", 14) + "<span>" + text + "</span></div>"; }
+
+  var GROUPS = [
+    { title: "Overview", items: [["overview", "Dashboard overview", "home"]] },
+    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["inventory", "Inventory", "layers"], ["earnings", "Earnings & payouts", "wallet"]] },
+    { title: "Customers", items: [["reviews", "Reviews", "star"], ["messages", "Messages", "message"], ["returns", "Return requests", "refresh"]] },
+    { title: "Store", items: [["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
+    { title: "Help", items: [["support", "Seller support", "help"], ["notifications", "Notifications", "bell"]] }
+  ];
+  var TITLES = {};
+  GROUPS.forEach(function (group) { group.items.forEach(function (item) { TITLES[item[0]] = item[1]; }); });
+
+  function sidebar(active) {
+    var store = storeProfile();
+    return '<aside class="dash-side" aria-label="Seller">' +
+      '<div class="dash-side-user"><span class="avatar" style="background:var(--yellow)">' + esc(store.name.slice(0, 2).toUpperCase()) + '</span><div><p>' + esc(store.name) + '</p><span>Active seller · 10% commission</span></div></div>' +
+      GROUPS.map(function (group) {
+        return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
+          return '<a href="#' + item[0] + '" data-seller-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + "</a>";
+        }).join("") + "</div>";
+      }).join("") +
+      '<div class="dash-side-group"><p>Storefront</p><a href="sellers.html">' + icon("store", 14) + ' Seller directory</a><a href="shop.html">' + icon("bag", 14) + ' Shop all</a></div></aside>';
+  }
+
+  function ordersTable(orders) {
+    if (!orders.length) return '<div class="empty-mini">No orders include your products yet.</div>';
+    return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      orders.map(function (order) {
+        var status = orderStatus(order);
+        var next = status === "delivered" || status === "cancelled" ? "" :
+          status === "processing" || status === "placed" || status === "payment_confirmed" ? "packed" :
+            status === "packed" ? "shipped" : status === "shipped" || status === "out_for_delivery" ? "delivered" : "";
+        return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
+          "<td>" + formatDate(order.date) + "</td>" +
+          "<td>" + (order.items || []).filter(function (item) { return catalogIds().indexOf(item.productId) !== -1; }).reduce(function (sum, item) { return sum + item.qty; }, 0) + "</td>" +
+          "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " ")) + "</td>" +
+          '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>' +
+          (next ? '<button type="button" class="btn btn-outline btn-sm" data-order-next="' + esc(order.number) + '" data-next-status="' + next + '">Mark ' + next + "</button>" : "") +
+          "</div></td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+
+  function panel(id) {
+    if (id === "overview") {
+      var stats = earnings();
+      var orders = sellerOrders();
+      var low = catalog().filter(function (product) { return product.stock <= 10; });
+      return '<div class="stat-grid">' +
+        [["Revenue", money(stats.gross), "chart"], ["Orders", orders.length, "package"], ["Products", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"]].map(function (stat) {
+          return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+        }).join("") + "</div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
+        '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
+          '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
+            (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge ' + (product.stock === 0 ? "badge-yellow" : "badge-yellow") + '">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
+          '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
+            '<a class="mini-card" href="#products"><h3>' + icon("plus", 14) + ' Add a product</h3><p>Grow your catalogue.</p></a>' +
+            '<a class="mini-card" href="#earnings"><h3>' + icon("wallet", 14) + ' Request payout</h3><p>' + money(stats.available) + " available.</p></a>" +
+            '<a class="mini-card" href="#settings"><h3>' + icon("settings", 14) + ' Polish your store</h3><p>Tagline, description and contacts.</p></a>' +
+          "</div></div></div>" +
+        notice("Preview seller dashboard: product, order and payout changes are stored in this browser and don't touch the public catalogue.", "");
+    }
+
+    if (id === "orders") {
+      return '<div class="panel"><div class="panel-head"><h2>Orders with your products</h2><p>Update fulfilment as you pack and ship.</p></div>' + ordersTable(sellerOrders()) + "</div>" +
+        notice("Customers are notified in the full app when you change a status. Here the status is saved locally and appears on the tracking page.", "");
+    }
+
+    if (id === "products") {
+      var items = catalog();
+      return '<div class="panel"><div class="panel-head"><h2>Your products</h2><button type="button" class="btn btn-dark btn-sm" id="product-new">' + icon("plus", 13) + " New product</button></div>" +
+        '<form id="product-form" class="form-grid" style="margin-bottom:.7rem" hidden>' +
+          '<input type="hidden" id="product-id">' +
+          '<div class="field"><label class="label" for="product-name">Name</label><input class="input" id="product-name" required></div>' +
+          '<div class="field"><label class="label" for="product-price">Price (USD)</label><input class="input" id="product-price" inputmode="decimal" required></div>' +
+          '<div class="field"><label class="label" for="product-stock">Stock</label><input class="input" id="product-stock" inputmode="numeric" required></div>' +
+          '<div class="field"><label class="label" for="product-category">Category</label><select class="select" id="product-category">' + D.CATEGORIES.map(function (category) { return "<option>" + esc(category.name) + "</option>"; }).join("") + "</select></div>" +
+          '<div class="pill-row full" style="justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" id="product-cancel">Cancel</button><button class="btn btn-dark btn-sm" type="submit">Save product</button></div>' +
+        "</form>" +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        items.map(function (product) {
+          return "<tr><td><div style=\"display:flex;align-items:center;gap:.5rem\">" + sellerArt(product) + '<span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.category || "General") + "</span></span></div></td>" +
+            "<td>" + money(product.price) + "</td><td>" + product.stock + "</td><td>" + badge(product.stock > 0 ? "active" : "out of stock", product.stock > 0 ? "badge-green" : "badge-yellow") + "</td>" +
+            '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-product="' + product.id + '">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-remove-product="' + product.id + '">Remove</button></div></td></tr>';
+        }).join("") + "</tbody></table></div></div>" +
+        notice("Listings are checked by moderation in the full app. Keep titles, photos, stock and prices honest.", "");
+    }
+
+    if (id === "inventory") {
+      var sorted = catalog().slice().sort(function (a, b) { return a.stock - b.stock; });
+      return '<div class="panel"><div class="panel-head"><h2>Stock control</h2><p>Restock in one click for the preview.</p></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Stock</th><th>Value</th><th>Action</th></tr></thead><tbody>' +
+        sorted.map(function (product) {
+          return "<tr><td><span class=\"cell-main\">" + esc(product.name) + "</span></td><td>" + badge(String(product.stock), product.stock === 0 ? "badge-yellow" : product.stock <= 10 ? "badge-yellow" : "badge-green") + "</td><td>" + money(product.stock * product.price) + "</td>" +
+            '<td><button type="button" class="btn btn-outline btn-sm" data-restock="' + product.id + '">+10 stock</button></td></tr>';
+        }).join("") + "</tbody></table></div></div>";
+    }
+
+    if (id === "earnings") {
+      var earn = earnings();
+      var payoutList = payouts();
+      return '<div class="stat-grid">' +
+        [["Gross sales", money(earn.gross), "chart"], ["Net after commission", money(earn.net), "wallet"], ["Available now", money(earn.available), "wallet"], ["Delivered orders", earn.delivered, "package"]].map(function (stat) {
+          return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+        }).join("") + "</div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Request a payout</h2><p>10% commission · minimum $10</p></div>' +
+          '<form id="payout-form" class="form-grid"><div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + (Math.min(earn.available, 5000) / 100).toFixed(2) + '"></div>' +
+          '<div class="field"><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
+          '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (earn.available < 1000 ? " disabled" : "") + ">Request payout</button>" + (earn.available < 1000 ? '<p class="small muted" style="margin-top:.3rem">You need $10 available.</p>' : "") + "</div></form></div>" +
+        '<div class="panel"><div class="panel-head"><h2>Payout history</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
+        payoutList.map(function (payout) {
+          return "<tr><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : payout.status === "rejected" ? "badge-yellow" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div></div>";
+    }
+
+    if (id === "reviews") {
+      var ids = catalogIds();
+      var reviews = (window.REVIEWS || []).filter(function (review) { return ids.indexOf(review.productId) !== -1; })
+        .concat(read(D.keys.reviews, []).filter(function (review) { return ids.indexOf(review.productId) !== -1; }));
+      return '<div class="panel"><div class="panel-head"><h2>Reviews on your products</h2><p>' + reviews.length + " review" + (reviews.length === 1 ? "" : "s") + '</p></div>' +
+        (reviews.length ? reviews.map(function (review) {
+          var product = productById(review.productId);
+          return '<article class="review-card" style="margin-bottom:.5rem"><div class="review-head"><span class="review-avatar">' + esc(review.author.slice(0, 1)) + '</span><span><span class="review-author">' + esc(review.author) + '</span><span class="review-date">' + formatDate(review.date) + (review.verified ? " · Verified purchase" : " · Preview") + "</span></span>" +
+            '<span class="stars" style="margin-left:auto" aria-hidden="true">' + D.stars(review.rating) + "</span></div>" +
+            '<p class="review-title">' + esc(review.title || "") + '</p><p class="review-body">' + esc(review.body) + '</p><p class="small muted">' + esc(product ? product.name : "") + "</p></article>";
+        }).join("") : '<div class="empty-mini">No reviews yet. Deliver great orders and ask happy customers to review.</div>') + "</div>";
+    }
+
+    if (id === "messages") {
+      var thread = read(MESSAGE_KEY, []);
+      var seeded = (window.MESSAGES || []).filter(function (message) { return message.storeSlug === "novatech-electronics"; });
+      return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Preview thread with Jordan Blake.</p></div>' +
+        '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:999px;font-weight:800;font-size:.65rem">JB</span><div><strong>Jordan Blake</strong><span>customer@dollarama.com</span></div></div>' +
+        '<div class="chat-log">' + seeded.concat(thread).map(function (message) {
+          return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + esc(message.body) + "</div>";
+        }).join("") + "</div>" +
+        '<form class="chat-form" id="seller-message-form"><label class="sr-only" for="seller-message-input">Reply</label><input id="seller-message-input" placeholder="Reply to the customer…"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>' +
+        notice("Never ask customers for card numbers or passwords.", "");
+    }
+
+    if (id === "returns") {
+      var returns = read(RETURN_KEY, [
+        { id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }
+      ]);
+      return '<div class="panel"><div class="panel-head"><h2>Return requests</h2><p>Review and respond within 2 business days.</p></div>' +
+        (returns.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Product</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+          returns.map(function (item) {
+            return "<tr><td>" + esc(item.order) + '</td><td><span class="cell-main">' + esc(item.product) + '</span><span class="cell-sub">' + formatDate(item.date) + "</span></td><td>" + esc(item.reason) + "</td><td>" + badge(item.status) + "</td>" +
+              '<td><div class="table-actions">' + (item.status === "requested" ? '<button type="button" class="btn btn-outline btn-sm" data-return="' + item.id + '" data-return-action="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-return="' + item.id + '" data-return-action="rejected">Decline</button>' : "") + "</div></td></tr>";
+          }).join("") + "</tbody></table></div>" : '<div class="empty-mini">No return requests.</div>') + "</div>";
+    }
+
+    if (id === "settings") {
+      var store = storeProfile();
+      return '<div class="panel"><div class="panel-head"><h2>Store settings</h2><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">View storefront</a></div>' +
+        '<form id="store-form" class="form-grid">' +
+          '<div class="field"><label class="label" for="store-name">Store name</label><input class="input" id="store-name" value="' + esc(store.name) + '" maxlength="90"></div>' +
+          '<div class="field"><label class="label" for="store-tagline">Tagline</label><input class="input" id="store-tagline" value="' + esc(store.tagline) + '" maxlength="140"></div>' +
+          '<div class="field full"><label class="label" for="store-description">About your store</label><textarea class="textarea" id="store-description" rows="4" maxlength="2000">' + esc(store.description) + "</textarea></div>" +
+          '<div class="field"><label class="label" for="store-support">Support email</label><input class="input" id="store-support" type="email" value="' + esc(store.supportEmail) + '"></div>' +
+          '<div class="field"><label class="label" for="store-payout">Payout email</label><input class="input" id="store-payout" type="email" value="' + esc(store.payoutEmail) + '"></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save store settings</button></div>' +
+        "</form></div>" + notice("The public storefront in this preview reads the static catalogue, so these settings are saved for the dashboard demo only.", "");
+    }
+
+    if (id === "coupons") {
+      var coupons = read(COUPON_KEY, [
+        { id: 1, code: "TECH5", description: "$5 off electronics over $50", type: "fixed", value: 500, min: 5000, active: true },
+        { id: 2, code: "NOVA10", description: "10% off your next Nova order", type: "percent", value: 10, min: 3000, active: false }
+      ]);
+      return '<div class="panel"><div class="panel-head"><h2>Your coupons</h2></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Offer</th><th>Minimum</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        coupons.map(function (coupon) {
+          return "<tr><td><span class=\"cell-main\" style=\"font-family:monospace\">" + esc(coupon.code) + "</span></td><td>" + esc(coupon.description) + "</td><td>" + money(coupon.min) + "</td><td>" + badge(coupon.active ? "active" : "paused", coupon.active ? "badge-green" : "badge-yellow") + "</td>" +
+            '<td><button type="button" class="btn btn-ghost btn-sm" data-toggle-coupon="' + coupon.id + '">' + (coupon.active ? "Pause" : "Activate") + "</button></td></tr>";
+        }).join("") + "</tbody></table></div>" +
+        '<form id="coupon-form" class="form-grid" style="margin-top:.7rem"><div class="field"><label class="label" for="coupon-code">Code</label><input class="input" id="coupon-code" maxlength="24" placeholder="NEWYEAR15"></div>' +
+        '<div class="field"><label class="label" for="coupon-percent">Percent off</label><input class="input" id="coupon-percent" inputmode="numeric" value="10"></div>' +
+        '<div class="field"><label class="label" for="coupon-min">Minimum spend (USD)</label><input class="input" id="coupon-min" inputmode="decimal" value="30"></div>' +
+        '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Create coupon</button></div></form></div>';
+    }
+
+    if (id === "support") {
+      return '<div class="panel"><div class="panel-head"><h2>Seller support</h2></div><div class="mini-grid">' +
+        '<a class="mini-card" href="support.html"><h3>' + icon("help", 14) + ' Contact support</h3><p>Open a ticket about orders, payouts or listings.</p></a>' +
+        '<a class="mini-card" href="faq.html"><h3>' + icon("info", 14) + ' Help centre</h3><p>Answers about fees, shipping and returns.</p></a>' +
+        '<a class="mini-card" href="seller-agreement.html"><h3>' + icon("file", 14) + ' Seller agreement</h3><p>The rules that apply to your store.</p></a>' +
+        '<a class="mini-card" href="return-refund-policy.html"><h3>' + icon("refresh", 14) + ' Return policy</h3><p>What customers expect from you.</p></a>' +
+      "</div></div>";
+    }
+
+    if (id === "notifications") {
+      return '<div class="panel"><div class="panel-head"><h2>Seller notifications</h2><a class="btn btn-outline btn-sm" href="notifications.html">Open notifications</a></div>' +
+        ["New order received", "Low stock: AirBeat ANC Headphones", "Payout requested", "Customer message from Jordan Blake"].map(function (text, index) {
+          return '<p class="small" style="display:flex;gap:.5rem;padding:.35rem 0;border-bottom:1px solid #f2ecdf"><span class="notif-icon">' + icon(index === 1 ? "alert" : index === 3 ? "message" : "bell", 13) + "</span><span>" + text + '</span><span class="muted" style="margin-left:auto">' + (index + 1) + "d ago</span></p>";
+        }).join("") + "</div>";
+    }
+
+    return '<div class="empty-mini">Section not available.</div>';
+  }
+
+  function renderPanel(id) {
+    var mount = $("#seller-panel");
+    if (!mount) return;
+    mount.innerHTML = panel(id);
+    $$("[data-seller-panel]").forEach(function (link) {
+      if (link.dataset.sellerPanel === id) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    wire(id);
+    D.reveal(mount);
+  }
+
+  function wire(id) {
+    $$("[data-order-next]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var overrides = statusOverrides();
+        overrides[button.dataset.orderNext] = button.dataset.nextStatus;
+        write(ORDER_STATUS_KEY, overrides);
+        toast("Order marked " + button.dataset.nextStatus + ".");
+        renderPanel("orders");
+      });
+    });
+
+    if (id === "products") {
+      var form = $("#product-form");
+      function openForm(product) {
+        form.hidden = false;
+        $("#product-id").value = product ? product.id : "";
+        $("#product-name").value = product ? product.name : "";
+        $("#product-price").value = product ? (product.price / 100).toFixed(2) : "";
+        $("#product-stock").value = product ? product.stock : "10";
+        $("#product-category").value = product && product.category ? product.category : D.CATEGORIES[0].name;
+      }
+      $("#product-new").addEventListener("click", function () { openForm(null); });
+      $("#product-cancel").addEventListener("click", function () { form.hidden = true; });
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = $("#product-name").value.trim();
+        var price = Math.round(Number($("#product-price").value) * 100);
+        var stock = Math.max(0, Math.round(Number($("#product-stock").value)));
+        if (name.length < 3) return toast("Use a name of at least 3 characters.");
+        if (!(price > 0)) return toast("Enter a price above zero.");
+        var list = catalog();
+        var editId = Number($("#product-id").value);
+        if (editId) {
+          list = list.map(function (product) {
+            return product.id === editId ? Object.assign({}, product, { name: name, price: price, stock: stock, category: $("#product-category").value }) : product;
+          });
+          toast("Product updated.");
+        } else {
+          list.push({
+            id: 9000 + list.length + Math.floor(Math.random() * 500), name: name, price: price, stock: stock,
+            category: $("#product-category").value, categorySlug: "electronics", store: storeProfile().name,
+            storeSlug: "novatech-electronics", emoji: "📦", hue: 45, rating: 0, reviews: 0, description: "Seller-created product in the preview.",
+            colors: [], sizes: []
+          });
+          toast("Product added.");
+        }
+        saveCatalog(list);
+        renderPanel("products");
+      });
+      $$("[data-edit-product]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          openForm(catalog().find(function (product) { return product.id === Number(button.dataset.editProduct); }));
+        });
+      });
+      $$("[data-remove-product]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          if (!window.confirm("Remove this product from your catalogue?")) return;
+          saveCatalog(catalog().filter(function (product) { return product.id !== Number(button.dataset.removeProduct); }));
+          toast("Product removed.");
+          renderPanel("products");
+        });
+      });
+    }
+
+    if (id === "inventory") {
+      $$("[data-restock]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          saveCatalog(catalog().map(function (product) {
+            return product.id === Number(button.dataset.restock) ? Object.assign({}, product, { stock: product.stock + 10 }) : product;
+          }));
+          toast("Stock increased by 10.");
+          renderPanel("inventory");
+        });
+      });
+    }
+
+    if (id === "earnings") {
+      var payoutForm = $("#payout-form");
+      if (payoutForm) payoutForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var amount = Math.round(Number($("#payout-amount").value) * 100);
+        if (amount < 1000) return toast("The minimum payout is $10.");
+        if (amount > earnings().available) return toast("That's more than your available balance.");
+        var list = payouts();
+        list.unshift({ id: Date.now(), amount: amount, status: "requested", method: $("#payout-method").value, date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() });
+        write(PAYOUT_KEY, list);
+        toast("Payout requested.");
+        renderPanel("earnings");
+      });
+    }
+
+    if (id === "messages") {
+      var messageForm = $("#seller-message-form");
+      if (messageForm) messageForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var text = $("#seller-message-input").value.trim();
+        if (text.length < 2) return;
+        var thread = read(MESSAGE_KEY, []);
+        thread.push({ role: "seller", body: text });
+        write(MESSAGE_KEY, thread);
+        toast("Reply saved in this browser.");
+        renderPanel("messages");
+      });
+    }
+
+    if (id === "returns") {
+      $$("[data-return]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var list = read(RETURN_KEY, [{ id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }]);
+          write(RETURN_KEY, list.map(function (item) { return item.id === Number(button.dataset.return) ? Object.assign({}, item, { status: button.dataset.returnAction }) : item; }));
+          toast("Return " + button.dataset.returnAction + ".");
+          renderPanel("returns");
+        });
+      });
+    }
+
+    if (id === "settings") {
+      $("#store-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = $("#store-name").value.trim();
+        var support = $("#store-support").value.trim();
+        if (name.length < 2) return toast("Enter your store name.");
+        if (support && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(support)) return toast("Enter a valid support email.");
+        write(STORE_KEY, {
+          name: name, tagline: $("#store-tagline").value.trim(),
+          description: $("#store-description").value.trim(), supportEmail: support,
+          payoutEmail: $("#store-payout").value.trim()
+        });
+        toast("Store settings saved.");
+        renderPanel("settings");
+      });
+    }
+
+    if (id === "coupons") {
+      $("#coupon-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var code = $("#coupon-code").value.trim().toUpperCase();
+        var percent = Math.min(90, Math.max(1, Math.round(Number($("#coupon-percent").value))));
+        if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return toast("Use 3–24 letters, numbers, - or _.");
+        var list = read(COUPON_KEY, []);
+        if (list.some(function (coupon) { return coupon.code === code; })) return toast("That code already exists.");
+        list.push({ id: Date.now(), code: code, description: percent + "% off your store", type: "percent", value: percent, min: Math.round(Number($("#coupon-min").value) * 100) || 0, active: true });
+        write(COUPON_KEY, list);
+        toast("Coupon created.");
+        renderPanel("coupons");
+      });
+      $$("[data-toggle-coupon]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          write(COUPON_KEY, read(COUPON_KEY, []).map(function (coupon) {
+            return coupon.id === Number(button.dataset.toggleCoupon) ? Object.assign({}, coupon, { active: !coupon.active }) : coupon;
+          }));
+          renderPanel("coupons");
+        });
+      });
+    }
+  }
+
+  function renderSellerDashboard() {
+    var mount = $("#seller-content");
+    if (!mount) return;
+    var id = (location.hash || "#overview").slice(1);
+    if (!TITLES[id]) id = "overview";
+    mount.innerHTML =
+      '<div class="dash-layout">' + sidebar(id) +
+        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>NovaTech Electronics · commission 10% · payouts after delivery</p></div>' +
+          '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=NovaTech">' + icon("store", 13) + ' Storefront</a><a class="btn btn-dark btn-sm" href="#products">' + icon("plus", 13) + " Add product</a></div></div>" +
+        '<div id="seller-panel"></div></div></div>';
+    renderPanel(id);
+    window.addEventListener("hashchange", function () {
+      var next = (location.hash || "#overview").slice(1);
+      if (!TITLES[next]) next = "overview";
+      var heading = $(".dash-head h1");
+      if (heading) heading.textContent = TITLES[next];
+      renderPanel(next);
+    });
+  }
+
+  function init() {
+    if (document.body.dataset.page === "seller-dashboard") renderSellerDashboard();
+    D.reveal();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

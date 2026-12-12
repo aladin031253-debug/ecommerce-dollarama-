@@ -1,18 +1,25 @@
-/* DOLLARAMA static preview. All state lives in this browser (localStorage). */
+/* DOLLARAMA static preview core. All state lives in this browser (localStorage). */
 (function () {
   "use strict";
 
+  var SITE = window.SITE || {};
   var PRODUCTS = window.PRODUCTS || [];
   var CATEGORIES = window.CATEGORIES || [];
+  var COUPONS = window.COUPONS || [];
   var CART_KEY = "dollarama-preview-cart";
   var WISH_KEY = "dollarama-preview-wishlist";
   var COUPON_KEY = "dollarama-preview-coupon";
-  var FREE_SHIPPING = 5000;
-  var STANDARD_SHIPPING = 599;
+  var CURRENCY_KEY = "dollarama-preview-currency";
+  var COUNTRY_KEY = "dollarama-preview-country";
+  var USER_KEY = "dollarama-preview-user";
+  var NOTIF_KEY = "dollarama-preview-notifications";
+  var VIEWED_KEY = "dollarama-preview-viewed";
+  var RECENT_KEY = "dollarama-preview-searches";
+  var NEWSLETTER_KEY = "dollarama-preview-newsletter";
+  var REVIEWS_KEY = "dollarama-preview-reviews";
 
   function $(selector, root) { return (root || document).querySelector(selector); }
   function $$(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
-  function money(cents) { return "$" + (cents / 100).toFixed(2); }
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (char) {
@@ -30,11 +37,121 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
   }
 
-  var cart = read(CART_KEY, {});
+  /* ── currency / country ───────────────────────────── */
+  function currentCurrency() { return read(CURRENCY_KEY, "USD"); }
+  function currentCountry() { return read(COUNTRY_KEY, "US"); }
+  function countryConfig() {
+    var countries = SITE.countries || {};
+    return countries[currentCountry()] || { label: "United States", shipping: 599, tax: 0.075 };
+  }
+  function money(cents) {
+    var code = currentCurrency();
+    var config = (SITE.currencies || {})[code];
+    var rate = config ? config.rate : 1;
+    try {
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: code }).format((cents / 100) * rate);
+    } catch (error) {
+      return "$" + (cents / 100).toFixed(2);
+    }
+  }
+  function shippingCost(subtotal, method) {
+    if (method === "express") return Number(SITE.expressShipping || 1499);
+    if (subtotal >= Number(SITE.freeShipping || 5000)) return 0;
+    return countryConfig().shipping;
+  }
+
+  /* ── cart (keyed by product id + variant) ──────────── */
+  function normalizeCart(raw) {
+    var next = {};
+    Object.keys(raw || {}).forEach(function (key) {
+      var value = raw[key];
+      if (typeof value === "number") next[key] = { qty: value, variant: null };
+      else if (value && typeof value.qty === "number") next[key] = { qty: value.qty, variant: value.variant || null };
+    });
+    return next;
+  }
+  var cart = normalizeCart(read(CART_KEY, {}));
   var wishlist = new Set(read(WISH_KEY, []));
   var coupon = read(COUPON_KEY, null);
+  var user = read(USER_KEY, null);
+  var notifications = read(NOTIF_KEY, window.DEMO_NOTIFICATIONS || []);
 
-  /* ── icons ─────────────────────────────────────────── */
+  function productIdFromKey(key) { return Number(String(key).split("|")[0]); }
+  function cartCount() {
+    return Object.keys(cart).reduce(function (sum, key) { return sum + (cart[key].qty || 0); }, 0);
+  }
+  function cartEntries() {
+    return Object.keys(cart).map(function (key) {
+      var product = PRODUCTS.find(function (item) { return item.id === productIdFromKey(key); });
+      if (!product) return null;
+      return { key: key, product: product, qty: cart[key].qty, variant: cart[key].variant };
+    }).filter(Boolean);
+  }
+  function cartSubtotal() {
+    return cartEntries().reduce(function (sum, entry) { return sum + entry.product.price * entry.qty; }, 0);
+  }
+  function saveCart() { write(CART_KEY, cart); }
+
+  function addToCart(id, quantity, variant) {
+    var product = PRODUCTS.find(function (item) { return item.id === id; });
+    if (!product) return;
+    var key = variant ? id + "|" + variant : String(id);
+    var entry = cart[key] || { qty: 0, variant: variant || null };
+    entry.qty = Math.min(product.stock, entry.qty + (quantity || 1));
+    entry.variant = variant || entry.variant || null;
+    cart[key] = entry;
+    saveCart();
+    updateBadges();
+    toast(product.name + " added to cart.");
+    if (document.body.dataset.page === "cart") renderCart();
+  }
+
+  function setCartQty(key, quantity) {
+    var product = PRODUCTS.find(function (item) { return item.id === productIdFromKey(key); });
+    if (!product) return;
+    if (quantity <= 0) delete cart[key];
+    else cart[key].qty = Math.min(product.stock, quantity);
+    saveCart();
+    updateBadges();
+    if (document.body.dataset.page === "cart") renderCart();
+  }
+
+  function couponResult(subtotal) {
+    if (!coupon) return { code: null, discount: 0, freeShipping: false, message: "" };
+    var found = COUPONS.find(function (item) { return item.code === coupon; });
+    if (!found) return { code: coupon, discount: 0, freeShipping: false, message: "That coupon is no longer available." };
+    if (found.expires && new Date(found.expires + "T23:59:59") < new Date()) {
+      return { code: coupon, discount: 0, freeShipping: false, message: "That coupon has expired." };
+    }
+    if (subtotal < found.min) {
+      return { code: coupon, discount: 0, freeShipping: false, message: "Add " + money(found.min - subtotal) + " more to use " + coupon + "." };
+    }
+    if (found.type === "free_shipping") {
+      return { code: coupon, discount: 0, freeShipping: true, message: coupon + " applied: free standard shipping." };
+    }
+    var discount = found.type === "percent" ? Math.round(subtotal * (found.value / 100)) : Math.min(found.value, subtotal);
+    return { code: coupon, discount: discount, freeShipping: false, message: coupon + " applied: " + (found.type === "percent" ? found.value + "% off" : money(found.value) + " off") + "." };
+  }
+
+  /* ── wishlist ─────────────────────────────────────── */
+  function saveWishlist() {
+    write(WISH_KEY, Array.from(wishlist));
+    updateBadges();
+    $$("[data-wish]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(wishlist.has(Number(button.dataset.wish))));
+    });
+  }
+  function toggleWish(id) {
+    var product = PRODUCTS.find(function (item) { return item.id === id; });
+    if (wishlist.has(id)) { wishlist.delete(id); toast((product ? product.name : "Item") + " removed from wishlist."); }
+    else { wishlist.add(id); toast((product ? product.name : "Item") + " saved to wishlist."); }
+    saveWishlist();
+    if (document.body.dataset.page === "shop" && new URLSearchParams(location.search).get("wishlist") === "1") renderShop(true);
+    if (document.body.dataset.page === "product") renderProduct();
+    if (document.body.dataset.page === "wishlist") renderWishlist();
+  }
+
+  /* ── icons ───────────────────────────────────────── */
   function icon(name, size) {
     var s = size || 18;
     var paths = {
@@ -46,202 +163,74 @@
       shield: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/>',
       refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
       arrow: '<path d="M4 12h15"/><path d="m13 6 6 6-6 6"/>',
+      "arrow-left": '<path d="M20 12H5"/><path d="m11 18-6-6 6-6"/>',
       check: '<path d="m5 12 4 4L19 6"/>',
+      "check-circle": '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
       sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z"/>',
       lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
       mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
       clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-      store: '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>'
+      store: '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>',
+      user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+      users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.8 3.1-6 7-6s7 2.2 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2.4.5 4 2.5 4 5"/>',
+      bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/>',
+      "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+      "chevron-right": '<path d="m9 6 6 6-6 6"/>',
+      "chevron-left": '<path d="m15 6-6 6 6 6"/>',
+      eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      minus: '<path d="M5 12h14"/>',
+      close: '<path d="M6 6l12 12M18 6 6 18"/>',
+      trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/><path d="M10 11v6M14 11v6"/>',
+      edit: '<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="m14 6 4 4"/>',
+      logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+      send: '<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>',
+      star: '<path d="m12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z"/>',
+      wallet: '<path d="M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6Z"/><path d="M3 6V5a2 2 0 0 1 2-2h12"/><path d="M16 12h5v4h-5a2 2 0 0 1 0-4Z"/>',
+      chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+      package: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+      help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5"/><path d="M12 17h.01"/>',
+      file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/>',
+      megaphone: '<path d="m3 11 18-6v14L3 13v-2Z"/><path d="M7 13v5a2 2 0 0 0 4 0v-4"/>',
+      tag: '<path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+      filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/>',
+      list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+      "map-pin": '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+      card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+      gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/><path d="M12 8c-4 0-5-1.5-5-3a2.5 2.5 0 0 1 5 0c0-1.5 1-3 2.5-3A2.5 2.5 0 0 1 17 5c0 1.5-1 3-5 3Z"/>',
+      home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/>',
+      external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
+      share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+      phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/>',
+      info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+      ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'
     };
     return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || "") + "</svg>";
   }
 
-  /* ── header / footer ──────────────────────────────── */
-  function cartCount() {
-    return Object.keys(cart).reduce(function (sum, id) { return sum + (cart[id] || 0); }, 0);
+  /* ── shared product helpers ─────────────────────── */
+  function productImage(product, index) {
+    return "assets/products/" + product.id + "-" + (index || 1) + ".svg";
   }
-
-  function updateBadges() {
-    $$("[data-cart-badge]").forEach(function (badge) {
-      badge.textContent = String(cartCount());
-      badge.hidden = cartCount() === 0;
-    });
-    $$("[data-wish-badge]").forEach(function (badge) {
-      badge.textContent = String(wishlist.size);
-      badge.hidden = wishlist.size === 0;
-    });
-  }
-
-  function renderHeader() {
-    var mount = $("#site-header");
-    if (!mount) return;
-    var page = document.body.dataset.page;
-    mount.innerHTML =
-      '<div class="announce">Free shipping over <strong>$50</strong> · 30-day returns · Independent sellers, one checkout</div>' +
-      '<header class="site-header"><div class="container header-inner">' +
-        '<a class="logo" href="index.html" aria-label="DOLLARAMA home">' +
-          '<span class="logo-mark">' + icon("bag", 20) + "</span>" +
-          '<span class="logo-text">DOLLARA<span>MA</span></span>' +
-        "</a>" +
-        '<nav class="main-nav" id="main-nav" aria-label="Main">' +
-          '<a href="index.html"' + (page === "home" ? ' aria-current="page"' : "") + ">Home</a>" +
-          '<a href="shop.html"' + (page === "shop" ? ' aria-current="page"' : "") + ">Shop</a>" +
-          '<a href="shop.html?cat=home-living">Home &amp; Living</a>' +
-          '<a href="about.html"' + (page === "about" ? ' aria-current="page"' : "") + ">About this preview</a>" +
-        "</nav>" +
-        '<form class="header-search" action="shop.html" role="search">' +
-          icon("search", 15) +
-          '<label class="sr-only" for="header-q">Search products</label>' +
-          '<input id="header-q" name="q" type="search" placeholder="Search products, stores…" autocomplete="off">' +
-        "</form>" +
-        '<div class="header-actions">' +
-          '<a class="icon-btn" href="shop.html?wishlist=1" aria-label="Wishlist">' + icon("heart") + '<span class="icon-badge" data-wish-badge hidden>0</span></a>' +
-          '<a class="icon-btn" href="cart.html" aria-label="Shopping cart">' + icon("bag") + '<span class="icon-badge" data-cart-badge hidden>0</span></a>' +
-          '<button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">' + icon("menu") + "</button>" +
-        "</div>" +
-      "</div></header>";
-
-    var toggle = $("#menu-toggle");
-    var nav = $("#main-nav");
-    if (toggle && nav) {
-      toggle.addEventListener("click", function () {
-        var open = nav.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", String(open));
-      });
-    }
-    updateBadges();
-  }
-
-  function renderFooter() {
-    var mount = $("#site-footer");
-    if (!mount) return;
-    mount.innerHTML =
-      '<div class="container">' +
-        '<div class="footer-grid">' +
-          '<div class="footer-brand">' +
-            '<a class="logo" href="index.html"><span class="logo-mark">' + icon("bag", 20) + '</span><span class="logo-text">DOLLARA<span>MA</span></span></a>' +
-            "<p>Everyday finds, extraordinary prices. This is the static preview of a multi-vendor marketplace built with Next.js and SQLite.</p>" +
-          "</div>" +
-          '<div class="footer-col"><h3>Shop</h3><ul>' +
-            '<li><a href="shop.html">All products</a></li>' +
-            '<li><a href="shop.html?sort=price-asc">Budget picks</a></li>' +
-            '<li><a href="cart.html">Your cart</a></li>' +
-            '<li><a href="shop.html?wishlist=1">Wishlist</a></li>' +
-          "</ul></div>" +
-          '<div class="footer-col"><h3>This preview</h3><ul>' +
-            '<li><a href="about.html">What works here</a></li>' +
-            '<li><a href="about.html#run">Run the full app</a></li>' +
-            '<li><a href="about.html#deploy">Deploy it</a></li>' +
-            '<li><a href="about.html#faq">Preview FAQ</a></li>' +
-          "</ul></div>" +
-          '<div class="footer-col"><h3>Project</h3><ul>' +
-            '<li><a href="https://github.com/aladin031253-debug/ecommerce-dollarama-" target="_blank" rel="noreferrer">Source on GitHub</a></li>' +
-            '<li><a href="https://render.com" target="_blank" rel="noreferrer">Deploy on Render</a></li>' +
-            '<li><a href="sitemap.html">Sitemap</a></li>' +
-          "</ul></div>" +
-        "</div>" +
-        '<div class="footer-bottom">' +
-          "<span>© 2026 DOLLARAMA static preview · Demo only, no real payments.</span>" +
-          '<span class="pay"><span>VISA</span><span>Mastercard</span><span>PayPal</span><span>COD</span></span>' +
-        "</div>" +
-      "</div>";
-  }
-
-  /* ── wishlist / cart ─────────────────────────────── */
-  function saveWishlist() {
-    write(WISH_KEY, Array.from(wishlist));
-    updateBadges();
-    $$("[data-wish]").forEach(function (button) {
-      var id = Number(button.dataset.wish);
-      button.setAttribute("aria-pressed", String(wishlist.has(id)));
-    });
-  }
-
-  function toggleWish(id) {
-    var product = PRODUCTS.find(function (item) { return item.id === id; });
-    if (wishlist.has(id)) {
-      wishlist.delete(id);
-      toast((product ? product.name : "Item") + " removed from wishlist.");
-    } else {
-      wishlist.add(id);
-      toast((product ? product.name : "Item") + " saved to wishlist.");
-    }
-    saveWishlist();
-    if (document.body.dataset.page === "shop" && new URLSearchParams(location.search).get("wishlist") === "1") {
-      renderShop();
-    }
-    if (document.body.dataset.page === "product") renderProduct();
-  }
-
-  function saveCart() {
-    write(CART_KEY, cart);
-    updateBadges();
-  }
-
-  function addToCart(id, quantity) {
-    var product = PRODUCTS.find(function (item) { return item.id === id; });
-    if (!product) return;
-    var next = (cart[id] || 0) + (quantity || 1);
-    cart[id] = Math.min(product.stock, next);
-    saveCart();
-    toast(product.name + " added to cart.");
-    if (document.body.dataset.page === "cart") renderCart();
-  }
-
-  function setCartQty(id, quantity) {
-    var product = PRODUCTS.find(function (item) { return item.id === id; });
-    if (!product) return;
-    if (quantity <= 0) delete cart[id];
-    else cart[id] = Math.min(product.stock, quantity);
-    saveCart();
-    renderCart();
-  }
-
-  function cartEntries() {
-    return Object.keys(cart).map(function (key) {
-      var product = PRODUCTS.find(function (item) { return item.id === Number(key); });
-      return product ? { product: product, quantity: cart[key] } : null;
-    }).filter(Boolean);
-  }
-
-  function cartSubtotal() {
-    return cartEntries().reduce(function (sum, entry) { return sum + entry.product.price * entry.quantity; }, 0);
-  }
-
-  function couponResult(subtotal) {
-    if (!coupon) return { code: null, discount: 0, freeShipping: false, message: "" };
-    if (coupon === "WELCOME10") {
-      if (subtotal < 3000) return { code: coupon, discount: 0, freeShipping: false, message: "Add $30 of items to use WELCOME10." };
-      return { code: coupon, discount: Math.round(subtotal * 0.1), freeShipping: false, message: "WELCOME10 applied: 10% off." };
-    }
-    if (coupon === "SAVE20") {
-      if (subtotal < 15000) return { code: coupon, discount: 0, freeShipping: false, message: "SAVE20 needs a $150 subtotal." };
-      return { code: coupon, discount: 2000, freeShipping: false, message: "SAVE20 applied: $20 off." };
-    }
-    if (coupon === "FREESHIP") {
-      return { code: coupon, discount: 0, freeShipping: true, message: "FREESHIP applied: free standard shipping." };
-    }
-    return { code: null, discount: 0, freeShipping: false, message: "" };
-  }
-
-  /* ── shared bits ──────────────────────────────────── */
   function stars(rating) {
     var full = Math.round(rating);
     return "★★★★★".slice(0, full) + "☆☆☆☆☆".slice(0, 5 - full);
   }
-
   function discountPercent(product) {
     if (!product.compareAt || product.compareAt <= product.price) return 0;
     return Math.round((1 - product.price / product.compareAt) * 100);
   }
-
   function productCard(product) {
     var off = discountPercent(product);
-    return '<article class="product-card">' +
+    return '<article class="product-card reveal">' +
       '<div class="product-art" style="--hue:' + product.hue + '">' +
-        '<a class="art-link" href="product.html?id=' + product.id + '" aria-label="View ' + escapeHtml(product.name) + '"><span class="emoji">' + product.emoji + "</span></a>" +
+        '<a class="art-link" href="product.html?id=' + product.id + '" aria-label="View ' + escapeHtml(product.name) + '">' +
+          '<img src="' + productImage(product, 1) + '" alt="" loading="lazy" width="600" height="600">' +
+        "</a>" +
         (off ? '<span class="badge badge-dark deal-badge">-' + off + "%</span>" : "") +
         '<button class="wish-btn" type="button" data-wish="' + product.id + '" aria-pressed="' + wishlist.has(product.id) + '" aria-label="Save ' + escapeHtml(product.name) + ' to wishlist">' + icon("heart", 14) + "</button>" +
+        '<button class="quick-btn" type="button" data-quick="' + product.id + '" aria-label="Quick view ' + escapeHtml(product.name) + '">' + icon("eye", 14) + "</button>" +
       "</div>" +
       '<div class="product-body">' +
         '<p class="product-store">' + escapeHtml(product.store) + "</p>" +
@@ -269,145 +258,675 @@
     node.textContent = message;
     node.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { node.classList.remove("show"); }, 2400);
+    toastTimer = setTimeout(function () { node.classList.remove("show"); }, 2600);
   }
 
-  /* ── page: home ──────────────────────────────────── */
+  function revealAll(root) {
+    var nodes = $$(".reveal", root || document);
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!("IntersectionObserver" in window) || reduce) {
+      nodes.forEach(function (node) { node.classList.add("in"); });
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add("in"); observer.unobserve(entry.target); }
+      });
+    }, { threshold: 0.06 });
+    nodes.forEach(function (node) { observer.observe(node); });
+  }
+
+  /* ── user session (browser-only preview) ─────────── */
+  function currentUser() { return user; }
+  function setUser(next) { user = next; write(USER_KEY, next); renderHeader(); }
+  function signOut() {
+    user = null;
+    write(USER_KEY, null);
+    renderHeader();
+    toast("Signed out of the preview.");
+  }
+
+  /* ── notifications ───────────────────────────────── */
+  function getNotifications() { return notifications.slice(); }
+  function setNotifications(next) {
+    notifications = next;
+    write(NOTIF_KEY, next);
+    updateBadges();
+  }
+  function unreadNotifications() { return notifications.filter(function (item) { return !item.read; }).length; }
+
+  /* ── header / footer ─────────────────────────────── */
+  function updateBadges() {
+    $$("[data-cart-badge]").forEach(function (badge) {
+      badge.textContent = String(cartCount());
+      badge.hidden = cartCount() === 0;
+    });
+    $$("[data-wish-badge]").forEach(function (badge) {
+      badge.textContent = String(wishlist.size);
+      badge.hidden = wishlist.size === 0;
+    });
+    $$("[data-notif-badge]").forEach(function (badge) {
+      badge.textContent = String(unreadNotifications());
+      badge.hidden = unreadNotifications() === 0;
+    });
+  }
+
+  var ACCOUNT_LINKS = [
+    ["My profile", "account.html"],
+    ["My orders", "account.html#orders"],
+    ["Wishlist", "shop.html?wishlist=1"],
+    ["Shopping cart", "cart.html"],
+    ["Addresses", "account.html#addresses"],
+    ["Payment methods", "account.html#payments"],
+    ["Coupons & rewards", "account.html#coupons"],
+    ["Recently viewed", "account.html#recently-viewed"],
+    ["Notifications", "notifications.html"],
+    ["Customer support", "support.html"],
+    ["Account settings", "account.html#settings"],
+    ["Change password", "account.html#security"]
+  ];
+
+  function renderHeader() {
+    var mount = $("#site-header");
+    if (!mount) return;
+    var page = document.body.dataset.page;
+
+    mount.innerHTML =
+      '<div class="announce">Free shipping over <strong>' + money(SITE.freeShipping || 5000) + '</strong> · 30-day returns · Independent sellers, one checkout</div>' +
+      '<header class="site-header"><div class="container header-inner">' +
+        '<a class="logo" href="index.html" aria-label="DOLLARAMA home">' +
+          '<span class="logo-mark">' + icon("bag", 20) + "</span>" +
+          '<span class="logo-text">DOLLARA<span>MA</span></span>' +
+        "</a>" +
+        '<nav class="main-nav" id="main-nav" aria-label="Main">' +
+          '<a href="index.html"' + (page === "home" ? ' aria-current="page"' : "") + ">Home</a>" +
+          '<a href="shop.html"' + (page === "shop" ? ' aria-current="page"' : "") + ">Shop</a>" +
+          '<details class="menu-pop mega-pop"><summary class="nav-btn">Categories ' + icon("chevron-down", 12) + "</summary>" +
+            '<div class="menu-panel mega-panel"><div class="mega-grid">' +
+              CATEGORIES.map(function (category) {
+                return '<div class="mega-col"><a class="mega-head" href="shop.html?cat=' + category.slug + '"><span aria-hidden="true">' + category.emoji + "</span>" + escapeHtml(category.name) + "</a><ul>" +
+                  category.children.slice(0, 4).map(function (child) {
+                    return '<li><a href="shop.html?q=' + encodeURIComponent(child) + '">' + escapeHtml(child) + "</a></li>";
+                  }).join("") + "</ul></div>";
+              }).join("") +
+            '</div><a class="mega-all" href="categories.html">Browse all categories ' + icon("arrow", 12) + "</a></div></details>" +
+          '<a href="shop.html?sort=discount">Deals</a>' +
+          '<a href="sellers.html">Sellers</a>' +
+          '<a href="support.html">Support</a>' +
+          '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' +
+        "</nav>" +
+        '<form class="header-search" id="header-search" action="shop.html" role="search">' +
+          icon("search", 15) +
+          '<label class="sr-only" for="header-q">Search products</label>' +
+          '<input id="header-q" name="q" type="search" placeholder="Search products, stores…" autocomplete="off" aria-expanded="false" aria-controls="search-suggest">' +
+          '<div class="search-suggest" id="search-suggest" hidden></div>' +
+        "</form>" +
+        '<div class="header-actions">' +
+          '<details class="menu-pop account-pop"><summary class="icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
+            '<div class="menu-panel account-panel">' +
+              '<div class="menu-user">' +
+                (user
+                  ? '<p class="menu-name">Hi, ' + escapeHtml(String(user.name).split(" ")[0]) + '</p><p class="menu-email">' + escapeHtml(user.email) + "</p>"
+                  : '<p class="menu-name">Welcome to DOLLARAMA</p><p class="menu-email">Sign in to see your account</p>') +
+              "</div>" +
+              (user
+                ? ""
+                : '<a class="btn btn-dark btn-sm btn-block" href="login.html">Sign in</a><a class="btn btn-outline btn-sm btn-block" style="margin-top:.35rem" href="register.html">Create account</a>') +
+              '<ul class="menu-links">' + ACCOUNT_LINKS.map(function (link) {
+                return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
+              }).join("") + "</ul>" +
+              (user ? '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" : "") +
+            "</div></details>" +
+          '<a class="icon-btn" href="shop.html?wishlist=1" aria-label="Wishlist">' + icon("heart") + '<span class="icon-badge" data-wish-badge hidden>0</span></a>' +
+          '<a class="icon-btn" href="notifications.html" aria-label="Notifications">' + icon("bell") + '<span class="icon-badge" data-notif-badge hidden>0</span></a>' +
+          '<a class="icon-btn" href="cart.html" aria-label="Shopping cart">' + icon("bag") + '<span class="icon-badge" data-cart-badge hidden>0</span></a>' +
+          '<button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">' + icon("menu") + "</button>" +
+        "</div>" +
+      "</div></header>" +
+      '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
+        '<a href="index.html">' + icon("home", 19) + "<span>Home</span></a>" +
+        '<a href="shop.html">' + icon("search", 19) + "<span>Shop</span></a>" +
+        '<a href="shop.html?wishlist=1">' + icon("heart", 19) + "<span>Wishlist</span></a>" +
+        '<a href="cart.html">' + icon("bag", 19) + '<span class="tab-badge" data-cart-badge hidden>0</span><span>Cart</span></a>' +
+        '<a href="account.html">' + icon("user", 19) + "<span>Account</span></a>" +
+      "</nav>";
+
+    document.body.classList.add("has-tabbar");
+    var toggle = $("#menu-toggle");
+    var nav = $("#main-nav");
+    if (toggle && nav) {
+      toggle.addEventListener("click", function () {
+        var open = nav.classList.toggle("is-open");
+        toggle.setAttribute("aria-expanded", String(open));
+      });
+    }
+    initSearchSuggest();
+    updateBadges();
+  }
+
+  function initSearchSuggest() {
+    var form = $("#header-search");
+    var input = $("#header-q");
+    var box = $("#search-suggest");
+    if (!form || !input || !box) return;
+
+    function close() {
+      box.hidden = true;
+      box.innerHTML = "";
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    function render() {
+      var query = input.value.trim().toLowerCase();
+      var html = "";
+      if (!query) {
+        var recent = read(RECENT_KEY, []);
+        if (recent.length) {
+          html += '<p class="suggest-label">Recent searches</p>' + recent.map(function (term) {
+            return '<button type="button" class="suggest-term" data-term="' + escapeHtml(term) + '">' + icon("clock", 12) + " " + escapeHtml(term) + "</button>";
+          }).join("");
+        }
+        html += '<p class="suggest-label">Popular right now</p><div class="suggest-chips">' +
+          ["headphones", "accent chair", "serum", "backpack", "notebook", "lamp"].map(function (term) {
+            return '<button type="button" class="chip" data-term="' + escapeHtml(term) + '">' + escapeHtml(term) + "</button>";
+          }).join("") + "</div>";
+      } else {
+        var matches = PRODUCTS.filter(function (product) {
+          return [product.name, product.brand, product.store, product.category].join(" ").toLowerCase().indexOf(query) !== -1;
+        }).slice(0, 6);
+        html = matches.length
+          ? matches.map(function (product) {
+              return '<a class="suggest-item" href="product.html?id=' + product.id + '">' +
+                '<img src="' + productImage(product, 1) + '" alt="" width="44" height="44">' +
+                '<span class="suggest-text"><span class="suggest-name">' + escapeHtml(product.name) + '</span><span class="suggest-meta">' + escapeHtml(product.store) + " · " + escapeHtml(product.category) + "</span></span>" +
+                '<span class="suggest-price">' + money(product.price) + "</span></a>";
+            }).join("")
+          : '<p class="suggest-empty">No matches for “' + escapeHtml(input.value.trim()) + '”. Try a broader word.</p>';
+      }
+      box.innerHTML = html;
+      box.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    input.addEventListener("input", render);
+    input.addEventListener("focus", render);
+    input.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
+    form.addEventListener("submit", function () {
+      var query = input.value.trim();
+      if (!query) return;
+      var recent = read(RECENT_KEY, []);
+      recent = [query].concat(recent.filter(function (term) { return term !== query; })).slice(0, 5);
+      write(RECENT_KEY, recent);
+    });
+    box.addEventListener("click", function (event) {
+      var term = event.target.closest("[data-term]");
+      if (term) {
+        input.value = term.dataset.term;
+        render();
+        input.focus();
+      }
+    });
+    document.addEventListener("click", function (event) {
+      if (!form.contains(event.target)) close();
+    });
+  }
+
+  function renderFooter() {
+    var mount = $("#site-footer");
+    if (!mount) return;
+
+    if (document.body.dataset.compactFooter === "true") {
+      mount.innerHTML =
+        '<div class="container footer-compact">' +
+          "<span>© 2026 DOLLARAMA · Static preview · Demo only, no real payments.</span>" +
+          '<span><a href="privacy-policy.html">Privacy</a> · <a href="terms-and-conditions.html">Terms</a> · <a href="support.html">Support</a></span>' +
+        "</div>";
+      return;
+    }
+
+    var country = currentCountry();
+    var currency = currentCurrency();
+    var countries = SITE.countries || {};
+    var currencies = SITE.currencies || {};
+
+    mount.innerHTML =
+      '<div class="container">' +
+        '<div class="footer-news">' +
+          '<div><p class="eyebrow">Stay in the loop</p><h2 class="display">Good finds, one short email.</h2><p>New sellers, deals and restocks. Unsubscribe anytime.</p></div>' +
+          '<form class="newsletter-form" id="newsletter-form">' +
+            '<label class="sr-only" for="newsletter-email">Email address</label>' +
+            '<input class="input" id="newsletter-email" type="email" required placeholder="you@example.com" autocomplete="email">' +
+            '<button class="btn btn-dark btn-sm" type="submit">Subscribe</button>' +
+          "</form>" +
+        "</div>" +
+        '<div class="footer-grid">' +
+          '<div class="footer-brand">' +
+            '<a class="logo" href="index.html"><span class="logo-mark">' + icon("bag", 20) + '</span><span class="logo-text">DOLLARA<span>MA</span></span></a>' +
+            "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace preview with independent stores, one cart and one checkout.</p>" +
+            '<div class="footer-share" aria-label="Share this site">' +
+              '<span>Share</span>' +
+              '<button type="button" data-share="x" aria-label="Share on X">X</button>' +
+              '<button type="button" data-share="facebook" aria-label="Share on Facebook">Facebook</button>' +
+              '<button type="button" data-share="linkedin" aria-label="Share on LinkedIn">LinkedIn</button>' +
+              '<button type="button" data-share="copy" aria-label="Copy this page link">Copy link</button>' +
+            "</div>" +
+          "</div>" +
+          '<div class="footer-col"><h3>About DOLLARAMA</h3><ul>' +
+            '<li><a href="about-us.html">About us</a></li>' +
+            '<li><a href="our-story.html">Our story</a></li>' +
+            '<li><a href="careers.html">Careers</a></li>' +
+            '<li><a href="press.html">Press &amp; media</a></li>' +
+            '<li><a href="seller-apply.html">Become a seller</a></li>' +
+          "</ul></div>" +
+          '<div class="footer-col"><h3>Customer service</h3><ul>' +
+            '<li><a href="support.html">Contact us</a></li>' +
+            '<li><a href="faq.html">Help centre &amp; FAQs</a></li>' +
+            '<li><a href="track.html">Order tracking</a></li>' +
+            '<li><a href="return-refund-policy.html">Returns &amp; refunds</a></li>' +
+            '<li><a href="shipping-delivery-policy.html">Shipping information</a></li>' +
+          "</ul></div>" +
+          '<div class="footer-col"><h3>Legal &amp; policies</h3><ul>' +
+            '<li><a href="privacy-policy.html">Privacy policy</a></li>' +
+            '<li><a href="terms-and-conditions.html">Terms &amp; conditions</a></li>' +
+            '<li><a href="cookie-policy.html">Cookie policy</a></li>' +
+            '<li><a href="return-refund-policy.html">Return policy</a></li>' +
+            '<li><a href="seller-agreement.html">Seller agreement</a></li>' +
+            '<li><a href="accessibility-statement.html">Accessibility statement</a></li>' +
+          "</ul></div>" +
+          '<div class="footer-col"><h3>My account</h3><ul>' +
+            '<li><a href="account.html">My profile</a></li>' +
+            '<li><a href="account.html#orders">My orders</a></li>' +
+            '<li><a href="shop.html?wishlist=1">My wishlist</a></li>' +
+            '<li><a href="account.html#addresses">Saved addresses</a></li>' +
+            '<li><a href="account.html#settings">Account settings</a></li>' +
+            '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' +
+            '<li><a href="admin.html">Admin dashboard</a></li>' +
+          "</ul></div>" +
+        "</div>" +
+        '<div class="footer-tools">' +
+          '<div class="footer-selects">' +
+            '<label>Country <select class="select select-sm" id="country-select">' + Object.keys(countries).map(function (code) {
+              return '<option value="' + code + '"' + (code === country ? " selected" : "") + ">" + escapeHtml(countries[code].label) + "</option>";
+            }).join("") + "</select></label>" +
+            '<label>Currency <select class="select select-sm" id="currency-select">' + Object.keys(currencies).map(function (code) {
+              return '<option value="' + code + '"' + (code === currency ? " selected" : "") + ">" + code + " · " + escapeHtml(currencies[code].label) + "</option>";
+            }).join("") + "</select></label>" +
+            '<span class="footer-lang">English</span>' +
+          "</div>" +
+          '<div class="pay" aria-label="Accepted payment methods"><span>VISA</span><span>Mastercard</span><span>PayPal</span><span>Stripe</span><span>COD</span></div>' +
+        "</div>" +
+        '<div class="footer-bottom">' +
+          "<span>© 2026 DOLLARAMA · Static HTML preview · Demo only, no real payments.</span>" +
+          '<span><a href="sitemap.html">Sitemap</a> · <a href="privacy-policy.html">Privacy</a> · <a href="terms-and-conditions.html">Terms</a> · <a href="cookie-policy.html">Cookies</a> · <a href="accessibility-statement.html">Accessibility</a></span>' +
+        "</div>" +
+      "</div>";
+
+    var newsletter = $("#newsletter-form");
+    if (newsletter) {
+      newsletter.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var email = $("#newsletter-email").value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast("Enter a valid email address."); return; }
+        var list = read(NEWSLETTER_KEY, []);
+        if (list.indexOf(email) === -1) list.push(email);
+        write(NEWSLETTER_KEY, list);
+        newsletter.reset();
+        toast("Subscribed — saved in this browser for the preview.");
+      });
+    }
+    var countrySelect = $("#country-select");
+    if (countrySelect) {
+      countrySelect.addEventListener("change", function () {
+        write(COUNTRY_KEY, countrySelect.value);
+        location.reload();
+      });
+    }
+    var currencySelect = $("#currency-select");
+    if (currencySelect) {
+      currencySelect.addEventListener("change", function () {
+        write(CURRENCY_KEY, currencySelect.value);
+        location.reload();
+      });
+    }
+  }
+
+  /* ── quick view ──────────────────────────────────── */
+  function openQuickView(id) {
+    var product = PRODUCTS.find(function (item) { return item.id === id; });
+    if (!product) return;
+    var dialog = $("#quick-dialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "quick-dialog";
+      dialog.className = "preview-dialog quick-dialog";
+      document.body.appendChild(dialog);
+    }
+    var quantity = 1;
+    dialog.innerHTML =
+      '<div class="quick-body">' +
+        '<button type="button" class="icon-btn quick-close" data-dialog-close aria-label="Close quick view">' + icon("close", 16) + "</button>" +
+        '<div class="quick-art"><img src="' + productImage(product, 1) + '" alt="" width="600" height="600"></div>' +
+        '<div class="quick-info">' +
+          '<p class="product-store">' + escapeHtml(product.store) + "</p>" +
+          '<h2 class="display" style="font-size:1.35rem">' + escapeHtml(product.name) + "</h2>" +
+          '<div class="rating" style="margin-top:.3rem"><span class="stars" aria-hidden="true">' + stars(product.rating) + "</span><span>" + product.rating.toFixed(1) + " (" + product.reviews + " reviews)</span></div>" +
+          '<div class="pd-price" style="margin-top:.6rem"><span class="now" style="font-size:1.5rem">' + money(product.price) + "</span>" + (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") + "</div>" +
+          '<p class="small muted" style="margin-top:.5rem">' + escapeHtml(product.description) + "</p>" +
+          '<p class="small" style="margin-top:.4rem"><span class="badge badge-green">' + product.stock + " in stock</span></p>" +
+          '<div class="pd-buy">' +
+            '<div class="qty" role="group" aria-label="Quantity"><button type="button" data-quick-qty="-1" aria-label="Decrease quantity">−</button><output id="quick-qty">1</output><button type="button" data-quick-qty="1" aria-label="Increase quantity">+</button></div>' +
+            '<button type="button" class="btn btn-dark btn-sm" id="quick-add">Add to cart</button>' +
+          "</div>" +
+          '<a class="link-arrow" href="product.html?id=' + product.id + '" style="margin-top:.8rem;display:inline-flex">Full details ' + icon("arrow", 12) + "</a>" +
+        "</div>" +
+      "</div>";
+    $$("[data-quick-qty]", dialog).forEach(function (button) {
+      button.addEventListener("click", function () {
+        quantity = Math.max(1, Math.min(product.stock, quantity + Number(button.dataset.quickQty)));
+        $("#quick-qty", dialog).textContent = String(quantity);
+      });
+    });
+    $("#quick-add", dialog).addEventListener("click", function () {
+      addToCart(product.id, quantity);
+      dialog.close();
+    });
+    $$("[data-dialog-close]", dialog).forEach(function (button) {
+      button.addEventListener("click", function () { dialog.close(); });
+    });
+    if (typeof dialog.showModal === "function") dialog.showModal();
+  }
+
+  /* ── recently viewed ────────────────────────────── */
+  function recordViewed(id) {
+    var list = read(VIEWED_KEY, []);
+    list = [id].concat(list.filter(function (item) { return item !== id; })).slice(0, 10);
+    write(VIEWED_KEY, list);
+  }
+  function viewedProducts() {
+    return read(VIEWED_KEY, []).map(function (id) {
+      return PRODUCTS.find(function (product) { return product.id === id; });
+    }).filter(Boolean);
+  }
+
+  /* ── home ───────────────────────────────────────── */
   function renderHome() {
     var categories = $("#home-categories");
     if (categories) {
       categories.innerHTML = CATEGORIES.map(function (category) {
-        return '<a class="category-tile" href="shop.html?cat=' + category.slug + '">' +
+        return '<a class="category-tile reveal" href="shop.html?cat=' + category.slug + '">' +
           '<span class="emoji" aria-hidden="true">' + category.emoji + "</span>" + escapeHtml(category.name) + "</a>";
       }).join("");
     }
-    var featured = $("#featured-grid");
-    if (featured) featured.innerHTML = PRODUCTS.slice(0, 4).map(productCard).join("");
-    var deals = $("#deals-grid");
-    if (deals) {
-      deals.innerHTML = PRODUCTS.slice().filter(function (p) { return p.compareAt; })
-        .sort(function (a, b) { return discountPercent(b) - discountPercent(a); })
-        .slice(0, 8).map(productCard).join("");
+    var byRating = PRODUCTS.slice().sort(function (a, b) { return b.rating - a.rating || b.reviews - a.reviews; });
+    var byPopular = PRODUCTS.slice().sort(function (a, b) { return b.reviews - a.reviews || b.rating - a.rating; });
+    var byNew = PRODUCTS.slice().sort(function (a, b) { return b.id - a.id; });
+    var byDiscount = PRODUCTS.slice().filter(function (p) { return p.compareAt; }).sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
+
+    var fills = [
+      ["#featured-grid", byRating.slice(0, 4)],
+      ["#deals-grid", byDiscount.slice(0, 8)],
+      ["#fresh-grid", byNew.slice(0, 8)],
+      ["#trending-grid", byPopular.slice(0, 4)],
+      ["#bestsellers-grid", byPopular.slice(4, 8)],
+      ["#new-grid", byNew.slice(4, 8)],
+      ["#recommended-grid", byRating.slice(4, 8)],
+      ["#toprated-grid", byRating.slice(8, 12)],
+      ["#limited-grid", byDiscount.slice(8, 12)]
+    ];
+    fills.forEach(function (pair) {
+      var mount = $(pair[0]);
+      if (mount) mount.innerHTML = pair[1].map(productCard).join("");
+    });
+
+    var sellersMount = $("#sellers-grid");
+    if (sellersMount) {
+      var stores = {};
+      PRODUCTS.forEach(function (product) {
+        var entry = stores[product.storeSlug] || (stores[product.storeSlug] = { name: product.store, slug: product.storeSlug, count: 0, rating: 0, hue: product.hue, emoji: product.emoji });
+        entry.count += 1;
+        entry.rating += product.rating;
+        entry.hue = product.hue;
+      });
+      sellersMount.innerHTML = Object.keys(stores).slice(0, 6).map(function (slug) {
+        var store = stores[slug];
+        return '<a class="seller-card reveal" href="shop.html?q=' + encodeURIComponent(store.name) + '">' +
+          '<span class="seller-avatar" style="--hue:' + store.hue + '">' + store.emoji + "</span>" +
+          '<span><span class="seller-name">' + escapeHtml(store.name) + "</span>" +
+          '<span class="seller-meta">' + store.count + " product" + (store.count === 1 ? "" : "s") + " · " + (store.rating / store.count).toFixed(1) + "★</span></span>" +
+          icon("arrow", 14) + "</a>";
+      }).join("");
     }
-    var fresh = $("#fresh-grid");
-    if (fresh) fresh.innerHTML = PRODUCTS.slice(4, 12).map(productCard).join("");
+
+    var testimonialMount = $("#testimonials-grid");
+    if (testimonialMount) {
+      testimonialMount.innerHTML = (window.TESTIMONIALS || []).map(function (item) {
+        return '<figure class="testimonial reveal"><span class="stars" aria-hidden="true">' + stars(item.rating) + "</span>" +
+          '<blockquote>“' + escapeHtml(item.text) + '”</blockquote>' +
+          '<figcaption>' + escapeHtml(item.name) + " · " + escapeHtml(item.location) + "</figcaption></figure>";
+      }).join("");
+    }
+
+    var viewed = viewedProducts();
+    var viewedSection = $("#recently-viewed-section");
+    var viewedMount = $("#recently-viewed-grid");
+    if (viewedSection && viewedMount) {
+      viewedSection.hidden = viewed.length === 0;
+      viewedMount.innerHTML = viewed.slice(0, 8).map(productCard).join("");
+    }
+
+    startCountdown();
+    revealAll();
   }
 
-  /* ── page: shop ─────────────────────────────────── */
+  function startCountdown() {
+    var nodes = $$("[data-countdown]");
+    if (!nodes.length) return;
+    var end = new Date();
+    end.setHours(23, 59, 59, 999);
+    function tick() {
+      var left = Math.max(0, end.getTime() - Date.now());
+      var hours = Math.floor(left / 3600000);
+      var minutes = Math.floor((left % 3600000) / 60000);
+      var seconds = Math.floor((left % 60000) / 1000);
+      nodes.forEach(function (node) {
+        node.textContent = String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+      });
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  /* ── shop ───────────────────────────────────────── */
+  var shopLimit = 8;
+
   function initShopFilters() {
     var params = new URLSearchParams(location.search);
-    var search = $("#shop-q");
     var category = $("#shop-cat");
-    var sort = $("#shop-sort");
-    var wishFilter = $("#wish-filter");
-    if (!search || !category || !sort || !wishFilter) return;
+    var brand = $("#shop-brand");
+    var color = $("#shop-color");
+    var size = $("#shop-size");
+    if (!category) return;
 
     category.innerHTML = '<option value="">All categories</option>' + CATEGORIES.map(function (item) {
       return '<option value="' + item.slug + '">' + escapeHtml(item.name) + "</option>";
     }).join("");
+    var brands = Array.from(new Set(PRODUCTS.map(function (product) { return product.brand; }))).sort();
+    if (brand) brand.innerHTML = '<option value="">All brands</option>' + brands.map(function (name) { return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>"; }).join("");
+    var colors = Array.from(new Set(PRODUCTS.reduce(function (list, product) { return list.concat(product.colors || []); }, []))).sort();
+    if (color) color.innerHTML = '<option value="">Any colour</option>' + colors.map(function (name) { return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>"; }).join("");
+    var sizes = Array.from(new Set(PRODUCTS.reduce(function (list, product) { return list.concat(product.sizes || []); }, []))).sort();
+    if (size) size.innerHTML = '<option value="">Any size</option>' + sizes.map(function (name) { return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>"; }).join("");
 
-    search.value = params.get("q") || "";
+    var search = $("#shop-q");
+    var sort = $("#shop-sort");
+    var wishFilter = $("#wish-filter");
+    if (search) search.value = params.get("q") || "";
     category.value = params.get("cat") || "";
-    sort.value = params.get("sort") || "featured";
-    wishFilter.setAttribute("aria-pressed", String(params.get("wishlist") === "1"));
+    if (sort) sort.value = params.get("sort") || "featured";
+    if (wishFilter) wishFilter.setAttribute("aria-pressed", String(params.get("wishlist") === "1"));
 
-    [search, category, sort].forEach(function (input) {
-      input.addEventListener("input", renderShop);
-      input.addEventListener("change", renderShop);
+    ["#shop-q", "#shop-cat", "#shop-brand", "#shop-color", "#shop-size", "#shop-sort", "#shop-min", "#shop-max", "#shop-stock"].forEach(function (selector) {
+      var input = $(selector);
+      if (!input) return;
+      input.addEventListener("input", function () { renderShop(true); });
+      input.addEventListener("change", function () { renderShop(true); });
     });
-    wishFilter.addEventListener("click", function () {
-      var on = wishFilter.getAttribute("aria-pressed") !== "true";
-      wishFilter.setAttribute("aria-pressed", String(on));
-      renderShop();
-    });
+    if (wishFilter) {
+      wishFilter.addEventListener("click", function () {
+        wishFilter.setAttribute("aria-pressed", String(wishFilter.getAttribute("aria-pressed") !== "true"));
+        renderShop(true);
+      });
+    }
+    var clear = $("#clear-filters");
+    if (clear) {
+      clear.addEventListener("click", function () {
+        ["#shop-q", "#shop-cat", "#shop-brand", "#shop-color", "#shop-size", "#shop-min", "#shop-max", "#shop-stock"].forEach(function (selector) {
+          var input = $(selector);
+          if (input) input.value = "";
+        });
+        if (sort) sort.value = "featured";
+        if (wishFilter) wishFilter.setAttribute("aria-pressed", "false");
+        renderShop(true);
+      });
+    }
+    var loadMore = $("#load-more");
+    if (loadMore) loadMore.addEventListener("click", function () { shopLimit += 8; renderShop(false); });
 
-    renderShop();
+    renderShop(true);
   }
 
-  function renderShop() {
+  function renderShop(reset) {
     var grid = $("#shop-grid");
     if (!grid) return;
-    var search = ($("#shop-q") || {}).value || "";
-    var category = ($("#shop-cat") || {}).value || "";
-    var sort = ($("#shop-sort") || {}).value || "featured";
+    if (reset) shopLimit = 8;
+    var query = (($("#shop-q") || {}).value || "").trim().toLowerCase();
+    var category = (($("#shop-cat") || {}).value || "");
+    var brand = (($("#shop-brand") || {}).value || "");
+    var color = (($("#shop-color") || {}).value || "");
+    var size = (($("#shop-size") || {}).value || "");
+    var stockOnly = (($("#shop-stock") || {}).value || "") === "in";
+    var min = Number((($("#shop-min") || {}).value || "") || 0) * 100;
+    var max = Number((($("#shop-max") || {}).value || "") || 0) * 100;
+    var sort = (($("#shop-sort") || {}).value || "featured");
     var wishOnly = ($("#wish-filter") || { getAttribute: function () { return "false"; } }).getAttribute("aria-pressed") === "true";
 
-    var query = search.trim().toLowerCase();
     var results = PRODUCTS.filter(function (product) {
       var haystack = [product.name, product.brand, product.store, product.category].join(" ").toLowerCase();
       return (!query || haystack.indexOf(query) !== -1) &&
         (!category || product.categorySlug === category) &&
+        (!brand || product.brand === brand) &&
+        (!color || (product.colors || []).indexOf(color) !== -1) &&
+        (!size || (product.sizes || []).indexOf(size) !== -1) &&
+        (!stockOnly || product.stock > 0) &&
+        (!min || product.price >= min) &&
+        (!max || product.price <= max) &&
         (!wishOnly || wishlist.has(product.id));
     });
 
     if (sort === "price-asc") results.sort(function (a, b) { return a.price - b.price; });
     else if (sort === "price-desc") results.sort(function (a, b) { return b.price - a.price; });
     else if (sort === "rating") results.sort(function (a, b) { return b.rating - a.rating; });
+    else if (sort === "newest") results.sort(function (a, b) { return b.id - a.id; });
+    else if (sort === "discount") results.sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
+    else if (sort === "popularity") results.sort(function (a, b) { return b.reviews - a.reviews; });
 
-    grid.innerHTML = results.map(productCard).join("");
+    var visible = results.slice(0, shopLimit);
+    grid.innerHTML = visible.map(productCard).join("");
+    var skeleton = $("#shop-skeleton");
+    if (skeleton) skeleton.hidden = true;
     var empty = $("#shop-empty");
     if (empty) empty.hidden = results.length > 0;
     var count = $("#shop-count");
     if (count) count.textContent = results.length + " product" + (results.length === 1 ? "" : "s") + (wishOnly ? " in your wishlist" : "");
+    var shown = $("#shop-shown");
+    if (shown) shown.textContent = "Showing " + visible.length + " of " + results.length;
+    var loadMore = $("#load-more");
+    if (loadMore) loadMore.hidden = visible.length >= results.length;
 
     var params = new URLSearchParams();
-    if (search.trim()) params.set("q", search.trim());
+    if (query) params.set("q", query);
     if (category) params.set("cat", category);
+    if (brand) params.set("brand", brand);
+    if (color) params.set("color", color);
+    if (size) params.set("size", size);
+    if (stockOnly) params.set("stock", "in");
+    if (min) params.set("min", min / 100);
+    if (max) params.set("max", max / 100);
     if (sort !== "featured") params.set("sort", sort);
     if (wishOnly) params.set("wishlist", "1");
     var next = "shop.html" + (params.toString() ? "?" + params.toString() : "");
     try { history.replaceState(null, "", next); } catch (error) { /* file:// may block this */ }
+    revealAll(grid);
   }
 
-  /* ── page: product ──────────────────────────────── */
+  /* ── product ────────────────────────────────────── */
   function currentProduct() {
     var id = Number(new URLSearchParams(location.search).get("id"));
     return PRODUCTS.find(function (item) { return item.id === id; }) || PRODUCTS[0];
+  }
+
+  function productReviews(productId) {
+    var seeded = (window.REVIEWS || []).filter(function (review) { return review.productId === productId; });
+    var local = read(REVIEWS_KEY, []).filter(function (review) { return review.productId === productId; });
+    return seeded.concat(local);
   }
 
   function renderProduct() {
     var mount = $("#product-detail");
     if (!mount || !PRODUCTS.length) return;
     var product = currentProduct();
+    recordViewed(product.id);
     var off = discountPercent(product);
-    document.title = product.name + " · DOLLARAMA preview";
+    document.title = product.name + " · DOLLARAMA";
     var crumb = $("#crumb-name");
     if (crumb) crumb.textContent = product.name;
     var crumbCat = $("#crumb-cat");
-    if (crumbCat) {
-      crumbCat.textContent = product.category;
-      crumbCat.href = "shop.html?cat=" + product.categorySlug;
-    }
+    if (crumbCat) { crumbCat.textContent = product.category; crumbCat.href = "shop.html?q=" + encodeURIComponent(product.category); }
     var related = PRODUCTS.filter(function (item) { return item.id !== product.id; })
-      .sort(function (a, b) { return (b.categorySlug === product.categorySlug) - (a.categorySlug === product.categorySlug) || b.rating - a.rating; })
-      .slice(0, 4);
+      .sort(function (a, b) {
+        return ((b.categorySlug === product.categorySlug) - (a.categorySlug === product.categorySlug)) || (b.rating - a.rating);
+      }).slice(0, 4);
+    var bundle = PRODUCTS.filter(function (item) { return item.id !== product.id; }).slice(0, 2);
+    var reviews = productReviews(product.id);
+    var average = reviews.length ? reviews.reduce(function (sum, review) { return sum + review.rating; }, 0) / reviews.length : product.rating;
+    var delivery = new Date(Date.now() + 5 * 86400000);
 
     mount.innerHTML =
       '<div class="product-layout">' +
         "<div>" +
-          '<div class="gallery-main" id="gallery-main" style="--hue:' + product.hue + '"><span class="emoji">' + product.emoji + "</span></div>" +
-          '<div class="gallery-thumbs" role="group" aria-label="Artwork views">' +
-            [0, 1, 2, 3].map(function (index) {
-              return '<button type="button" class="gallery-thumb" data-thumb="' + index + '" aria-pressed="' + (index === 0) + '" style="--hue:' + (product.hue + index * 22) + '" aria-label="View ' + (index + 1) + '">' + product.emoji + "</button>";
+          '<div class="gallery-main" id="gallery-main" style="--hue:' + product.hue + '">' +
+            '<button type="button" class="zoom-btn" id="zoom-btn" aria-label="Zoom product image"><img id="gallery-img" src="' + productImage(product, 1) + '" alt="' + escapeHtml(product.name) + '" width="600" height="600"></button>' +
+          "</div>" +
+          '<div class="gallery-thumbs" role="group" aria-label="Product images">' +
+            [1, 2, 3].map(function (index) {
+              return '<button type="button" class="gallery-thumb" data-thumb="' + index + '" aria-pressed="' + (index === 1) + '" aria-label="View image ' + index + '"><img src="' + productImage(product, index) + '" alt="" width="600" height="600"></button>';
             }).join("") +
           "</div>" +
           '<div class="pd-facts" style="margin-top:1.1rem">' +
             '<p class="pd-fact">' + icon("shield", 15) + " Buyer protection on every order</p>" +
-            '<p class="pd-fact">' + icon("truck", 15) + " Free standard shipping over $50</p>" +
+            '<p class="pd-fact">' + icon("truck", 15) + " Free standard shipping over " + money(SITE.freeShipping || 5000) + "</p>" +
             '<p class="pd-fact">' + icon("refresh", 15) + " 30-day returns, seller-paid if faulty</p>" +
+            '<p class="pd-fact">' + icon("clock", 15) + " Estimated delivery " + delivery.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + "</p>" +
           "</div>" +
         "</div>" +
         "<div>" +
           '<a class="pd-store" href="shop.html?q=' + encodeURIComponent(product.store) + '">' + icon("store", 14) + " " + escapeHtml(product.store) + "</a>" +
           '<h1 class="pd-title display" id="pd-title">' + escapeHtml(product.name) + "</h1>" +
           '<p class="small muted" style="margin-top:.2rem">by ' + escapeHtml(product.brand) + " · " + escapeHtml(product.category) + "</p>" +
-          '<div class="pd-rating"><span class="stars" aria-hidden="true">' + stars(product.rating) + "</span><span>" + product.rating.toFixed(1) + " out of 5 · " + product.reviews + " reviews</span></div>" +
-          '<div class="pd-price"><span class="now">' + money(product.price) + "</span>" +
+          '<div class="pd-rating"><span class="stars" aria-hidden="true">' + stars(average) + "</span><span>" + average.toFixed(1) + " out of 5 · " + reviews.length + " reviews</span></div>" +
+          '<div class="pd-price"><span class="now" id="pd-price">' + money(product.price) + "</span>" +
             (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") +
             (off ? '<span class="badge badge-green">Save ' + off + "%</span>" : "") +
           "</div>" +
           '<p class="pd-desc">' + escapeHtml(product.description) + "</p>" +
           '<p class="small" style="margin-top:.5rem"><span class="badge ' + (product.stock > 0 ? "badge-green" : "badge-yellow") + '">' + (product.stock > 0 ? "In stock · " + product.stock + " available" : "Out of stock") + "</span></p>" +
+          ((product.colors || []).length ? '<div class="variant-group"><p class="variant-label">Colour</p><div class="chip-row" data-variant="color">' + product.colors.map(function (color, index) {
+            return '<button type="button" class="chip" data-value="' + escapeHtml(color) + '" aria-pressed="' + (index === 0) + '">' + escapeHtml(color) + "</button>";
+          }).join("") + "</div></div>" : "") +
+          ((product.sizes || []).length ? '<div class="variant-group"><p class="variant-label">Size / model</p><div class="chip-row" data-variant="size">' + product.sizes.map(function (size, index) {
+            return '<button type="button" class="chip" data-value="' + escapeHtml(size) + '" aria-pressed="' + (index === 0) + '">' + escapeHtml(size) + "</button>";
+          }).join("") + "</div></div>" : "") +
+          '<p class="small muted" id="variant-summary" style="margin-top:.5rem"></p>' +
           '<div class="pd-buy">' +
             '<div class="qty" role="group" aria-label="Quantity">' +
               '<button type="button" data-qty="-1" aria-label="Decrease quantity">−</button>' +
@@ -415,19 +934,55 @@
               '<button type="button" data-qty="1" aria-label="Increase quantity">+</button>' +
             "</div>" +
             '<button type="button" class="btn btn-dark" id="pd-add">' + icon("bag", 15) + " Add to cart</button>" +
+            '<button type="button" class="btn btn-primary" id="pd-buy">Buy now</button>' +
             '<button type="button" class="btn btn-outline" id="pd-wish" aria-pressed="' + wishlist.has(product.id) + '">' + icon("heart", 15) + " " + (wishlist.has(product.id) ? "Saved" : "Save") + "</button>" +
           "</div>" +
           '<div class="details">' +
-            "<details open><summary>Product details</summary><div class=\"details-body\">" + escapeHtml(product.description) +
-              "<br><br>Brand: " + escapeHtml(product.brand) + " · Category: " + escapeHtml(product.category) + " · Sold by " + escapeHtml(product.store) + ".</div></details>" +
-            "<details><summary>Shipping &amp; delivery</summary><div class=\"details-body\">Standard delivery is 3–6 business days and free over $50; otherwise $5.99. Express is 1–3 business days. Each seller ships their own items, so a multi-store order can arrive in separate parcels.</div></details>" +
-            "<details><summary>Returns &amp; refunds</summary><div class=\"details-body\">Most items can be returned within 30 days of delivery, unused and in their original packaging. If an item arrives faulty or incorrect, the seller covers return shipping. Refunds go back to the original payment method.</div></details>" +
-            "<details><summary>About this preview</summary><div class=\"details-body\">This static page shows the real catalogue data. Cart and wishlist are saved in your browser only. Login, orders and payments need the full app server.</div></details>" +
+            "<details open><summary>Product specifications</summary><div class=\"details-body\"><table class=\"spec-table\"><tbody>" +
+              "<tr><th>Brand</th><td>" + escapeHtml(product.brand) + "</td></tr>" +
+              "<tr><th>Category</th><td>" + escapeHtml(product.category) + "</td></tr>" +
+              "<tr><th>SKU</th><td>DRM-" + product.id + "-01</td></tr>" +
+              "<tr><th>Sold by</th><td>" + escapeHtml(product.store) + "</td></tr>" +
+              "<tr><th>Stock</th><td>" + product.stock + " available</td></tr>" +
+              "<tr><th>Shipping</th><td>Tracked, 3–6 business days</td></tr>" +
+            "</tbody></table></div></details>" +
+            "<details><summary>Shipping &amp; delivery</summary><div class=\"details-body\">Standard delivery is 3–6 business days and free over " + money(SITE.freeShipping || 5000) + "; otherwise " + money(shippingCost(product.price)) + ". Express is 1–3 business days. Each seller ships their own items, so a multi-store order can arrive in separate parcels. Estimated delivery: " + delivery.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ".</div></details>" +
+            "<details><summary>Returns &amp; refunds</summary><div class=\"details-body\">Most items can be returned within 30 days of delivery, unused and in original packaging. If an item arrives faulty or incorrect, the seller covers return shipping. Refunds go back to the original payment method.</div></details>" +
+            "<details><summary>About this preview</summary><div class=\"details-body\">Catalogue data is sample data. Cart, wishlist and reviews are saved in your browser only. Accounts, real orders and payments need the full server app.</div></details>" +
           "</div>" +
         "</div>" +
       "</div>" +
+      '<section class="section"><div class="section-head"><div><h2 class="display">Frequently bought together</h2><p>Add the set to your cart in one click.</p></div></div>' +
+        '<div class="fbt-card"><div class="fbt-items">' +
+          [product].concat(bundle).map(function (item, index) {
+            return '<label class="fbt-item"><input type="checkbox" data-bundle="' + item.id + '"' + (index === 0 ? " checked disabled" : " checked") + ">" +
+              '<img src="' + productImage(item, 1) + '" alt="" width="600" height="600">' +
+              '<span><span class="fbt-name">' + escapeHtml(item.name) + '</span><span class="fbt-price">' + money(item.price) + "</span></span></label>" +
+              (index < 2 ? '<span class="fbt-plus" aria-hidden="true">+</span>' : "");
+          }).join("") +
+        '</div><div class="fbt-total"><span>Bundle total</span><strong id="fbt-total">' + money([product].concat(bundle).reduce(function (sum, item) { return sum + item.price; }, 0)) + '</strong><button type="button" class="btn btn-dark btn-sm" id="fbt-add">Add bundle to cart</button></div></div></section>' +
+      '<section class="section" id="reviews"><div class="section-head"><div><h2 class="display">Customer reviews</h2><p>' + average.toFixed(1) + " out of 5 · " + reviews.length + " review" + (reviews.length === 1 ? "" : "s") + " · only verified buyers can review in the full app.</p></div></div>" +
+        '<div class="reviews-layout"><div class="review-list" id="review-list">' + (reviews.map(function (review) {
+          return '<article class="review-card"><div class="review-head"><span class="review-avatar">' + escapeHtml(review.author.slice(0, 1)) + '</span><span><span class="review-author">' + escapeHtml(review.author) + "</span>" +
+            '<span class="review-date">' + escapeHtml(review.date) + (review.verified ? " · Verified purchase" : " · Preview review") + "</span></span>" +
+            '<span class="stars" aria-hidden="true" style="margin-left:auto">' + stars(review.rating) + "</span></div>" +
+            (review.title ? '<p class="review-title">' + escapeHtml(review.title) + "</p>" : "") +
+            '<p class="review-body">' + escapeHtml(review.body) + "</p></article>";
+        }).join("") || '<p class="small muted">No reviews yet for this product.</p>') + "</div>" +
+        '<form class="review-form" id="review-form"><h3>Write a review</h3><p class="small muted">Saved in this browser for the preview.</p>' +
+          '<div class="rating-input" role="radiogroup" aria-label="Rating">' + [1, 2, 3, 4, 5].map(function (n) {
+            return '<button type="button" role="radio" aria-checked="' + (n === 5) + '" data-rate="' + n + '" aria-label="' + n + ' star' + (n === 1 ? "" : "s") + '">★</button>';
+          }).join("") + "</div>" +
+          '<label class="label" for="review-title">Title</label><input class="input" id="review-title" maxlength="120" placeholder="What stood out?">' +
+          '<label class="label" for="review-body">Your review</label><textarea class="textarea" id="review-body" rows="4" maxlength="2000" placeholder="What did you like or dislike?" required></textarea>' +
+          '<button class="btn btn-dark btn-sm" type="submit">Submit review</button>' +
+        "</form></div></section>" +
       '<section class="section"><div class="section-head"><div><h2 class="display">You may also like</h2><p>More from independent DOLLARAMA stores.</p></div><a class="link-arrow" href="shop.html">Browse all ' + icon("arrow", 12) + "</a></div>" +
-        '<div class="product-grid">' + related.map(productCard).join("") + "</div></section>";
+        '<div class="product-grid">' + related.map(productCard).join("") + "</div></section>" +
+      '<section class="section"><div class="seller-strip"><span class="seller-avatar" style="--hue:' + product.hue + '">' + product.emoji + "</span>" +
+        '<div><p class="seller-name">' + escapeHtml(product.store) + '</p><p class="seller-meta">Independent seller · ships from the ' + (countryConfig().label === "United States" ? "US" : countryConfig().label) + "</p></div>" +
+        '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(product.store) + '">Visit store</a>' +
+        '<a class="btn btn-ghost btn-sm" href="messages.html?seller=' + encodeURIComponent(product.storeSlug) + '">Message seller</a></div></section>';
 
     var quantity = 1;
     var output = $("#pd-qty");
@@ -437,19 +992,101 @@
         output.textContent = String(quantity);
       });
     });
-    $("#pd-add").addEventListener("click", function () { addToCart(product.id, quantity); });
+
+    function selectedVariant() {
+      var parts = [];
+      $$("[data-variant]", mount).forEach(function (group) {
+        var active = $("[aria-pressed='true']", group);
+        if (active) parts.push(active.dataset.value);
+      });
+      return parts.join(" / ");
+    }
+    function updateVariantSummary() {
+      var summary = $("#variant-summary");
+      if (summary) summary.textContent = "Selected: " + (selectedVariant() || "default option");
+    }
+    $$("[data-variant] .chip", mount).forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        $$(".chip", chip.parentElement).forEach(function (other) { other.setAttribute("aria-pressed", "false"); });
+        chip.setAttribute("aria-pressed", "true");
+        updateVariantSummary();
+      });
+    });
+    updateVariantSummary();
+
+    $("#pd-add").addEventListener("click", function () { addToCart(product.id, quantity, selectedVariant()); });
+    $("#pd-buy").addEventListener("click", function () {
+      addToCart(product.id, quantity, selectedVariant());
+      location.href = "checkout.html";
+    });
     $("#pd-wish").addEventListener("click", function () { toggleWish(product.id); });
+
     $$("[data-thumb]", mount).forEach(function (thumb) {
       thumb.addEventListener("click", function () {
         $$("[data-thumb]", mount).forEach(function (other) { other.setAttribute("aria-pressed", "false"); });
         thumb.setAttribute("aria-pressed", "true");
-        var main = $("#gallery-main");
-        main.style.setProperty("--hue", String(product.hue + Number(thumb.dataset.thumb) * 22));
+        var index = Number(thumb.dataset.thumb);
+        $("#gallery-img").src = productImage(product, index);
       });
     });
+    $("#zoom-btn").addEventListener("click", function () {
+      var dialog = $("#zoom-dialog");
+      if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.id = "zoom-dialog";
+        dialog.className = "preview-dialog zoom-dialog";
+        document.body.appendChild(dialog);
+      }
+      dialog.innerHTML = '<div class="dialog-body"><div class="zoom-inner"><img src="' + $("#gallery-img").src + '" alt="' + escapeHtml(product.name) + '"></div>' +
+        '<div class="dialog-actions"><button type="button" class="btn btn-dark btn-sm" data-dialog-close>Close</button></div></div>';
+      $("[data-dialog-close]", dialog).addEventListener("click", function () { dialog.close(); });
+      if (typeof dialog.showModal === "function") dialog.showModal();
+    });
+
+    var bundleTotal = $("#fbt-total");
+    function updateBundle() {
+      var total = $$("[data-bundle]", mount).filter(function (box) { return box.checked; }).reduce(function (sum, box) {
+        var item = PRODUCTS.find(function (p) { return p.id === Number(box.dataset.bundle); });
+        return sum + (item ? item.price : 0);
+      }, 0);
+      if (bundleTotal) bundleTotal.textContent = money(total);
+    }
+    $$("[data-bundle]", mount).forEach(function (box) { box.addEventListener("change", updateBundle); });
+    $("#fbt-add").addEventListener("click", function () {
+      $$("[data-bundle]", mount).filter(function (box) { return box.checked; }).forEach(function (box) { addToCart(Number(box.dataset.bundle), 1); });
+    });
+
+    var selectedRating = 5;
+    $$("[data-rate]", mount).forEach(function (button) {
+      button.addEventListener("click", function () {
+        selectedRating = Number(button.dataset.rate);
+        $$("[data-rate]", mount).forEach(function (other) { other.setAttribute("aria-checked", String(Number(other.dataset.rate) === selectedRating)); });
+      });
+    });
+    var reviewForm = $("#review-form");
+    if (reviewForm) {
+      reviewForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var body = $("#review-body").value.trim();
+        if (body.length < 10) { toast("Write at least a sentence about your experience."); return; }
+        var list = read(REVIEWS_KEY, []);
+        list.push({
+          productId: product.id, author: (currentUser() && currentUser().name) || "You",
+          rating: selectedRating, title: $("#review-title").value.trim(), body: body,
+          date: new Date().toISOString().slice(0, 10), verified: false
+        });
+        write(REVIEWS_KEY, list);
+        toast("Review saved in this browser.");
+        renderProduct();
+        var reviewsSection = $("#reviews");
+        if (reviewsSection) reviewsSection.scrollIntoView({ behavior: "smooth" });
+      });
+    }
+
+    revealAll(mount);
   }
 
-  /* ── page: cart ────────────────────────────────── */
+  /* ── cart ───────────────────────────────────────── */
   function renderCart() {
     var list = $("#cart-items");
     var summary = $("#cart-summary");
@@ -461,6 +1098,7 @@
     if (!entries.length) {
       if (layout) layout.hidden = true;
       if (empty) empty.hidden = false;
+      if (summary) summary.innerHTML = "";
       return;
     }
     if (layout) layout.hidden = false;
@@ -469,20 +1107,23 @@
     list.innerHTML = entries.map(function (entry) {
       var product = entry.product;
       return '<article class="cart-item">' +
-        '<a class="cart-art" style="--hue:' + product.hue + '" href="product.html?id=' + product.id + '" aria-label="' + escapeHtml(product.name) + '">' + product.emoji + "</a>" +
+        '<a class="cart-art" href="product.html?id=' + product.id + '" aria-label="' + escapeHtml(product.name) + '"><img src="' + productImage(product, 1) + '" alt="" loading="lazy" width="600" height="600"></a>' +
         '<div><h3><a href="product.html?id=' + product.id + '">' + escapeHtml(product.name) + "</a></h3>" +
           '<p class="meta">' + escapeHtml(product.store) + " · " + money(product.price) + " each</p>" +
-          '<div class="row"><div class="qty"><button type="button" data-cart-qty="' + product.id + '" data-delta="-1" aria-label="Decrease quantity">−</button><output>' + entry.quantity + '</output><button type="button" data-cart-qty="' + product.id + '" data-delta="1" aria-label="Increase quantity">+</button></div>' +
-            '<button type="button" class="link-danger" data-cart-remove="' + product.id + '">Remove</button></div>' +
+          (entry.variant ? '<p class="meta">Option: ' + escapeHtml(entry.variant) + ' · <a class="link-inline" href="product.html?id=' + product.id + '">Change</a></p>' : "") +
+          '<div class="row"><div class="qty"><button type="button" data-cart-key="' + escapeHtml(entry.key) + '" data-delta="-1" aria-label="Decrease quantity">−</button><output>' + entry.qty + '</output><button type="button" data-cart-key="' + escapeHtml(entry.key) + '" data-delta="1" aria-label="Increase quantity">+</button></div>' +
+            '<button type="button" class="link-danger" data-cart-remove="' + escapeHtml(entry.key) + '">Remove</button></div>' +
         "</div>" +
-        '<p class="line-total">' + money(product.price * entry.quantity) + "</p>" +
+        '<p class="line-total">' + money(product.price * entry.qty) + "</p>" +
       "</article>";
     }).join("");
 
     var subtotal = cartSubtotal();
     var result = couponResult(subtotal);
-    var shipping = result.freeShipping || subtotal >= FREE_SHIPPING ? 0 : STANDARD_SHIPPING;
-    var total = Math.max(0, subtotal - result.discount + shipping);
+    var shipping = result.freeShipping ? 0 : shippingCost(subtotal);
+    var taxable = Math.max(0, subtotal - result.discount);
+    var tax = Math.round(taxable * countryConfig().tax);
+    var total = taxable + tax + shipping;
 
     summary.innerHTML =
       "<h2>Order summary</h2>" +
@@ -495,48 +1136,98 @@
       '<div style="margin-top:.6rem">' +
         '<div class="summary-row"><span>Subtotal</span><span>' + money(subtotal) + "</span></div>" +
         (result.discount ? '<div class="summary-row" style="color:var(--green)"><span>Coupon ' + result.code + "</span><span>−" + money(result.discount) + "</span></div>" : "") +
-        '<div class="summary-row"><span>Standard shipping</span><span>' + (shipping === 0 ? "Free" : money(shipping)) + "</span></div>" +
+        '<div class="summary-row"><span>Shipping (' + escapeHtml(countryConfig().label) + ")</span><span>" + (shipping === 0 ? "Free" : money(shipping)) + "</span></div>" +
+        '<div class="summary-row"><span>Estimated tax</span><span>' + money(tax) + "</span></div>" +
         '<div class="summary-row total"><span>Estimated total</span><span>' + money(total) + "</span></div>" +
       "</div>" +
-      '<button type="button" class="btn btn-primary btn-block" id="checkout-btn" style="margin-top:.8rem">Proceed to checkout</button>' +
-      '<p class="checkout-note">' + icon("lock", 11) + " Static preview: no payment is processed here. The full app has demo checkout with card, PayPal or cash on delivery.</p>";
+      '<a class="btn btn-primary btn-block" href="checkout.html" style="margin-top:.8rem">Proceed to checkout</a>' +
+      '<p class="checkout-note">' + icon("lock", 11) + " Taxes and shipping are estimates. Checkout in this preview creates a demo order in your browser; no payment is taken.</p>";
 
-    $$("[data-cart-qty]", list).forEach(function (button) {
+    $$("[data-cart-key]", list).forEach(function (button) {
       button.addEventListener("click", function () {
-        setCartQty(Number(button.dataset.cartQty), (cart[button.dataset.cartQty] || 0) + Number(button.dataset.delta));
+        var key = button.dataset.cartKey;
+        setCartQty(key, (cart[key] ? cart[key].qty : 0) + Number(button.dataset.delta));
       });
     });
     $$("[data-cart-remove]", list).forEach(function (button) {
-      button.addEventListener("click", function () { setCartQty(Number(button.dataset.cartRemove), 0); });
+      button.addEventListener("click", function () { setCartQty(button.dataset.cartRemove, 0); });
     });
     $("#coupon-apply").addEventListener("click", function () {
       var code = $("#coupon-input").value.trim().toUpperCase();
       if (!code) { coupon = null; write(COUPON_KEY, null); renderCart(); return; }
-      if (["WELCOME10", "SAVE20", "FREESHIP"].indexOf(code) === -1) {
-        toast("That code isn't valid in this preview.");
-        return;
-      }
+      var found = COUPONS.some(function (item) { return item.code === code; });
+      if (!found) { toast("That code isn't valid in this preview."); return; }
       coupon = code;
       write(COUPON_KEY, coupon);
       renderCart();
       toast("Coupon " + code + " saved.");
     });
-    $("#checkout-btn").addEventListener("click", function () {
-      var dialog = $("#checkout-dialog");
-      if (dialog && typeof dialog.showModal === "function") dialog.showModal();
-      else toast("Checkout needs the full app server.");
-    });
+  }
+
+  /* ── wishlist page ──────────────────────────────── */
+  function renderWishlist() {
+    var mount = $("#wishlist-grid");
+    if (!mount) return;
+    var items = Array.from(wishlist).map(function (id) {
+      return PRODUCTS.find(function (product) { return product.id === id; });
+    }).filter(Boolean);
+    mount.innerHTML = items.map(productCard).join("");
+    var empty = $("#wishlist-empty");
+    if (empty) empty.hidden = items.length > 0;
+    var count = $("#wishlist-count");
+    if (count) count.textContent = items.length + " saved item" + (items.length === 1 ? "" : "s");
+    var clear = $("#wishlist-clear");
+    if (clear) {
+      clear.hidden = items.length === 0;
+      clear.addEventListener("click", function () {
+        wishlist.clear();
+        saveWishlist();
+        renderWishlist();
+        toast("Wishlist cleared.");
+      });
+    }
+    revealAll(mount);
+  }
+
+  /* ── share ──────────────────────────────────────── */
+  function share(kind) {
+    var url = location.href;
+    var text = "DOLLARAMA marketplace preview";
+    if (kind === "copy") {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { toast("Link copied."); }, function () { toast(url); });
+      } else { toast(url); }
+      return;
+    }
+    var targets = {
+      x: "https://twitter.com/intent/tweet?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text),
+      facebook: "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url),
+      linkedin: "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(url)
+    };
+    if (targets[kind]) window.open(targets[kind], "_blank", "noopener,width=720,height=560");
   }
 
   /* ── boot ──────────────────────────────────────── */
   function init() {
     renderHeader();
     renderFooter();
+
     document.addEventListener("click", function (event) {
       var add = event.target.closest("[data-add]");
       if (add) { addToCart(Number(add.dataset.add), 1); return; }
       var wish = event.target.closest("[data-wish]");
-      if (wish) { toggleWish(Number(wish.dataset.wish)); }
+      if (wish) { toggleWish(Number(wish.dataset.wish)); return; }
+      var quick = event.target.closest("[data-quick]");
+      if (quick) { openQuickView(Number(quick.dataset.quick)); return; }
+      var signout = event.target.closest("[data-signout]");
+      if (signout) { signOut(); return; }
+      var shareBtn = event.target.closest("[data-share]");
+      if (shareBtn) { share(shareBtn.dataset.share); return; }
+      var close = event.target.closest("[data-dialog-close]");
+      if (close) {
+        var dialog = close.closest("dialog");
+        if (dialog) dialog.close();
+      }
     });
 
     var page = document.body.dataset.page;
@@ -547,14 +1238,38 @@
     if (page === "shop") initShopFilters();
     if (page === "product") renderProduct();
     if (page === "cart") renderCart();
+    if (page === "wishlist") renderWishlist();
 
-    $$("[data-dialog-close]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        var dialog = button.closest("dialog");
-        if (dialog) dialog.close();
-      });
-    });
+    revealAll();
   }
+
+  window.DRM = {
+    SITE: SITE,
+    PRODUCTS: PRODUCTS,
+    CATEGORIES: CATEGORIES,
+    COUPONS: COUPONS,
+    $: $, $$: $$,
+    money: money, escapeHtml: escapeHtml, icon: icon, stars: stars,
+    discountPercent: discountPercent, productImage: productImage, productCard: productCard,
+    toast: toast, read: read, write: write,
+    keys: {
+      cart: CART_KEY, wishlist: WISH_KEY, coupon: COUPON_KEY, currency: CURRENCY_KEY,
+      country: COUNTRY_KEY, user: USER_KEY, notifications: NOTIF_KEY, viewed: VIEWED_KEY,
+      searches: RECENT_KEY, newsletter: NEWSLETTER_KEY, reviews: REVIEWS_KEY
+    },
+    cartEntries: cartEntries, cartSubtotal: cartSubtotal, cartCount: cartCount,
+    addToCart: addToCart, setCartQty: setCartQty, couponResult: couponResult,
+    shippingCost: shippingCost, countryConfig: countryConfig,
+    wishlistHas: function (id) { return wishlist.has(Number(id)); },
+    toggleWish: toggleWish,
+    currentUser: currentUser, setUser: setUser, signOut: signOut,
+    getNotifications: getNotifications, setNotifications: setNotifications,
+    refreshBadges: updateBadges,
+    renderHeader: renderHeader, renderFooter: renderFooter,
+    reveal: revealAll, quickView: openQuickView,
+    viewedProducts: viewedProducts
+  };
+  window.DRM.renderWishlist = renderWishlist;
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
