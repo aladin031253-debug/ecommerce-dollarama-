@@ -168,7 +168,7 @@
           '<div class="field"><label class="label" for="reg-email">Email address</label><input class="input" id="reg-email" type="email" autocomplete="email" required></div>' +
           '<div class="field"><label class="label" for="reg-password">Password</label><input class="input" id="reg-password" type="password" autocomplete="new-password" minlength="8" required><p class="small muted">At least 8 characters, with a letter and a number.</p></div>' +
           '<div class="field"><label class="label" for="reg-confirm">Confirm password</label><input class="input" id="reg-confirm" type="password" autocomplete="new-password" required></div>' +
-          '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start"><input type="checkbox" id="reg-terms" style="margin-top:.2rem"> I agree to the <a class="link-inline" href="terms-and-conditions.html">terms</a> and <a class="link-inline" href="privacy-policy.html">privacy policy</a>.</label>' +
+          '<p class="small muted">By creating an account you agree to the <a class="link-inline" href="terms-and-conditions.html">terms</a> and <a class="link-inline" href="privacy-policy.html">privacy policy</a>.</p>' +
           '<button class="btn btn-dark btn-block" type="submit">Create account</button>' +
         "</form>" + authNotice() +
         '<p class="small muted" style="margin-top:.7rem">Already have an account? <a class="link-inline" href="login.html">Sign in</a></p>' +
@@ -182,16 +182,15 @@
         if (!isValidEmail(email)) return toast("Enter a valid email address.");
         if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return toast("Use at least 8 characters with a letter and a number.");
         if (password !== $("#reg-confirm").value) return toast("Those passwords don't match.");
-        if (!$("#reg-terms").checked) return toast("Please accept the terms to continue.");
         var registry = read("dollarama-preview-registered-users", []);
         if (!registry.some(function (account) { return String(account.email).toLowerCase() === email; })) {
           registry.push({ id: Date.now(), name: name, email: email, role: "customer", status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null });
           write("dollarama-preview-registered-users", registry);
         }
         write("dollarama-preview-seller-application", null);
-        D.setUser({ name: name, email: email, verified: false });
+        D.setUser({ name: name, email: email, verified: true });
         write("dollarama-preview-profile", Object.assign(profile(), { name: name, email: email }));
-        location.href = "verify-email.html?email=" + encodeURIComponent(email);
+        location.href = "account.html";
       });
       return;
     }
@@ -485,10 +484,17 @@
   /* ══════════════════════════════════════════════════
      Support
      ══════════════════════════════════════════════════ */
+  function myTickets() {
+    var email = String(profile().email).toLowerCase();
+    return read(TICKETS_KEY, []).filter(function (ticket) {
+      return String(ticket.email || "").toLowerCase() === email;
+    });
+  }
+
   function renderSupportPage() {
     var mount = $("#support-content");
     if (!mount) return;
-    var tickets = read(TICKETS_KEY, []);
+    var tickets = myTickets();
 
     mount.innerHTML =
       '<div class="doc-hero"><p class="eyebrow">We&rsquo;re here to help</p><h1 class="display">Contact support</h1>' +
@@ -528,7 +534,7 @@
       "</section>";
 
     function renderTickets() {
-      var list = read(TICKETS_KEY, []);
+      var list = myTickets();
       var mountTickets = $("#ticket-list");
       if (!mountTickets) return;
       if (!list.length) {
@@ -924,6 +930,9 @@
     var list = localOrders();
     list.unshift(order);
     write(ORDERS_KEY, list);
+    var globalOrders = read("dollarama-preview-all-orders", []);
+    globalOrders.unshift(Object.assign({}, order, { customerEmail: order.customer.email }));
+    write("dollarama-preview-all-orders", globalOrders);
     var account = D.currentUser();
     if (account && account.email) {
       var registry = read("dollarama-preview-registered-users", []);

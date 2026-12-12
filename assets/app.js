@@ -24,7 +24,7 @@
   var SCOPED_KEYS = [
     CART_KEY, WISH_KEY, COUPON_KEY, CURRENCY_KEY, COUNTRY_KEY, NOTIF_KEY, VIEWED_KEY, RECENT_KEY, REVIEWS_KEY,
     "dollarama-preview-profile", "dollarama-preview-addresses", "dollarama-preview-cards",
-    "dollarama-preview-tickets", "dollarama-preview-returns", "dollarama-preview-privacy",
+    "dollarama-preview-returns", "dollarama-preview-privacy",
     "dollarama-preview-settings", "dollarama-preview-order-status", "dollarama-preview-messages",
     "dollarama-preview-orders", "dollarama-preview-chat", "dollarama-preview-seller-catalog",
     "dollarama-preview-seller-payouts", "dollarama-preview-store-profile",
@@ -1159,6 +1159,13 @@
           date: new Date().toISOString().slice(0, 10), verified: false
         });
         write(REVIEWS_KEY, list);
+        var globalReviews = read("dollarama-preview-all-reviews", []);
+        globalReviews.unshift({
+          id: Date.now(), product: product.name, author: (currentUser() && currentUser().name) || "You",
+          rating: selectedRating, title: $("#review-title").value.trim(), body: body,
+          status: "published", date: new Date().toISOString().slice(0, 10)
+        });
+        write("dollarama-preview-all-reviews", globalReviews);
         toast("Review saved in this browser.");
         renderProduct();
         var reviewsSection = $("#reviews");

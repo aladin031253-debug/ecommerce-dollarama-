@@ -40,41 +40,19 @@
   }
   function badge(text, tone) { return '<span class="badge ' + (tone || "badge-yellow") + '">' + esc(text) + "</span>"; }
   function notice(text, tone) { return '<div class="notice ' + (tone || "") + '">' + icon(tone === "warn" ? "alert" : "info", 14) + "<span>" + text + "</span></div>"; }
+  function emptyRow(cols, text) { return '<tr><td colspan="' + cols + '" class="muted" style="text-align:center;padding:1.2rem">' + (text || "Nothing here yet.") + "</td></tr>"; }
 
   function seedState() {
-    var orders = allOrders().map(function (order) {
-      return Object.assign({}, order, { adminStatus: order.status });
-    });
-    var reviews = (window.REVIEWS || []).map(function (review, index) {
-      var product = productById(review.productId);
-      return {
-        id: index + 1, product: product ? product.name : "Product", author: review.author,
-        rating: review.rating, body: review.body, status: "published", date: review.date
-      };
-    });
-    var tickets = read(TICKETS_KEY, []).map(function (ticket) {
-      return { id: ticket.id, number: ticket.number, subject: ticket.subject, customer: ticket.name, status: ticket.status, priority: "normal", date: ticket.date };
-    });
-    tickets.push({ id: 9001, number: "TKT-9000001", subject: "Parcel marked delivered but missing", customer: "Maya Rivera", status: "open", priority: "high", date: "2026-12-09T10:20:00.000Z" });
-    tickets.push({ id: 9002, number: "TKT-9000002", subject: "Refund not showing on my card", customer: "Daniel Kim", status: "pending", priority: "normal", date: "2026-12-07T15:05:00.000Z" });
-
     return {
-      version: 1,
-      customers: (window.SAMPLE_USERS || []).map(function (user) { return Object.assign({}, user); }),
-      applications: (window.SELLER_APPLICATIONS || []).map(function (application) { return Object.assign({}, application); }),
+      version: 2,
+      customers: [],
+      applications: [],
       products: D.PRODUCTS.map(function (product) {
         return { id: product.id, name: product.name, store: product.store, price: product.price, stock: product.stock, status: "active", featured: false };
       }),
-      orders: orders,
-      payouts: [
-        { id: 1, store: "NovaTech Electronics", amount: 118000, status: "requested", date: "2026-12-10", method: "bank_transfer" },
-        { id: 2, store: "Hearth & Home", amount: 86000, status: "processing", date: "2026-12-08", method: "paypal" },
-        { id: 3, store: "GlowLab Beauty", amount: 42000, status: "paid", date: "2026-11-20", method: "bank_transfer" }
-      ],
-      refunds: [
-        { id: 1, order: "DRM-2026-1005", customer: "Jordan Blake", amount: 17998, kind: "return", status: "requested", reason: "Wrong size", date: "2026-10-28" },
-        { id: 2, order: "DRM-2026-1004", customer: "Jordan Blake", amount: 12900, kind: "refund", status: "refunded", reason: "Cancelled before shipping", date: "2026-11-03" }
-      ],
+      orders: [],
+      payouts: [],
+      refunds: [],
       coupons: D.COUPONS.map(function (coupon, index) {
         return Object.assign({}, coupon, { id: index + 1, active: true, used: [38, 12, 21, 6, 9][index] || 0 });
       }),
@@ -82,12 +60,9 @@
         var count = D.PRODUCTS.filter(function (product) { return product.categorySlug === category.slug; }).length;
         return { slug: category.slug, name: category.name, emoji: category.emoji, children: category.children.length, products: count, active: true };
       }),
-      reviews: reviews,
-      reports: [
-        { id: 1, type: "Review", target: "Review on Galaxy Guardian Figure", reason: "Inappropriate language", details: "Contains personal information about another customer.", status: "open", date: "2026-12-10" },
-        { id: 2, type: "Product", target: "TrailForge 40L Hiking Backpack", reason: "Suspected counterfeit", details: "Packaging looks different from the official product photos.", status: "open", date: "2026-12-08" }
-      ],
-      tickets: tickets,
+      reviews: [],
+      reports: [],
+      tickets: [],
       faqs: (window.FAQ_GROUPS || []).reduce(function (list, group) {
         return list.concat(group.items.map(function (item, index) {
           return { id: group.category + "-" + index, category: group.category, question: item[0], answer: item[1], active: true };
@@ -99,34 +74,41 @@
         { id: 3, title: "Small joys for home.", active: true }
       ],
       settings: { site_name: "DOLLARAMA", tagline: "Everyday finds, extraordinary prices.", support_email: "support@dollarama.example", commission: 10 },
-      logs: [
-        { action: "Demo marketplace state loaded", entity: "system", actor: "system", date: "2026-12-13T08:00:00.000Z" }
-      ]
+      logs: []
     };
   }
 
   var state = read(STATE_KEY, null);
-  if (!state || state.version !== 1) {
+  if (!state || state.version !== 2) {
     state = seedState();
     write(STATE_KEY, state);
   }
-  // Pick up orders, tickets and seller applications created elsewhere since the last visit.
-  state.orders = allOrders().map(function (order) {
+  // Live data created in this browser since the admin state was last opened.
+  state.orders = read("dollarama-preview-all-orders", []).map(function (order) {
     var existing = state.orders.find(function (item) { return item.number === order.number; });
     return Object.assign({}, order, { adminStatus: existing ? existing.adminStatus : order.status });
   });
-  read(TICKETS_KEY, []).forEach(function (ticket) {
-    if (!state.tickets.some(function (item) { return item.id === ticket.id; })) {
-      state.tickets.push({ id: ticket.id, number: ticket.number, subject: ticket.subject, customer: ticket.name, status: ticket.status, priority: "normal", date: ticket.date });
-    }
+  state.tickets = read(TICKETS_KEY, []).map(function (ticket) {
+    return { id: ticket.id, number: ticket.number, subject: ticket.subject, customer: ticket.name, status: ticket.status, priority: "normal", date: ticket.date };
   });
+  state.payouts = read("dollarama-preview-all-payouts", []);
+  state.refunds = read("dollarama-preview-all-returns", []).map(function (item) {
+    var relatedOrder = read("dollarama-preview-all-orders", []).find(function (order) { return order.number === item.order; });
+    return { id: item.id, order: item.order, customer: item.customer, amount: item.amount || (relatedOrder ? relatedOrder.total : 0), kind: "return", status: item.status, reason: item.reason, date: item.date };
+  });
+  state.reviews = read("dollarama-preview-all-reviews", []);
   var localApplication = read(APPLICATION_KEY, null);
-  if (localApplication && !state.applications.some(function (item) { return item.store === localApplication.store; })) {
-    state.applications.push({
-      id: 900, store: localApplication.store, applicant: localApplication.name, email: localApplication.email,
-      country: localApplication.country, type: localApplication.type, status: localApplication.status,
-      date: localApplication.date, description: localApplication.description
-    });
+  if (localApplication) {
+    var existingApplication = state.applications.find(function (item) { return item.store === localApplication.store || item.email === localApplication.email; });
+    if (existingApplication) {
+      existingApplication.status = localApplication.status;
+    } else {
+      state.applications.push({
+        id: 900, store: localApplication.store, applicant: localApplication.name, email: localApplication.email,
+        country: localApplication.country, type: localApplication.type, status: localApplication.status,
+        date: localApplication.date, description: localApplication.description
+      });
+    }
   }
   // Registered in this browser (register page) plus the current session.
   read("dollarama-preview-registered-users", []).forEach(function (account) {
@@ -212,16 +194,18 @@
   }
 
   function orderRows(orders, limit) {
-    return (limit ? orders.slice(0, limit) : orders).map(function (order) {
+    var rows = (limit ? orders.slice(0, limit) : orders).map(function (order) {
       return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
         "<td>" + formatDate(order.date) + "</td><td>" + money(orderTotal(order)) + "</td><td>" + badge(order.adminStatus || order.status) + "</td>" +
         '<td><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></td></tr>';
     }).join("");
+    return rows || emptyRow(5, "No orders yet. Orders placed in the preview appear here.");
   }
 
   function panel(id) {
     var customers = state.customers;
-    var activeSellers = new Set(state.products.map(function (product) { return product.store; })).size;
+    var sellerAccounts = customers.filter(function (user) { return user.role === "seller"; });
+    var activeSellers = sellerAccounts.length;
     var revenue = state.orders.reduce(function (sum, order) { return sum + orderTotal(order); }, 0);
 
     if (id === "overview") {
@@ -281,7 +265,8 @@
             "<td>" + formatDate(user.joined) + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-user-view="' + user.id + '">View</button>' +
               '<button type="button" class="btn btn-ghost btn-sm" data-user-admin="' + user.id + '">' + (user.role === "admin" ? "Remove admin" : "Make admin") + "</button>" +
-              '<button type="button" class="btn btn-ghost btn-sm" data-user="' + user.id + '">' + (user.status === "active" ? "Suspend" : "Activate") + "</button></div></td></tr>";
+              '<button type="button" class="btn btn-ghost btn-sm" data-user="' + user.id + '">' + (user.status === "active" ? "Suspend" : "Activate") + "</button>" +
+              '<button type="button" class="btn btn-ghost btn-sm" style="color:var(--red)" data-user-delete="' + user.id + '" aria-label="Delete ' + esc(user.name) + '">Delete</button></div></td></tr>';
         }).join("") + "</tbody></table></div>" +
         '<dialog id="user-dialog" class="preview-dialog"><div class="dialog-body" id="user-dialog-body"></div></dialog>' +
         notice("Registered accounts from the register page appear here automatically, and approved seller applications are shown as sellers. Suspending only changes this preview state.", "") + "</div>";
@@ -295,11 +280,11 @@
             "<p>" + esc(application.description) + "</p><p class=\"small muted\">Submitted " + formatDate(application.date) + "</p></div>" +
             (application.status === "pending" ? '<div class="pill-row"><button class="btn btn-dark btn-sm" data-application="' + application.id + '" data-application-action="approved">Approve</button><button class="btn btn-outline btn-sm" data-application="' + application.id + '" data-application-action="rejected">Reject</button></div>' : "") + "</div></article>";
         }).join("") + "</div>" +
-        '<div class="panel"><div class="panel-head"><h2>Active stores</h2><p>' + activeSellers + " stores in the catalogue</p></div><div class=\"mini-grid\">" +
-        Array.from(new Set(state.products.map(function (product) { return product.store; }))).map(function (store) {
-          var count = state.products.filter(function (product) { return product.store === store; }).length;
-          return '<div class="mini-card"><h3>' + esc(store) + "</h3><p>" + count + " product" + (count === 1 ? "" : "s") + "</p></div>";
-        }).join("") + "</div></div>";
+        '<div class="panel"><div class="panel-head"><h2>Active seller accounts</h2><p>' + activeSellers + " approved seller" + (activeSellers === 1 ? "" : "s") + '</p></div><div class="mini-grid">' +
+        (sellerAccounts.length ? sellerAccounts.map(function (account) {
+          var count = state.products.filter(function (product) { return product.store === account.store; }).length;
+          return '<div class="mini-card"><h3>' + esc(account.store || account.name) + "</h3><p>" + esc(account.email) + " · " + count + " catalogue product" + (count === 1 ? "" : "s") + "</p></div>";
+        }).join("") : '<div class="empty-mini">No seller accounts yet. Approve an application to create one.</div>') + "</div></div>";
     }
 
     if (id === "products") {
@@ -432,7 +417,9 @@
           '<div class="field"><label class="label" for="admin-support-email">Support email</label><input class="input" id="admin-support-email" type="email" value="' + esc(state.settings.support_email) + '"></div>' +
           '<div class="field"><label class="label" for="admin-commission">Default commission (%)</label><input class="input" id="admin-commission" inputmode="numeric" value="' + state.settings.commission + '"></div>' +
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save settings</button></div>' +
-        "</form>" + notice("The static pages read their copy from assets/data.js, so these settings are stored for the admin preview only.", "") + "</div>";
+        "</form>" + notice("The static pages read their copy from assets/data.js, so these settings are stored for the admin preview only.", "") +
+        '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every admin change, role override and audit entry, then reload from zero.</p>' +
+        '<button type="button" class="btn btn-outline btn-sm" id="admin-reset" style="margin-top:.4rem">' + icon("refresh", 13) + " Reset admin preview data</button></div></div>";
     }
 
     if (id === "audit") {
@@ -449,6 +436,16 @@
     var mount = $("#admin-panel");
     if (!mount) return;
     mount.innerHTML = panel(id);
+    $$(".data-table", mount).forEach(function (table) {
+      var tbody = table.querySelector("tbody");
+      if (tbody && !tbody.children.length) {
+        var cols = table.querySelectorAll("thead th").length || 1;
+        tbody.innerHTML = emptyRow(cols, "No records yet.");
+      }
+    });
+    $$(".timeline", mount).forEach(function (timeline) {
+      if (!timeline.children.length) timeline.innerHTML = '<div class="empty-mini">No activity recorded yet.</div>';
+    });
     $$("[data-admin-panel]").forEach(function (link) {
       if (link.dataset.adminPanel === id) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
@@ -558,6 +555,36 @@
           renderPanel("customers");
         });
       });
+      $$("[data-user-delete]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userDelete); });
+          if (!account) return;
+          var email = String(account.email).toLowerCase();
+          if (!window.confirm("Delete " + account.name + " (" + account.email + ")?\n\nThis removes the account, its saved preview data and its role. It cannot be undone.")) return;
+          state.customers = state.customers.filter(function (item) { return item.id !== account.id; });
+          write("dollarama-preview-registered-users", read("dollarama-preview-registered-users", []).filter(function (entry) {
+            return String(entry.email).toLowerCase() !== email;
+          }));
+          var overrides = read("dollarama-preview-role-overrides", {});
+          delete overrides[email];
+          write("dollarama-preview-role-overrides", overrides);
+          Object.keys(localStorage).forEach(function (key) {
+            if (key.endsWith("@@" + email)) localStorage.removeItem(key);
+          });
+          var application = read("dollarama-preview-seller-application", null);
+          if (application && String(application.email).toLowerCase() === email) write("dollarama-preview-seller-application", null);
+          log("User deleted", email);
+          save();
+          toast(account.name + " deleted.");
+          var session = D.currentUser();
+          if (session && String(session.email).toLowerCase() === email) {
+            D.signOut();
+            location.href = "index.html";
+            return;
+          }
+          renderPanel("customers");
+        });
+      });
       applyUserFilters();
     }
     var productSearch = $("#admin-product-search");
@@ -633,6 +660,9 @@
         state.payouts = state.payouts.map(function (payout) {
           return payout.id === Number(button.dataset.payout) ? Object.assign({}, payout, { status: button.dataset.payoutAction }) : payout;
         });
+        write("dollarama-preview-all-payouts", read("dollarama-preview-all-payouts", []).map(function (payout) {
+          return payout.id === Number(button.dataset.payout) ? Object.assign({}, payout, { status: button.dataset.payoutAction }) : payout;
+        }));
         log("Payout " + button.dataset.payoutAction, "payout #" + button.dataset.payout);
         refresh();
       });
@@ -643,6 +673,9 @@
         state.refunds = state.refunds.map(function (refund) {
           return refund.id === Number(button.dataset.refund) ? Object.assign({}, refund, { status: button.dataset.refundAction }) : refund;
         });
+        write("dollarama-preview-all-returns", read("dollarama-preview-all-returns", []).map(function (item) {
+          return item.id === Number(button.dataset.refund) ? Object.assign({}, item, { status: button.dataset.refundAction }) : item;
+        }));
         log("Refund " + button.dataset.refundAction, "refund #" + button.dataset.refund);
         refresh();
       });
@@ -673,6 +706,9 @@
         state.reviews = state.reviews.map(function (review) {
           return review.id === Number(button.dataset.review) ? Object.assign({}, review, { status: button.dataset.reviewAction }) : review;
         });
+        write("dollarama-preview-all-reviews", read("dollarama-preview-all-reviews", []).map(function (review) {
+          return review.id === Number(button.dataset.review) ? Object.assign({}, review, { status: button.dataset.reviewAction }) : review;
+        }));
         log("Review " + button.dataset.reviewAction, "review #" + button.dataset.review);
         refresh();
       });
@@ -693,6 +729,9 @@
         state.tickets = state.tickets.map(function (ticket) {
           return ticket.id === Number(button.dataset.ticket) ? Object.assign({}, ticket, { status: "closed" }) : ticket;
         });
+        write(TICKETS_KEY, read(TICKETS_KEY, []).map(function (ticket) {
+          return ticket.id === Number(button.dataset.ticket) ? Object.assign({}, ticket, { status: "closed" }) : ticket;
+        }));
         log("Support ticket closed", "ticket #" + button.dataset.ticket);
         refresh();
       });
@@ -728,6 +767,12 @@
       log("Marketplace settings saved", "settings");
       toast("Settings saved in this browser.");
       refresh();
+    });
+    var resetButton = $("#admin-reset");
+    if (resetButton) resetButton.addEventListener("click", function () {
+      if (!window.confirm("Reset all admin preview data? Users, orders, tickets and applications created in this browser stay in their own records.")) return;
+      localStorage.removeItem(STATE_KEY);
+      location.reload();
     });
   }
 

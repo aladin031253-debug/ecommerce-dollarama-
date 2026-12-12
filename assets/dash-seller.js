@@ -487,6 +487,12 @@
         var list = payouts();
         list.unshift({ id: Date.now(), amount: amount, status: "requested", method: $("#payout-method").value, date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() });
         write(PAYOUT_KEY, list);
+        var globalPayouts = read("dollarama-preview-all-payouts", []);
+        globalPayouts.unshift({
+          id: list[0].id, store: storeProfile().name, amount: amount, status: "requested",
+          method: list[0].method, date: list[0].date, note: list[0].note
+        });
+        write("dollarama-preview-all-payouts", globalPayouts);
         toast("Payout requested.");
         renderPanel("earnings");
       });
