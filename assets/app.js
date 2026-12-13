@@ -79,6 +79,12 @@
     return account && account.role ? account.role : "customer";
   }
   function currentRole() { return user && user.email ? roleForEmail(user.email) : "guest"; }
+  function hasApprovedSellerApplication() {
+    if (!user || !user.email) return false;
+    var application = read("dollarama-preview-seller-application", null);
+    return !!(application && application.status === "approved" &&
+      String(application.email).toLowerCase() === String(user.email).toLowerCase());
+  }
 
   /* ── currency / country ───────────────────────────── */
   function currentCurrency() { return read(CURRENCY_KEY, "USD"); }
@@ -408,6 +414,7 @@
     if (!mount) return;
     var page = document.body.dataset.page;
     var role = currentRole();
+    var sellerLike = role === "seller" || hasApprovedSellerApplication();
 
     mount.innerHTML =
       '<div class="announce">Free shipping over <strong>' + money(SITE.freeShipping || 5000) + '</strong> · 30-day returns · Independent sellers, one checkout</div>' +
@@ -431,7 +438,7 @@
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
           (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
-          (role === "seller" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" || role === "guest" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
+          (sellerLike ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" || role === "guest" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
         "</nav>" +
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
           icon("search", 15) +
@@ -554,6 +561,7 @@
     var mount = $("#site-footer");
     if (!mount) return;
     var role = currentRole();
+    var sellerLike = role === "seller" || hasApprovedSellerApplication();
 
     if (document.body.dataset.compactFooter === "true") {
       mount.innerHTML =
@@ -596,7 +604,7 @@
             '<li><a href="our-story.html">Our story</a></li>' +
             '<li><a href="careers.html">Careers</a></li>' +
             '<li><a href="press.html">Press &amp; media</a></li>' +
-            '<li>' + (role === "seller" ? '<a href="seller-dashboard.html">Seller dashboard</a>' : '<a href="seller-apply.html">Become a seller</a>') + "</li>" +
+            '<li>' + (sellerLike ? '<a href="seller-dashboard.html">Seller dashboard</a>' : '<a href="seller-apply.html">Become a seller</a>') + "</li>" +
           "</ul></div>" +
           '<div class="footer-col"><h3>Customer service</h3><ul>' +
             '<li><a href="support.html">Contact us</a></li>' +
