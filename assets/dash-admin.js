@@ -153,6 +153,14 @@
       match.sellerPending = application.store;
     }
   });
+  state.products = D.PRODUCTS.map(function (product) {
+    var existing = state.products.find(function (item) { return item.id === product.id; });
+    return {
+      id: product.id, name: product.name, store: product.store, price: product.price, stock: product.stock,
+      status: existing ? existing.status : "active",
+      featured: existing ? existing.featured : false
+    };
+  });
   var roleOverrides = read("dollarama-preview-role-overrides", {});
   state.customers.forEach(function (account) {
     var override = roleOverrides[String(account.email).toLowerCase()];
@@ -289,7 +297,17 @@
         state.applications.map(function (application) {
           return '<article class="address-card" style="margin-bottom:.5rem"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:start"><div style="flex:1;min-width:12rem"><p style="font-weight:800">' + esc(application.store) + " " + badge(application.status, application.status === "approved" ? "badge-green" : application.status === "pending" ? "badge-yellow" : "badge-yellow") + "</p>" +
             '<p class="muted">' + esc(application.applicant) + " · " + esc(application.email) + " · " + esc(application.country) + "</p>" +
-            (application.verification ? '<p class="small muted">Verification: ' + esc(application.verification.type) + " · front: " + esc(application.verification.front) + " · back: " + esc(application.verification.back) + "</p>" : "") +
+            (application.verification ? '<div class="doc-thumbs">' +
+              '<p class="small muted" style="width:100%">Verification: ' + esc(application.verification.type) + "</p>" +
+              [["front", "Front"], ["back", "Back"]].map(function (pair) {
+                var key = pair[0], label = pair[1];
+                var data = application.verification[key + "Data"];
+                var name = application.verification[key];
+                return "<details><summary>" + (data ? '<img class="doc-thumb" src="' + data + '" alt="' + label + ' of ' + esc(application.verification.type) + '">' : '<span class="doc-missing">No image</span>') + "</summary>" +
+                  (data ? '<img class="doc-large" src="' + data + '" alt="' + label + ' of ' + esc(application.verification.type) + '">' : "") +
+                  '<p class="doc-label">' + label + " · " + esc(name || "not provided") + "</p></details>";
+              }).join("") +
+            "</div>" : "") +
             "<p>" + esc(application.description) + "</p><p class=\"small muted\">Submitted " + formatDate(application.date) + "</p></div>" +
             (application.status === "pending" ? '<div class="pill-row"><button class="btn btn-dark btn-sm" data-application="' + application.id + '" data-application-action="approved">Approve</button><button class="btn btn-outline btn-sm" data-application="' + application.id + '" data-application-action="rejected">Reject</button></div>' : "") + "</div></article>";
         }).join("") + "</div>" +
@@ -305,7 +323,7 @@
         '<div class="field" style="max-width:22rem">' + icon("search", 14) + '<label class="sr-only" for="admin-product-search">Search products</label><input class="input" id="admin-product-search" placeholder="Search product or store…" style="padding-left:2.2rem"></div>' +
         '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Product</th><th>Store</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
         state.products.map(function (product) {
-          return '<tr data-product-row="' + esc((product.name + " " + product.store).toLowerCase()) + '"><td><span class="cell-main">' + esc(product.name) + "</span></td><td>" + esc(product.store) + "</td><td>" + money(product.price) + "</td><td>" + product.stock + "</td>" +
+          return '<tr data-product-row="' + esc((product.name + " " + product.store).toLowerCase()) + '"><td><div style="display:flex;align-items:center;gap:.5rem"><img class="admin-thumb" src="' + D.productImage(product, 1) + '" alt="" width="600" height="600" loading="lazy"><span class="cell-main">' + esc(product.name) + "</span></div></td><td>" + esc(product.store) + "</td><td>" + money(product.price) + "</td><td>" + product.stock + "</td>" +
             "<td>" + (product.featured ? badge("featured", "badge-yellow") + " " : "") + badge(product.status, product.status === "active" ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions"><button class="btn btn-ghost btn-sm" data-product="' + product.id + '" data-product-action="feature">' + (product.featured ? "Unfeature" : "Feature") + '</button><button class="btn btn-ghost btn-sm" data-product="' + product.id + '" data-product-action="archive">Archive</button></div></td></tr>';
         }).join("") + "</tbody></table></div></div>";

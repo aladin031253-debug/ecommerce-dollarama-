@@ -241,6 +241,14 @@ window.PRODUCTS = [
     colors: ["Oat", "Sage", "Blush"], sizes: ["0-3M", "3-6M", "6-12M"]
   },
   {
+    id: 101, name: "Chew-Proof Rope Toy", brand: "Paw & Co.",
+    price: 1400, compareAt: null, rating: 4.5, reviews: 8, stock: 130,
+    emoji: "🦴", hue: 120, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "A tightly braided cotton rope for tug and fetch. Machine washable, with no plastic squeaker.",
+    colors: ["Natural"], sizes: ["Small", "Medium", "Large"]
+  },
+  {
     id: 102, name: "VoltCharge 65W GaN Charger", brand: "Nova",
     price: 2999, compareAt: 3999, rating: 4.6, reviews: 11, stock: 88,
     emoji: "🔌", hue: 195, category: "Chargers", categorySlug: "electronics",

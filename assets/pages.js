@@ -105,6 +105,29 @@
   function showNotice(text, tone) {
     return '<div class="notice' + (tone ? " " + tone : "") + '">' + icon(tone === "warn" ? "alert" : tone === "ok" ? "check-circle" : "info", 14) + "<span>" + escapeHtml(text) + "</span></div>";
   }
+  function imageFileToDataUrl(file, maxSize) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return resolve(null);
+      var reader = new FileReader();
+      reader.onload = function () {
+        var image = new Image();
+        image.onload = function () {
+          var scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          var context = canvas.getContext("2d");
+          if (!context) return resolve(String(reader.result));
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        image.onerror = function () { resolve(String(reader.result)); };
+        image.src = String(reader.result);
+      };
+      reader.onerror = function () { reject(new Error("Couldn't read that image.")); };
+      reader.readAsDataURL(file);
+    });
+  }
 
   /* ══════════════════════════════════════════════════
      Categories
@@ -397,7 +420,7 @@
           }).join("") + "</select></div>" +
           '<div class="field"><label class="label" for="sa-store">Store name</label><input class="input" id="sa-store" value="' + escapeHtml(existing ? existing.store : "") + '" maxlength="90" required></div>' +
           '<div class="field full"><label class="label" for="sa-description">What will you sell?</label><textarea class="textarea" id="sa-description" rows="5" maxlength="2000" placeholder="Products, how you make or source them, and where you ship." required>' + escapeHtml(existing ? existing.description : "") + "</textarea><p class=\"small muted\">At least 40 characters. Be specific and honest.</p></div>" +
-          '<div class="field full"><label class="label" for="sa-doc-type">Verification document</label><select class="select" id="sa-doc-type"><option>Passport</option><option>Driver&rsquo;s license</option><option>ID card</option></select><p class="small muted">Choose the document you will photograph. In this preview only the file names are kept, never the images.</p></div>' +
+          '<div class="field full"><label class="label" for="sa-doc-type">Verification document</label><select class="select" id="sa-doc-type"><option>Passport</option><option>Driver&rsquo;s license</option><option>ID card</option></select><p class="small muted">Choose the document you will photograph. The pictures stay in this browser and are shown to the admin preview.</p></div>' +
           '<div class="field"><label class="label" for="sa-doc-front">Front side picture</label><input class="input" id="sa-doc-front" type="file" accept="image/png,image/jpeg,image/webp" required><p class="small muted">Photo page or front of the card.</p></div>' +
           '<div class="field"><label class="label" for="sa-doc-back">Back side picture</label><input class="input" id="sa-doc-back" type="file" accept="image/png,image/jpeg,image/webp" required><p class="small muted">Signature page or back of the card.</p></div>' +
         "</div>" +
@@ -405,7 +428,7 @@
         '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Reviewed in 2–3 business days.</p><button class="btn btn-dark" type="submit">Submit application</button></div>' +
       "</form>";
 
-    $("#seller-apply-form").addEventListener("submit", function (event) {
+    $("#seller-apply-form").addEventListener("submit", async function (event) {
       event.preventDefault();
       var name = $("#sa-name").value.trim();
       var business = $("#sa-business").value.trim();
@@ -425,11 +448,13 @@
       if (!back) return toast("Upload the back side of your verification document.");
       if (!$("#sa-agree").checked) return toast("Please accept the seller agreement.");
       var docType = $("#sa-doc-type").value;
+      var frontData = await imageFileToDataUrl(front, 900);
+      var backData = await imageFileToDataUrl(back, 900);
       write(APPLICATION_KEY, {
         name: name, business: business, email: email, phone: phone,
         country: $("#sa-country").value, store: store,
         description: description, documents: [front.name, back.name],
-        verification: { type: docType, front: front.name, back: back.name },
+        verification: { type: docType, front: front.name, back: back.name, frontData: frontData, backData: backData },
         status: "pending", date: new Date().toISOString(), note: ""
       });
       toast("Application submitted for review.");
