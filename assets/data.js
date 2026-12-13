@@ -241,12 +241,92 @@ window.PRODUCTS = [
     colors: ["Oat", "Sage", "Blush"], sizes: ["0-3M", "3-6M", "6-12M"]
   },
   {
-    id: 101, name: "Chew-Proof Rope Toy", brand: "Paw & Co.",
-    price: 1400, compareAt: null, rating: 4.5, reviews: 8, stock: 130,
-    emoji: "🦴", hue: 120, category: "Dog Supplies", categorySlug: "pets",
-    store: "Paw & Co.", storeSlug: "paw-and-co",
-    description: "A tightly braided cotton rope for tug and fetch. Machine washable, with no plastic squeaker.",
-    colors: ["Natural"], sizes: ["Small", "Medium", "Large"]
+    id: 102, name: "VoltCharge 65W GaN Charger", brand: "Nova",
+    price: 2999, compareAt: 3999, rating: 4.6, reviews: 11, stock: 88,
+    emoji: "🔌", hue: 195, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "A palm-sized 65W charger with two USB-C ports and one USB-A. Fast-charges a laptop or three small devices at once.",
+    colors: ["White", "Graphite"], sizes: []
+  },
+  {
+    id: 103, name: "Everyday Canvas Tote", brand: "Urban Thread",
+    price: 3400, compareAt: 4200, rating: 4.4, reviews: 7, stock: 72,
+    emoji: "👜", hue: 36, category: "Bags", categorySlug: "fashion",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Heavy canvas, an inside pocket and straps that actually sit on your shoulder. Machine washable.",
+    colors: ["Natural", "Black", "Olive"], sizes: []
+  },
+  {
+    id: 104, name: "Ribbed Cotton Throw", brand: "Loom & Lull",
+    price: 4500, compareAt: 5900, rating: 4.7, reviews: 9, stock: 44,
+    emoji: "🧶", hue: 18, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "A soft ribbed throw with a generous size for the sofa. Cotton, breathable and easy to wash.",
+    colors: ["Oat", "Sage", "Clay"], sizes: []
+  },
+  {
+    id: 105, name: "Velvet Matte Lip Set", brand: "GlowLab",
+    price: 2600, compareAt: 3400, rating: 4.3, reviews: 6, stock: 96,
+    emoji: "💄", hue: 345, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Three buildable matte shades in a comfortable, non-drying formula. Vegan and cruelty-free.",
+    colors: ["Rosewood", "Brick", "Plum"], sizes: []
+  },
+  {
+    id: 106, name: "Wildflower Honey 500g", brand: "Terra Verde",
+    price: 1650, compareAt: null, rating: 4.8, reviews: 10, stock: 150,
+    emoji: "🍯", hue: 42, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Raw, unfiltered honey from small apiaries. Floral and gentle, good on toast or in tea.",
+    colors: [], sizes: ["500 g", "1 kg"]
+  },
+  {
+    id: 107, name: "Trail Runner Headlamp", brand: "Peak Motion",
+    price: 3200, compareAt: 4000, rating: 4.5, reviews: 8, stock: 66,
+    emoji: "🔦", hue: 70, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "A rechargeable 400-lumen headlamp with a red night mode and a strap that stays put on the move.",
+    colors: ["Charcoal", "Moss"], sizes: []
+  },
+  {
+    id: 108, name: "Wooden Train Set 32pc", brand: "Tiny Minds",
+    price: 3800, compareAt: 4800, rating: 4.8, reviews: 12, stock: 52,
+    emoji: "🚂", hue: 210, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "A classic wooden track with bridges, a station and magnetic carriages. Compatible with major wooden rail sets.",
+    colors: [], sizes: []
+  },
+  {
+    id: 109, name: "Cork Massage Roller", brand: "Wellnest",
+    price: 2200, compareAt: null, rating: 4.4, reviews: 5, stock: 84,
+    emoji: "🧘", hue: 95, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "A firm cork roller for sore legs and shoulders. Sustainable, grippy and easy to wipe clean.",
+    colors: ["Natural"], sizes: []
+  },
+  {
+    id: 110, name: "Magnetic Phone Mount", brand: "AutoEdge",
+    price: 1800, compareAt: 2400, rating: 4.2, reviews: 7, stock: 120,
+    emoji: "📲", hue: 205, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "A vent-clip magnetic mount with a strong grip and a 360° ball joint. Works with most phones and cases.",
+    colors: ["Black"], sizes: []
+  },
+  {
+    id: 111, name: "Grid Notebook A5", brand: "Page & Pen",
+    price: 950, compareAt: 1200, rating: 4.6, reviews: 9, stock: 200,
+    emoji: "📓", hue: 8, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "A slim A5 notebook with 120 pages of smooth 100gsm grid paper and a lay-flat binding.",
+    colors: ["Kraft", "Navy", "Sand"], sizes: ["A5"]
+  },
+  {
+    id: 112, name: "Silicone Feeding Set", brand: "BabyBloom",
+    price: 2400, compareAt: 3000, rating: 4.7, reviews: 11, stock: 74,
+    emoji: "🍽️", hue: 335, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "A suction bowl, divided plate and soft-tip spoon in food-grade silicone. Dishwasher safe.",
+    colors: ["Sage", "Blush", "Oat"], sizes: []
   }
 ];
 

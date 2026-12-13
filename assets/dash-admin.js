@@ -104,11 +104,13 @@
     var existingApplication = state.applications.find(function (item) { return item.store === localApplication.store || item.email === localApplication.email; });
     if (existingApplication) {
       existingApplication.status = localApplication.status;
+      existingApplication.verification = localApplication.verification || existingApplication.verification;
     } else {
       state.applications.push({
         id: 900, store: localApplication.store, applicant: localApplication.name, email: localApplication.email,
-        country: localApplication.country, type: localApplication.type, status: localApplication.status,
-        date: localApplication.date, description: localApplication.description
+        country: localApplication.country, status: localApplication.status,
+        date: localApplication.date, description: localApplication.description,
+        verification: localApplication.verification || null
       });
     }
   }
@@ -286,7 +288,8 @@
       return '<div class="panel"><div class="panel-head"><h2>Seller applications</h2><p>' + state.applications.filter(function (a) { return a.status === "pending"; }).length + " waiting</p></div>" +
         state.applications.map(function (application) {
           return '<article class="address-card" style="margin-bottom:.5rem"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:start"><div style="flex:1;min-width:12rem"><p style="font-weight:800">' + esc(application.store) + " " + badge(application.status, application.status === "approved" ? "badge-green" : application.status === "pending" ? "badge-yellow" : "badge-yellow") + "</p>" +
-            '<p class="muted">' + esc(application.applicant) + " · " + esc(application.email) + " · " + esc(application.country) + " · " + esc(application.type) + "</p>" +
+            '<p class="muted">' + esc(application.applicant) + " · " + esc(application.email) + " · " + esc(application.country) + "</p>" +
+            (application.verification ? '<p class="small muted">Verification: ' + esc(application.verification.type) + " · front: " + esc(application.verification.front) + " · back: " + esc(application.verification.back) + "</p>" : "") +
             "<p>" + esc(application.description) + "</p><p class=\"small muted\">Submitted " + formatDate(application.date) + "</p></div>" +
             (application.status === "pending" ? '<div class="pill-row"><button class="btn btn-dark btn-sm" data-application="' + application.id + '" data-application-action="approved">Approve</button><button class="btn btn-outline btn-sm" data-application="' + application.id + '" data-application-action="rejected">Reject</button></div>' : "") + "</div></article>";
         }).join("") + "</div>" +

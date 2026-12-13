@@ -261,6 +261,8 @@
 
   /* ── shared product helpers ─────────────────────── */
   function productImage(product, index) {
+    var photos = window.PRODUCT_PHOTOS || {};
+    if ((!index || index === 1) && photos[product.id]) return photos[product.id];
     return "assets/products/" + product.id + "-" + (index || 1) + ".svg";
   }
   function stars(rating) {
