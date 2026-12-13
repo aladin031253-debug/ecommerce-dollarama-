@@ -839,9 +839,9 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 }
 @media (max-width: 1020px) {
   .dash-layout { grid-template-columns: 1fr; }
-  .dash-side { position: static; max-height: none; display: flex; gap: 0.3rem; overflow-x: auto; align-items: center; }
+  .dash-side { position: static; max-height: 15rem; display: flex; flex-wrap: wrap; gap: 0.35rem; overflow-y: auto; overflow-x: hidden; align-items: flex-start; }
   .dash-side-user { display: none; }
-  .dash-side-group { display: flex; gap: 0.25rem; align-items: center; margin: 0; }
+  .dash-side-group { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin: 0; }
   .dash-side-group > p { display: none; }
   .dash-side a, .dash-side button { width: auto; white-space: nowrap; }
   .reviews-layout { grid-template-columns: 1fr; }

@@ -19,6 +19,7 @@
   var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var activeChatThread = null;
+  var balanceTargetEmail = null;
   var APPLICATION_KEY = "dollarama-preview-seller-application";
   var TICKETS_KEY = "dollarama-preview-tickets";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
@@ -253,6 +254,11 @@
             (state.reports.filter(function (r) { return r.status === "open"; }).slice(0, 3).map(function (report) {
               return '<p class="small" style="display:flex;align-items:center;gap:.4rem;padding:.3rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:0"><strong>' + esc(report.reason) + '</strong><br><span class="muted">' + esc(report.target) + '</span></span><button class="btn btn-outline btn-sm" data-report="' + report.id + '" data-report-action="resolved">Resolve</button></p>';
             }).join("") || '<div class="empty-mini">No open reports.</div>') + "</div></div>" +
+        '<div class="pill-row" style="margin-top:.7rem">' +
+          '<a class="chip" href="#balances">' + icon("wallet", 12) + ' Balance adjuster</a>' +
+          '<a class="chip" href="#deposits">' + icon("wallet", 12) + ' Deposit requests</a>' +
+          '<a class="chip" href="#crypto">' + icon("card", 12) + ' Crypto addresses</a>' +
+        "</div>" +
         notice("Preview admin dashboard: every action is saved in this browser and does not change the public HTML pages.", "");
     }
 
@@ -366,7 +372,7 @@
     if (id === "balances") {
       var adjustments = read(ADJUST_KEY, []);
       var userOptions = state.customers.map(function (user) {
-        return '<option value="' + esc(user.email) + '">' + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
+        return '<option value="' + esc(user.email) + '"' + (balanceTargetEmail && String(user.email).toLowerCase() === String(balanceTargetEmail).toLowerCase() ? " selected" : "") + ">" + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
       }).join("");
       return '<div class="panel"><div class="panel-head"><div><h2>Manual balance adjuster</h2><p>Credit or debit a user wallet.</p></div><span class="badge badge-yellow">' + adjustments.length + " adjustments</span></div>" +
         notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger.", "") +
@@ -655,7 +661,13 @@
               '<div class="mini-card"><h3>Joined</h3><p>' + formatDate(account.joined) + "</p></div>" +
             "</div>" +
             '<div class="pill-row" style="margin-top:.7rem;justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" data-dialog-close>Close</button>' +
+              '<button type="button" class="btn btn-outline btn-sm" data-dialog-balance="' + account.id + '">Adjust balance</button>' +
               '<button type="button" class="btn btn-dark btn-sm" data-dialog-user="' + account.id + '">' + (account.status === "active" ? "Suspend account" : "Activate account") + "</button></div>";
+          $("[data-dialog-balance]", mount).addEventListener("click", function () {
+            balanceTargetEmail = account.email;
+            dialog.close();
+            location.hash = "balances";
+          });
           $("[data-dialog-user]", mount).addEventListener("click", function () {
             state.customers = state.customers.map(function (item) {
               return item.id === account.id ? Object.assign({}, item, { status: item.status === "active" ? "suspended" : "active" }) : item;
