@@ -34,9 +34,14 @@
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function localOrders() { return read(ORDERS_KEY, []); }
+  function isDemoAccount() {
+    var user = D.currentUser();
+    var email = user && user.email ? String(user.email).toLowerCase() : "";
+    return ["customer@dollarama.com", "seller@dollarama.com", "admin@dollarama.com"].indexOf(email) !== -1;
+  }
   function allOrders() {
     var local = localOrders();
-    return D.isNewAccount() ? local : local.concat(window.DEMO_ORDERS || []);
+    return isDemoAccount() ? local.concat(window.DEMO_ORDERS || []) : local;
   }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
   function orderStatus(order) { return statusOverrides()[order.number] || order.status; }
@@ -177,8 +182,12 @@
 
     if (id === "overview") {
       var tickets = myTickets();
+      var creditEmail = String(profile().email).toLowerCase();
+      var storeCredit = read("dollarama-preview-balance-adjustments", []).filter(function (item) {
+        return String(item.email).toLowerCase() === creditEmail;
+      }).reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
       return '<div class="stat-grid">' +
-          [["Orders", orders.length, "package"], ["Wishlist", Array.from({ length: 0 }).length || D.PRODUCTS.filter(function (p) { return D.wishlistHas(p.id); }).length, "heart"], ["Open tickets", tickets.filter(function (t) { return t.status === "open"; }).length, "help"], ["Coupons", D.COUPONS.length, "gift"]].map(function (stat) {
+          [["Orders", orders.length, "package"], ["Wishlist", D.PRODUCTS.filter(function (p) { return D.wishlistHas(p.id); }).length, "heart"], ["Store credit", D.money(storeCredit), "wallet"], ["Open tickets", tickets.filter(function (t) { return t.status === "open"; }).length, "help"], ["Coupons", D.COUPONS.length, "gift"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">View all ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +

@@ -983,3 +983,13 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 @media (max-width: 760px) {
   .admin-chat-layout { grid-template-columns: 1fr; }
 }
+
+/* ── mobile account menu as a bottom sheet ────────── */
+@media (max-width: 760px) {
+  .account-pop .menu-panel {
+    position: fixed; left: 0.5rem; right: 0.5rem; bottom: 4.6rem; top: auto;
+    width: auto; max-height: 70vh; overflow-y: auto; z-index: 80;
+  }
+  .account-pop .menu-links { max-height: none; overflow: visible; }
+  .account-pop .menu-user { position: sticky; top: 0; background: #fff; z-index: 1; }
+}

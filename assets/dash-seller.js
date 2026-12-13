@@ -24,14 +24,15 @@
   var DEPOSIT_REQUESTS_KEY = "dollarama-preview-deposit-requests";
   var NETWORKS_KEY = "dollarama-preview-crypto-networks";
   var SPEND_KEY = "dollarama-preview-seller-spending";
+  var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var COMMISSION = 0.10;
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() {
+    var scoped = read("dollarama-preview-orders", []);
     var global = read("dollarama-preview-all-orders", []);
-    var demo = window.DEMO_ORDERS || [];
     var seen = {};
-    return global.concat(demo).filter(function (order) {
+    return scoped.concat(global).filter(function (order) {
       if (seen[order.number]) return false;
       seen[order.number] = true;
       return true;
@@ -92,6 +93,12 @@
   }
   function cryptoDeposits() { return depositRequests().filter(function (request) { return request.status === "approved"; }); }
   function spending() { return read(SPEND_KEY, []); }
+  function balanceAdjustments() {
+    var email = sellerEmail();
+    return read(ADJUST_KEY, []).filter(function (item) {
+      return String(item.email).toLowerCase() === email;
+    });
+  }
   function storeProfile() {
     var stored = read(STORE_KEY, null);
     if (stored) return stored;
@@ -142,9 +149,11 @@
     var reserved = payouts().filter(function (payout) { return ["requested", "processing", "paid"].indexOf(payout.status) !== -1; })
       .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
     var spent = spending().reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
+    var adjustments = balanceAdjustments().reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
     return {
       gross: gross, net: net, deliveredNet: deliveredNet, deposits: deposits, pending: pending,
-      reserved: reserved, spent: spent, available: Math.max(0, deliveredNet + deposits - reserved - spent),
+      reserved: reserved, spent: spent, adjustments: adjustments,
+      available: Math.max(0, deliveredNet + deposits + adjustments - reserved - spent),
       delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid)
     };
   }
@@ -290,10 +299,13 @@
       spending().forEach(function (item) {
         ledger.push({ date: item.date, type: "Inventory", text: item.name, amount: -item.cost, status: "paid" });
       });
+      balanceAdjustments().forEach(function (item) {
+        ledger.push({ date: item.date, type: "Adjustment", text: item.note || "Admin balance adjustment", amount: Number(item.amount), status: "adjusted" });
+      });
       ledger.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
       return '<div class="stat-grid">' +
-        [["Available now", money(earn.available), "wallet"], ["Sales (net)", money(earn.net), "chart"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Spent on stock", money(earn.spent), "box"]].map(function (stat) {
+        [["Available now", money(earn.available), "wallet"], ["Sales (net)", money(earn.net), "chart"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Spent on stock", money(earn.spent), "box"], ["Admin adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is 10% of each sale.</p>" +

@@ -17,6 +17,7 @@
   var GATE_KEY = "dollarama-admin-gate";
   var GATE_HASH = "c821582b2be1c841675b1ef71f6ff1e093f14278a7d5e28da51aae217789fcc3";
   var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
+  var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var activeChatThread = null;
   var APPLICATION_KEY = "dollarama-preview-seller-application";
   var TICKETS_KEY = "dollarama-preview-tickets";
@@ -24,7 +25,6 @@
   var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
 
   function productById(id) { return D.PRODUCTS.find(function (product) { return product.id === Number(id); }); }
-  function allOrders() { return read("dollarama-preview-orders", []).concat(window.DEMO_ORDERS || []); }
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
     return (order.items || []).reduce(function (sum, item) {
@@ -185,7 +185,7 @@
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
     { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
-    { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
+    { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["balances", "Balance adjuster", "chart"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
     { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
     { title: "System", items: [["settings", "Settings", "settings"], ["audit", "Audit logs", "list"]] }
@@ -360,6 +360,30 @@
               ? '<button class="btn btn-outline btn-sm" data-deposit="' + request.id + '" data-deposit-action="approved">Approve</button><button class="btn btn-ghost btn-sm" data-deposit="' + request.id + '" data-deposit-action="rejected">Reject</button>'
               : '<span class="small muted">' + esc(request.adminNote || "Reviewed") + "</span>") + "</div></td></tr>";
         }).join("") : '<tr><td colspan="7" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
+        "</tbody></table></div></div>";
+    }
+
+    if (id === "balances") {
+      var adjustments = read(ADJUST_KEY, []);
+      var userOptions = state.customers.map(function (user) {
+        return '<option value="' + esc(user.email) + '">' + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
+      }).join("");
+      return '<div class="panel"><div class="panel-head"><div><h2>Manual balance adjuster</h2><p>Credit or debit a user wallet.</p></div><span class="badge badge-yellow">' + adjustments.length + " adjustments</span></div>" +
+        notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger.", "") +
+        '<form id="balance-form" class="form-grid" style="margin-top:.6rem">' +
+          '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + "</select></div>" +
+          '<div class="field"><label class="label" for="balance-amount">Amount (USD)</label><input class="input" id="balance-amount" inputmode="decimal" placeholder="25.00 or -10.00"></div>' +
+          '<div class="field full"><label class="label" for="balance-note">Reason</label><input class="input" id="balance-note" maxlength="200" placeholder="Goodwill credit, correction, refund…"></div>' +
+          '<div class="field"><button class="btn btn-dark btn-sm" type="submit">Apply adjustment</button></div>' +
+        "</form>" +
+        '<div class="table-wrap" style="margin-top:.7rem"><table class="data-table"><thead><tr><th>Date</th><th>User</th><th>Amount</th><th>Reason</th><th>By</th><th>Action</th></tr></thead><tbody>' +
+        (adjustments.length ? adjustments.map(function (adjustment) {
+          var value = Number(adjustment.amount);
+          return "<tr><td>" + formatDate(adjustment.date) + '</td><td><span class="cell-main">' + esc(adjustment.name || adjustment.email) + '</span><span class="cell-sub">' + esc(adjustment.email) + "</span></td>" +
+            '<td style="font-weight:700;color:' + (value < 0 ? "var(--red)" : "var(--green)") + '">' + (value < 0 ? "−" : "+") + money(Math.abs(value)) + "</td>" +
+            "<td>" + esc(adjustment.note || "—") + "</td><td>" + esc(adjustment.admin || "Admin") + '</td>' +
+            '<td><button class="btn btn-ghost btn-sm" data-adjust-reverse="' + adjustment.id + '">Reverse</button></td></tr>';
+        }).join("") : '<tr><td colspan="6" class="muted" style="text-align:center">No manual adjustments yet.</td></tr>') +
         "</tbody></table></div></div>";
     }
 
@@ -816,6 +840,43 @@
           log("Deposit " + action, "request #" + depositId);
           toast("Deposit " + action + ".");
           renderPanel("deposits");
+        });
+      });
+    }
+
+    if (id === "balances") {
+      var balanceForm = $("#balance-form");
+      if (balanceForm) balanceForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var email = $("#balance-user").value;
+        var amount = Math.round(Number($("#balance-amount").value) * 100);
+        var note = $("#balance-note").value.trim();
+        if (!email) return toast("Choose a user.");
+        if (!amount) return toast("Enter an amount other than zero.");
+        var account = state.customers.find(function (user) { return user.email === email; });
+        var list = read(ADJUST_KEY, []);
+        list.unshift({
+          id: Date.now(), email: email, name: account ? account.name : email, amount: amount,
+          note: note || "Manual adjustment", date: new Date().toISOString(), admin: "Alex Admin"
+        });
+        write(ADJUST_KEY, list);
+        log("Balance adjusted " + (amount > 0 ? "+" : "") + (amount / 100).toFixed(2), email);
+        toast("Balance adjusted.");
+        renderPanel("balances");
+      });
+      $$("[data-adjust-reverse]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var list = read(ADJUST_KEY, []);
+          var entry = list.find(function (item) { return item.id === Number(button.dataset.adjustReverse); });
+          if (!entry) return;
+          if (!window.confirm("Reverse this adjustment?")) return;
+          list.unshift({
+            id: Date.now(), email: entry.email, name: entry.name, amount: -Number(entry.amount),
+            note: "Reversal: " + (entry.note || "adjustment"), date: new Date().toISOString(), admin: "Alex Admin"
+          });
+          write(ADJUST_KEY, list);
+          log("Balance adjustment reversed", entry.email);
+          renderPanel("balances");
         });
       });
     }
