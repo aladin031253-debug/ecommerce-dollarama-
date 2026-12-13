@@ -211,7 +211,6 @@
           registry.push({ id: Date.now(), name: name, email: email, role: "customer", status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null });
           write("dollarama-preview-registered-users", registry);
         }
-        write("dollarama-preview-seller-application", null);
         D.setUser({ name: name, email: email, verified: true });
         write("dollarama-preview-profile", Object.assign(profile(), { name: name, email: email }));
         location.href = "account.html";
@@ -377,6 +376,8 @@
     var mount = $("#seller-apply-content");
     if (!mount) return;
     var existing = read(APPLICATION_KEY, null);
+    var session = D.currentUser();
+    if (existing && (!session || String(existing.email).toLowerCase() !== String(session.email).toLowerCase())) existing = null;
 
     if (existing && existing.status === "pending") {
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">Application received</p><h1 class="display">We&rsquo;re reviewing your store</h1>' +

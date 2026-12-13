@@ -29,7 +29,7 @@
     "dollarama-preview-orders", "dollarama-preview-chat", "dollarama-preview-seller-catalog",
     "dollarama-preview-seller-payouts", "dollarama-preview-store-profile",
     "dollarama-preview-seller-coupons", "dollarama-preview-seller-messages",
-    "dollarama-preview-crypto-deposits"
+    "dollarama-preview-crypto-deposits", "dollarama-preview-seller-spending"
   ];
 
   function accountScope() {
@@ -254,6 +254,10 @@
       share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
       phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/>',
       info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+      box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+      layers: '<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+      alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+      grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
       message: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z"/>',
       ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'
     };
@@ -427,7 +431,7 @@
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
           (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
-          '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' +
+          (role === "seller" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" || role === "guest" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
         "</nav>" +
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
           icon("search", 15) +
@@ -549,6 +553,7 @@
   function renderFooter() {
     var mount = $("#site-footer");
     if (!mount) return;
+    var role = currentRole();
 
     if (document.body.dataset.compactFooter === "true") {
       mount.innerHTML =
@@ -591,7 +596,7 @@
             '<li><a href="our-story.html">Our story</a></li>' +
             '<li><a href="careers.html">Careers</a></li>' +
             '<li><a href="press.html">Press &amp; media</a></li>' +
-            '<li><a href="seller-apply.html">Become a seller</a></li>' +
+            '<li>' + (role === "seller" ? '<a href="seller-dashboard.html">Seller dashboard</a>' : '<a href="seller-apply.html">Become a seller</a>') + "</li>" +
           "</ul></div>" +
           '<div class="footer-col"><h3>Customer service</h3><ul>' +
             '<li><a href="support.html">Contact us</a></li>' +

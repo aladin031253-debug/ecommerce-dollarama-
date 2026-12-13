@@ -717,6 +717,15 @@
               status: "active", joined: reviewed.date, orders: 0, spent: 0, store: reviewed.store
             });
           }
+          var sellerRegistry = read("dollarama-preview-registered-users", []);
+          write("dollarama-preview-registered-users", sellerRegistry.map(function (entry) {
+            return String(entry.email).toLowerCase() === reviewedEmail
+              ? Object.assign({}, entry, { role: "seller", store: reviewed.store })
+              : entry;
+          }));
+          var sellerRoles = read("dollarama-preview-role-overrides", {});
+          sellerRoles[reviewedEmail] = "seller";
+          write("dollarama-preview-role-overrides", sellerRoles);
         } else if (reviewed && status === "rejected") {
           state.customers = state.customers.map(function (user) {
             return String(user.email).toLowerCase() === reviewedEmail ? Object.assign({}, user, { sellerPending: null }) : user;
