@@ -274,7 +274,10 @@
   function productImage(product, index) {
     var photos = window.PRODUCT_PHOTOS || {};
     if ((!index || index === 1) && photos[product.id]) return photos[product.id];
-    return "assets/products/" + product.id + "-" + (index || 1) + ".svg";
+    var art = window.PRODUCT_ART || {};
+    var key = product.id + "-" + (index || 1);
+    if (art[key]) return art[key];
+    return "assets/products/" + key + ".svg";
   }
   function stars(rating) {
     var full = Math.round(rating);

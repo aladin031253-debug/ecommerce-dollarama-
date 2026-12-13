@@ -27,7 +27,16 @@
   var COMMISSION = 0.10;
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
-  function allOrders() { return read("dollarama-preview-orders", []).concat(window.DEMO_ORDERS || []); }
+  function allOrders() {
+    var global = read("dollarama-preview-all-orders", []);
+    var demo = window.DEMO_ORDERS || [];
+    var seen = {};
+    return global.concat(demo).filter(function (order) {
+      if (seen[order.number]) return false;
+      seen[order.number] = true;
+      return true;
+    });
+  }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
   function orderStatus(order) { return statusOverrides()[order.number] || order.status; }
   function orderTotal(order) {
@@ -99,20 +108,44 @@
       supportEmail: "support@novatech.example", payoutEmail: "payouts@novatech.example"
     };
   }
+  function paidSellerOrders() {
+    return sellerOrders().filter(function (order) {
+      var status = orderStatus(order);
+      if (["cancelled", "refunded"].indexOf(status) !== -1) return false;
+      return order.paymentStatus === "paid" || ["processing", "packed", "shipped", "out_for_delivery", "delivered"].indexOf(status) !== -1;
+    });
+  }
+  function unitsSold(orders) {
+    var ids = catalogIds();
+    return (orders || paidSellerOrders()).reduce(function (sum, order) {
+      return sum + (order.items || []).reduce(function (inner, item) {
+        return ids.indexOf(item.productId) !== -1 ? inner + item.qty : inner;
+      }, 0);
+    }, 0);
+  }
+  function unitsSoldFor(productId) {
+    return paidSellerOrders().reduce(function (sum, order) {
+      return sum + (order.items || []).filter(function (item) { return item.productId === productId; })
+        .reduce(function (inner, item) { return inner + item.qty; }, 0);
+    }, 0);
+  }
   function earnings() {
-    var delivered = sellerOrders().filter(function (order) { return orderStatus(order) === "delivered"; });
-    var gross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+    var paid = paidSellerOrders();
+    var delivered = paid.filter(function (order) { return orderStatus(order) === "delivered"; });
+    var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+    var deliveredGross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
     var net = Math.round(gross * (1 - COMMISSION));
+    var deliveredNet = Math.round(deliveredGross * (1 - COMMISSION));
     var deposits = cryptoDeposits()
       .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
-    var pending = sellerOrders().filter(function (order) { return ["delivered", "cancelled", "refunded"].indexOf(orderStatus(order)) === -1; })
-      .reduce(function (sum, order) { return sum + Math.round(sellerOrderTotal(order) * (1 - COMMISSION)); }, 0);
+    var pending = Math.round((gross - deliveredGross) * (1 - COMMISSION));
     var reserved = payouts().filter(function (payout) { return ["requested", "processing", "paid"].indexOf(payout.status) !== -1; })
       .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
     var spent = spending().reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
     return {
-      gross: gross, net: net, deposits: deposits, pending: pending, reserved: reserved, spent: spent,
-      available: Math.max(0, net + deposits - reserved - spent), delivered: delivered.length
+      gross: gross, net: net, deliveredNet: deliveredNet, deposits: deposits, pending: pending,
+      reserved: reserved, spent: spent, available: Math.max(0, deliveredNet + deposits - reserved - spent),
+      delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid)
     };
   }
   function sellerArt(product) {
@@ -126,7 +159,7 @@
     { title: "Overview", items: [["overview", "Dashboard overview", "home"]] },
     { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"]] },
     { title: "Customers", items: [["reviews", "Reviews", "star"], ["messages", "Messages", "message"], ["returns", "Return requests", "refresh"]] },
-    { title: "Store", items: [["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
+    { title: "Store", items: [["storefront", "My storefront", "store"], ["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
     { title: "Help", items: [["support", "Seller support", "help"], ["notifications", "Notifications", "bell"]] }
   ];
   var TITLES = {};
@@ -168,9 +201,10 @@
       var orders = sellerOrders();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
-        [["Revenue", money(stats.gross), "chart"], ["Orders", orders.length, "package"], ["Products", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"]].map(function (stat) {
+        [["Revenue", money(stats.net), "chart"], ["Orders", stats.orderCount, "package"], ["Units sold", stats.unitsSold, "check-circle"], ["Products", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
+        '<p class="small muted" style="margin-top:.35rem">Revenue is net of the 10% commission. It includes paid orders that are still being prepared or shipped; earnings become withdrawable after delivery.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
@@ -200,10 +234,10 @@
           '<div class="field"><label class="label" for="product-category">Category</label><select class="select" id="product-category">' + D.CATEGORIES.map(function (category) { return "<option>" + esc(category.name) + "</option>"; }).join("") + "</select></div>" +
           '<div class="pill-row full" style="justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" id="product-cancel">Cancel</button><button class="btn btn-dark btn-sm" type="submit">Save product</button></div>' +
         "</form>" +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
         items.map(function (product) {
           return "<tr><td><div style=\"display:flex;align-items:center;gap:.5rem\">" + sellerArt(product) + '<span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.category || "General") + "</span></span></div></td>" +
-            "<td>" + money(product.price) + "</td><td>" + product.stock + "</td><td>" + badge(product.stock > 0 ? "active" : "out of stock", product.stock > 0 ? "badge-green" : "badge-yellow") + "</td>" +
+            "<td>" + money(product.price) + "</td><td>" + product.stock + "</td><td>" + unitsSoldFor(product.id) + "</td><td>" + badge(product.stock > 0 ? "active" : "out of stock", product.stock > 0 ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-product="' + product.id + '">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-remove-product="' + product.id + '">Remove</button></div></td></tr>';
         }).join("") + "</tbody></table></div></div>" +
         notice("Listings are checked by moderation in the full app. Keep titles, photos, stock and prices honest.", "");
@@ -340,6 +374,16 @@
             return "<tr><td>" + esc(item.order) + '</td><td><span class="cell-main">' + esc(item.product) + '</span><span class="cell-sub">' + formatDate(item.date) + "</span></td><td>" + esc(item.reason) + "</td><td>" + badge(item.status) + "</td>" +
               '<td><div class="table-actions">' + (item.status === "requested" ? '<button type="button" class="btn btn-outline btn-sm" data-return="' + item.id + '" data-return-action="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-return="' + item.id + '" data-return-action="rejected">Decline</button>' : "") + "</div></td></tr>";
           }).join("") + "</tbody></table></div>" : '<div class="empty-mini">No return requests.</div>') + "</div>";
+    }
+
+    if (id === "storefront") {
+      var storefrontProfile = storeProfile();
+      var storeItems = catalog();
+      return '<div class="panel"><div class="panel-head"><div><h2>' + esc(storefrontProfile.name) + '</h2><p>' + esc(storefrontProfile.tagline || "Your independent store") + '</p></div><a class="btn btn-outline btn-sm" href="sellers.html">Seller directory</a></div>' +
+        (storeItems.length
+          ? '<div class="product-grid" style="margin-top:.6rem">' + storeItems.map(D.productCard).join("") + "</div>"
+          : '<div class="empty-mini">No products in your store yet. <a class="link-inline" href="#source">Buy inventory</a> to add some.</div>') +
+        '<p class="small muted" style="margin-top:.6rem">These are the products you own and can list. The public shop pages show the shared catalogue in this static preview.</p></div>';
     }
 
     if (id === "settings") {
