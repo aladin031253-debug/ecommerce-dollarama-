@@ -969,3 +969,17 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 .doc-large { max-width: min(26rem, 80vw); max-height: 70vh; border-radius: 0.6rem; margin-top: 0.4rem; }
 .doc-missing { width: 5.4rem; height: 3.6rem; display: grid; place-items: center; background: var(--sand); font-size: 0.55rem; color: var(--muted); border-radius: 0.4rem; }
 .admin-thumb { width: 2.4rem; height: 2.4rem; border-radius: 0.45rem; object-fit: cover; border: 1px solid var(--line); flex-shrink: 0; }
+
+/* ── live chat ─────────────────────────────────── */
+.chat-unread {
+  min-width: 1rem; height: 1rem; display: grid; place-items: center; border-radius: 999px;
+  background: var(--yellow); color: var(--charcoal); font-size: 0.55rem; font-weight: 800; padding: 0 0.2rem;
+}
+.chat-time { display: block; font-size: 0.54rem; opacity: 0.7; margin-top: 0.18rem; }
+.chat-foot { font-size: 0.58rem; color: var(--muted); padding: 0.35rem 0.6rem 0.5rem; border-top: 1px solid var(--line); }
+.live-chat-panel .chat-log { flex: 1; }
+.admin-chat-layout { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0.7rem; margin-top: 0.6rem; }
+.thread-item .badge { margin-left: auto; align-self: center; }
+@media (max-width: 760px) {
+  .admin-chat-layout { grid-template-columns: 1fr; }
+}

@@ -254,6 +254,7 @@
       share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
       phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/>',
       info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+      message: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z"/>',
       ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'
     };
     return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || "") + "</svg>";
@@ -425,7 +426,6 @@
             '</div><a class="mega-all" href="categories.html">Browse all categories ' + icon("arrow", 12) + "</a></div></details>" +
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
-          '<a href="support.html">Support</a>' +
           (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
           '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' +
         "</nav>" +
@@ -1299,10 +1299,121 @@
     if (targets[kind]) window.open(targets[kind], "_blank", "noopener,width=720,height=560");
   }
 
+  /* ── live chat ──────────────────────────────────── */
+  var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
+  var CHAT_GUEST_KEY = "dollarama-preview-chat-guest";
+  var chatTimer = null;
+
+  function chatIdentity() {
+    if (user && user.email) {
+      return { thread: String(user.email).toLowerCase(), name: user.name || user.email, email: user.email };
+    }
+    var guest = read(CHAT_GUEST_KEY, null);
+    if (!guest) {
+      guest = { id: "guest-" + Math.random().toString(36).slice(2, 8), name: "Guest shopper", email: "" };
+      write(CHAT_GUEST_KEY, guest);
+    }
+    return { thread: guest.id, name: guest.name, email: guest.email };
+  }
+  function chatMessages() { return read(LIVE_CHAT_KEY, []); }
+  function saveChatMessages(list) { write(LIVE_CHAT_KEY, list); }
+  function chatTime(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function mountLiveChat() {
+    if ($("#live-chat-panel") || $("#live-chat-launcher")) return;
+    var identity = chatIdentity();
+    var launcher = document.createElement("button");
+    launcher.type = "button";
+    launcher.className = "chat-launcher live-chat-launcher";
+    launcher.id = "live-chat-launcher";
+    launcher.setAttribute("aria-expanded", "false");
+    launcher.innerHTML = icon("message", 15) + "<span>Live chat</span><span class=\"chat-unread\" id=\"live-chat-badge\" hidden>0</span>";
+
+    var panel = document.createElement("section");
+    panel.className = "chat-panel live-chat-panel";
+    panel.id = "live-chat-panel";
+    panel.setAttribute("aria-label", "Live chat");
+    panel.innerHTML =
+      '<div class="chat-head"><span class="notif-icon" style="background:#f5d76e;color:#292929">' + icon("message", 14) + "</span>" +
+        "<div><strong>DOLLARAMA live chat</strong><span>Ask about an order, return or account</span></div>" +
+        '<button type="button" id="live-chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
+      '<div class="chat-log" id="live-chat-log" aria-live="polite"></div>' +
+      '<form class="chat-form" id="live-chat-form"><label class="sr-only" for="live-chat-input">Message</label>' +
+        '<input id="live-chat-input" placeholder="Write a message…" autocomplete="off">' +
+        '<button class="btn btn-dark btn-sm" type="submit">Send</button></form>' +
+      '<p class="chat-foot">Preview chat: messages stay in this browser. An admin can reply from the customer service inbox.</p>';
+
+    document.body.appendChild(launcher);
+    document.body.appendChild(panel);
+
+    function renderChat() {
+      var log = $("#live-chat-log");
+      if (!log) return;
+      var messages = chatMessages().filter(function (message) { return message.thread === identity.thread; });
+      log.innerHTML = '<div class="chat-msg">Hi' + (identity.name ? " " + escapeHtml(String(identity.name).split(" ")[0]) : "") + "! Ask about an order, a return or anything else. An admin can reply from the customer service inbox.</div>" +
+        messages.map(function (message) {
+          return '<div class="chat-msg ' + (message.role === "customer" ? "me" : message.role === "system" ? "system" : "") + '">' +
+            escapeHtml(message.body) +
+            '<span class="chat-time">' + (message.role === "admin" ? "Support · " : "") + chatTime(message.date) + "</span></div>";
+        }).join("");
+      log.scrollTop = log.scrollHeight;
+      var badge = $("#live-chat-badge");
+      var unread = messages.filter(function (message) { return message.role === "admin" && !message.readByCustomer; }).length;
+      if (badge) { badge.textContent = String(unread); badge.hidden = unread === 0; }
+    }
+    function markChatRead() {
+      var all = chatMessages();
+      var changed = false;
+      all.forEach(function (message) {
+        if (message.thread === identity.thread && message.role === "admin" && !message.readByCustomer) {
+          message.readByCustomer = true;
+          changed = true;
+        }
+      });
+      if (changed) saveChatMessages(all);
+      renderChat();
+    }
+
+    launcher.addEventListener("click", function () {
+      var open = panel.classList.toggle("open");
+      launcher.setAttribute("aria-expanded", String(open));
+      if (open) { markChatRead(); var input = $("#live-chat-input"); if (input) input.focus(); }
+    });
+    $("#live-chat-close").addEventListener("click", function () {
+      panel.classList.remove("open");
+      launcher.setAttribute("aria-expanded", "false");
+    });
+    $("#live-chat-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var input = $("#live-chat-input");
+      var body = input.value.trim();
+      if (body.length < 2) return;
+      var all = chatMessages();
+      all.push({
+        id: Date.now(), thread: identity.thread, name: identity.name, email: identity.email,
+        role: "customer", body: body, date: new Date().toISOString(),
+        readByCustomer: true, readByAdmin: false
+      });
+      saveChatMessages(all);
+      input.value = "";
+      renderChat();
+      toast("Message sent to the support inbox.");
+    });
+    renderChat();
+    if (chatTimer) clearInterval(chatTimer);
+    chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 3000);
+  }
+
   /* ── boot ──────────────────────────────────────── */
   function init() {
     renderHeader();
     renderFooter();
+    var bootPage = document.body.dataset.page;
+    if (bootPage !== "admin" && bootPage !== "seller-dashboard") mountLiveChat();
 
     document.addEventListener("click", function (event) {
       var add = event.target.closest("[data-add]");

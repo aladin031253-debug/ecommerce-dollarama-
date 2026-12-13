@@ -16,6 +16,8 @@
   var STATE_KEY = "dollarama-preview-admin-state";
   var GATE_KEY = "dollarama-admin-gate";
   var GATE_HASH = "c821582b2be1c841675b1ef71f6ff1e093f14278a7d5e28da51aae217789fcc3";
+  var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
+  var activeChatThread = null;
   var APPLICATION_KEY = "dollarama-preview-seller-application";
   var TICKETS_KEY = "dollarama-preview-tickets";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
@@ -185,7 +187,7 @@
     { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
     { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
-    { title: "Support", items: [["support", "Support tickets", "help"]] },
+    { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
     { title: "System", items: [["settings", "Settings", "settings"], ["audit", "Audit logs", "list"]] }
   ];
   var TITLES = {};
@@ -195,11 +197,12 @@
     var pending = state.applications.filter(function (application) { return application.status === "pending"; }).length;
     var openTickets = state.tickets.filter(function (ticket) { return ticket.status === "open" || ticket.status === "pending"; }).length;
     var openReports = state.reports.filter(function (report) { return report.status === "open"; }).length;
+    var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     return '<aside class="dash-side" aria-label="Admin">' +
       '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">AA</span><div><p style="color:var(--cream)">Alex Admin</p><span style="color:rgba(255,253,245,.6)">Administrator</span></div></div>' +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
-          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : 0;
+          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : 0;
           return '<a href="#' + item[0] + '" data-admin-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] +
             (count ? '<span class="badge badge-yellow" style="margin-left:auto">' + count + "</span>" : "") + "</a>";
         }).join("") + "</div>";
@@ -395,6 +398,49 @@
           return '<article class="address-card" style="margin-bottom:.5rem"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:start"><div style="flex:1;min-width:12rem"><p style="font-weight:800">' + esc(report.reason) + " " + badge(report.status, report.status === "open" ? "badge-yellow" : "badge-green") + '</p><p class="small muted">' + esc(report.type) + " · " + esc(report.target) + " · " + formatDate(report.date) + "</p><p>" + esc(report.details) + "</p></div>" +
             (report.status === "open" ? '<div class="pill-row"><button class="btn btn-outline btn-sm" data-report="' + report.id + '" data-report-action="resolved">Resolve</button><button class="btn btn-ghost btn-sm" data-report="' + report.id + '" data-report-action="dismissed">Dismiss</button></div>' : "") + "</div></article>";
         }).join("") + "</div>";
+    }
+
+    if (id === "livechat") {
+      var chatAll = read(LIVE_CHAT_KEY, []);
+      var threads = {};
+      chatAll.forEach(function (message) {
+        var entry = threads[message.thread] || (threads[message.thread] = {
+          thread: message.thread, name: message.name, email: message.email,
+          last: message.date, count: 0, unread: 0
+        });
+        entry.name = message.name || entry.name;
+        entry.email = message.email || entry.email;
+        if (String(message.date) > String(entry.last)) entry.last = message.date;
+        entry.count += 1;
+        if (message.role === "customer" && !message.readByAdmin) entry.unread += 1;
+      });
+      var threadList = Object.keys(threads).map(function (key) { return threads[key]; })
+        .sort(function (a, b) { return String(b.last).localeCompare(String(a.last)); });
+      if (!activeChatThread || !threads[activeChatThread]) activeChatThread = threadList[0] ? threadList[0].thread : null;
+      var activeThread = activeChatThread ? threads[activeChatThread] : null;
+      var conversation = chatAll.filter(function (message) { return message.thread === activeChatThread; });
+      var totalUnread = threadList.reduce(function (sum, entry) { return sum + entry.unread; }, 0);
+
+      return '<div class="panel"><div class="panel-head"><div><h2>Customer service · live chat</h2><p>' + threadList.length + " conversation" + (threadList.length === 1 ? "" : "s") + " · " + totalUnread + " unread</p></div>" +
+          '<button type="button" class="btn btn-outline btn-sm" id="chat-refresh">' + icon("refresh", 13) + " Refresh</button></div>" +
+        notice("Messages sent from the Live chat button appear here. Reply below and the customer sees it in their chat widget in this browser.", "") +
+        (threadList.length
+          ? '<div class="admin-chat-layout"><div class="thread-list">' + threadList.map(function (entry) {
+              return '<button type="button" class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '">' +
+                '<span class="seller-avatar" style="--hue:45;width:2rem;height:2rem;font-size:.8rem">' + esc(String(entry.name || "G").slice(0, 1).toUpperCase()) + "</span>" +
+                '<span style="min-width:0"><strong>' + esc(entry.name || "Guest") + '</strong><span>' + esc(entry.email || entry.thread) + "</span></span>" +
+                (entry.unread ? '<span class="badge badge-yellow">' + entry.unread + "</span>" : "") + "</button>";
+            }).join("") + "</div>" +
+            '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><div><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div></div>" +
+              '<div class="chat-log" id="admin-chat-log" style="min-height:16rem">' + conversation.map(function (message) {
+                return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + esc(message.body) +
+                  '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + "</span></div>";
+              }).join("") + "</div>" +
+              '<form class="chat-form" id="admin-chat-form"><label class="sr-only" for="admin-chat-input">Reply</label>' +
+                '<input id="admin-chat-input" placeholder="Reply as DOLLARAMA support…" autocomplete="off">' +
+                '<button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>'
+          : '<div class="empty-mini">No live chat messages yet. When a customer uses the Live chat button, their conversation appears here.</div>') +
+      "</div>";
     }
 
     if (id === "support") {
@@ -831,6 +877,49 @@
       localStorage.removeItem(STATE_KEY);
       location.reload();
     });
+
+    if (id === "livechat") {
+      if (activeChatThread) {
+        var chatAll = read(LIVE_CHAT_KEY, []);
+        var changed = false;
+        chatAll.forEach(function (message) {
+          if (message.thread === activeChatThread && message.role === "customer" && !message.readByAdmin) {
+            message.readByAdmin = true;
+            changed = true;
+          }
+        });
+        if (changed) {
+          write(LIVE_CHAT_KEY, chatAll);
+          renderPanel("livechat");
+          return;
+        }
+      }
+      $$("[data-chat-thread]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          activeChatThread = button.dataset.chatThread;
+          renderPanel("livechat");
+        });
+      });
+      var chatRefresh = $("#chat-refresh");
+      if (chatRefresh) chatRefresh.addEventListener("click", function () { renderPanel("livechat"); });
+      var adminChatForm = $("#admin-chat-form");
+      if (adminChatForm) adminChatForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var input = $("#admin-chat-input");
+        var body = input.value.trim();
+        if (!body) return;
+        var all = read(LIVE_CHAT_KEY, []);
+        var first = all.find(function (message) { return message.thread === activeChatThread; });
+        all.push({
+          id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
+          email: first ? first.email : "", role: "admin", body: body,
+          date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
+        });
+        write(LIVE_CHAT_KEY, all);
+        toast("Reply sent.");
+        renderPanel("livechat");
+      });
+    }
   }
 
   function renderAdminPage() {

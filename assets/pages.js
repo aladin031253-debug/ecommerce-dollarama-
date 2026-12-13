@@ -17,7 +17,6 @@
 
   var ORDERS_KEY = "dollarama-preview-orders";
   var TICKETS_KEY = "dollarama-preview-tickets";
-  var CHAT_KEY = "dollarama-preview-chat";
   var PROFILE_KEY = "dollarama-preview-profile";
   var ADDRESS_KEY = "dollarama-preview-addresses";
   var CARDS_KEY = "dollarama-preview-cards";
@@ -553,13 +552,7 @@
           "</div></section>" +
           '<section class="panel"><div class="panel-head"><h2>Your requests</h2><p>' + tickets.length + " saved</p></div><div id=\"ticket-list\"></div></section>" +
         "</div>" +
-      "</div>" +
-      '<button type="button" class="chat-launcher" id="chat-launcher">' + icon("message", 15) + " Live chat</button>" +
-      '<section class="chat-panel" id="chat-panel" aria-label="Live chat">' +
-        '<div class="chat-head"><span class="notif-icon" style="background:#f5d76e;color:#292929">' + icon("message", 14) + '</span><div><strong>DOLLARAMA support</strong><span>Preview chat · not a real agent</span></div><button type="button" id="chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
-        '<div class="chat-log" id="chat-log"></div>' +
-        '<form class="chat-form" id="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" placeholder="Write a message…" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form>' +
-      "</section>";
+      "</div>";
 
     function renderTickets() {
       var list = myTickets();
@@ -601,44 +594,6 @@
       $("#sup-email").value = email;
       toast("Request sent. We'll reply within one business day.");
       renderTickets();
-    });
-
-    /* chat */
-    var chat = read(CHAT_KEY, [
-      { role: "system", text: "This is the preview chat. Replies are automated and stored in this browser." },
-      { role: "agent", text: "Hi! I'm the DOLLARAMA preview assistant. Ask about orders, returns or your account." }
-    ]);
-    var panel = $("#chat-panel");
-    var log = $("#chat-log");
-    function renderChat() {
-      log.innerHTML = chat.map(function (message) {
-        return '<div class="chat-msg ' + (message.role === "me" ? "me" : message.role === "system" ? "system" : "") + '">' + escapeHtml(message.text) + "</div>";
-      }).join("");
-      log.scrollTop = log.scrollHeight;
-    }
-    renderChat();
-    $("#chat-launcher").addEventListener("click", function () { panel.classList.add("open"); $("#chat-input").focus(); });
-    $("#chat-close").addEventListener("click", function () { panel.classList.remove("open"); });
-    $("#chat-form").addEventListener("submit", function (event) {
-      event.preventDefault();
-      var text = $("#chat-input").value.trim();
-      if (!text) return;
-      chat.push({ role: "me", text: text });
-      $("#chat-input").value = "";
-      var reply = /refund|return/i.test(text)
-        ? "Refunds go back to the original payment method after the return is inspected. You can read the 30-day policy, or send a request above with your order number."
-        : /order|track|delivery/i.test(text)
-          ? "You can track any order from the Track order page. Paste your order number there for the latest scan."
-          : /seller|sell/i.test(text)
-            ? "Sellers apply from Become a seller. Applications are reviewed in 2–3 business days."
-            : "Thanks! A real agent would pick this up in the full app. In this preview, the FAQ and support form above have the most detail.";
-      setTimeout(function () {
-        chat.push({ role: "agent", text: reply });
-        write(CHAT_KEY, chat);
-        renderChat();
-      }, 500);
-      write(CHAT_KEY, chat);
-      renderChat();
     });
   }
 
