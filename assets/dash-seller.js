@@ -21,15 +21,10 @@
   var MESSAGE_KEY = "dollarama-preview-seller-messages";
   var RETURN_KEY = "dollarama-preview-returns";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
-  var CRYPTO_KEY = "dollarama-preview-crypto-deposits";
+  var DEPOSIT_REQUESTS_KEY = "dollarama-preview-deposit-requests";
+  var NETWORKS_KEY = "dollarama-preview-crypto-networks";
   var SPEND_KEY = "dollarama-preview-seller-spending";
   var COMMISSION = 0.10;
-  var CRYPTO_NETWORKS = {
-    "Bitcoin (BTC)": "DEMO-BTC-ADDRESS-DO-NOT-SEND",
-    "Ethereum (ETH / USDT-ERC20)": "DEMO-ETH-ADDRESS-DO-NOT-SEND",
-    "USDT (TRC20)": "DEMO-TRC20-ADDRESS-DO-NOT-SEND",
-    "Solana (SOL)": "DEMO-SOL-ADDRESS-DO-NOT-SEND"
-  };
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() { return read("dollarama-preview-orders", []).concat(window.DEMO_ORDERS || []); }
@@ -78,7 +73,15 @@
       { id: 2, amount: 240000, status: "paid", method: "bank_transfer", date: "2026-10-02", note: "Payout #A-2041" }
     ];
   }
-  function cryptoDeposits() { return read(CRYPTO_KEY, []); }
+  function sellerEmail() { var user = D.currentUser(); return user && user.email ? String(user.email).toLowerCase() : ""; }
+  function cryptoNetworks() { return read(NETWORKS_KEY, window.CRYPTO_NETWORKS || []); }
+  function depositRequests() {
+    var email = sellerEmail();
+    return read(DEPOSIT_REQUESTS_KEY, []).filter(function (request) {
+      return String(request.email).toLowerCase() === email;
+    });
+  }
+  function cryptoDeposits() { return depositRequests().filter(function (request) { return request.status === "approved"; }); }
   function spending() { return read(SPEND_KEY, []); }
   function storeProfile() {
     var stored = read(STORE_KEY, null);
@@ -100,7 +103,7 @@
     var delivered = sellerOrders().filter(function (order) { return orderStatus(order) === "delivered"; });
     var gross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
     var net = Math.round(gross * (1 - COMMISSION));
-    var deposits = cryptoDeposits().filter(function (deposit) { return deposit.status === "confirmed"; })
+    var deposits = cryptoDeposits()
       .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
     var pending = sellerOrders().filter(function (order) { return ["delivered", "cancelled", "refunded"].indexOf(orderStatus(order)) === -1; })
       .reduce(function (sum, order) { return sum + Math.round(sellerOrderTotal(order) * (1 - COMMISSION)); }, 0);
@@ -234,7 +237,10 @@
       var earn = earnings();
       var payoutList = payouts();
       var deposits = cryptoDeposits();
-      var networks = Object.keys(CRYPTO_NETWORKS);
+      var networks = cryptoNetworks();
+      var requests = depositRequests();
+      var pendingDepositTotal = requests.filter(function (request) { return request.status === "pending"; })
+        .reduce(function (sum, request) { return sum + Number(request.amount || 0); }, 0);
       var ledger = [];
       sellerOrders().forEach(function (order) {
         if (orderStatus(order) === "delivered") {
@@ -258,25 +264,27 @@
         }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is 10% of each sale.</p>" +
 
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-yellow">Interface demo</span></div>' +
-          notice("These addresses are placeholders. Never send crypto to them — they cannot receive funds. The form below only records a demo deposit in your browser.", "warn") +
-          '<div class="form-grid" style="margin-top:.6rem">' +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-green">Admin approved</span></div>' +
+          notice("Choose a network, send crypto to its address, then submit the transaction. Your wallet is credited only after the admin approves the deposit.", "") +
+          ((networks[0] && String(networks[0].address).indexOf("DEMO-") === 0) ? notice("The admin hasn't configured real wallet addresses yet. Do not send funds until they replace the placeholders.", "warn") : "") +
+          (networks.length ? '<div class="form-grid" style="margin-top:.6rem">' +
             '<div class="field"><label class="label" for="crypto-network">Network</label><select class="select" id="crypto-network">' + networks.map(function (network) {
-              return '<option value="' + esc(network) + '">' + esc(network) + "</option>";
+              return '<option value="' + esc(network.name) + '">' + esc(network.name) + "</option>";
             }).join("") + "</select></div>" +
-            '<div class="field"><label class="label" for="crypto-address">Deposit address</label><div style="display:flex;gap:.35rem"><input class="input" id="crypto-address" readonly value="' + esc(CRYPTO_NETWORKS[networks[0]]) + '"><button class="btn btn-outline btn-sm" type="button" id="crypto-copy">Copy</button></div></div>' +
-          "</div>" +
+            '<div class="field"><label class="label" for="crypto-address">Deposit address</label><div style="display:flex;gap:.35rem"><input class="input" id="crypto-address" readonly value="' + esc(networks[0].address) + '"><button class="btn btn-outline btn-sm" type="button" id="crypto-copy">Copy</button></div></div>' +
+          "</div>" : notice("No deposit networks are configured. Ask the admin to add one.", "warn")) +
           '<form id="crypto-form" class="form-grid" style="margin-top:.6rem">' +
             '<div class="field"><label class="label" for="crypto-amount">Amount (USD equivalent)</label><input class="input" id="crypto-amount" inputmode="decimal" placeholder="100.00"></div>' +
-            '<div class="field"><label class="label" for="crypto-tx">Transaction hash <span class="font-normal muted">(optional)</span></label><input class="input" id="crypto-tx" placeholder="0x… or demo"></div>' +
-            '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Record demo deposit</button></div>' +
+            '<div class="field"><label class="label" for="crypto-tx">Transaction hash</label><input class="input" id="crypto-tx" placeholder="Paste the transaction hash"></div>' +
+            '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Submit deposit request</button></div>' +
           "</form>" +
-          '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Date</th><th>Network</th><th>Amount</th><th>Transaction</th><th>Status</th></tr></thead><tbody>' +
-            (deposits.length ? deposits.map(function (deposit) {
-              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + esc(deposit.network) + "</td><td>" + money(deposit.amount) + "</td><td>" + esc(deposit.txHash || "—") + "</td><td>" + badge(deposit.status, deposit.status === "confirmed" ? "badge-green" : "badge-yellow") + "</td></tr>";
-            }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No deposits recorded yet.</td></tr>') +
+          '<p class="small muted" style="margin-top:.4rem">' + money(pendingDepositTotal) + " in deposit requests is waiting for admin approval.</p>" +
+          '<div class="table-wrap" style="margin-top:.4rem"><table class="data-table"><thead><tr><th>Date</th><th>Network</th><th>Amount</th><th>Transaction</th><th>Status</th></tr></thead><tbody>' +
+            (requests.length ? requests.map(function (deposit) {
+              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + esc(deposit.network) + "</td><td>" + money(deposit.amount) + "</td><td>" + esc(deposit.txHash || "—") + "</td><td>" + badge(deposit.status, deposit.status === "approved" ? "badge-green" : "badge-yellow") + "</td></tr>";
+            }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
           "</tbody></table></div>" +
-          '<p class="small muted" style="margin-top:.4rem">In production, deposits would be matched to your account by the payment provider with network confirmations before funds become available.</p>' +
+          '<p class="small muted" style="margin-top:.4rem">Approved deposits become spendable in your wallet. Rejected requests stay listed with their status.</p>' +
         "</div>" +
 
         '<div class="panel"><div class="panel-head"><h2>Request a payout</h2><p>10% commission · minimum $10</p></div>' +
@@ -489,28 +497,33 @@
     if (id === "earnings") {
       var networkSelect = $("#crypto-network");
       if (networkSelect) networkSelect.addEventListener("change", function () {
-        $("#crypto-address").value = CRYPTO_NETWORKS[networkSelect.value] || "";
+        var network = cryptoNetworks().find(function (item) { return item.name === networkSelect.value; });
+        $("#crypto-address").value = network ? network.address : "";
       });
       var copyAddress = $("#crypto-copy");
       if (copyAddress) copyAddress.addEventListener("click", function () {
         var value = $("#crypto-address").value;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(value).then(function () { toast("Placeholder address copied."); }, function () { toast(value); });
+          navigator.clipboard.writeText(value).then(function () { toast("Address copied."); }, function () { toast(value); });
         } else { toast(value); }
       });
       var cryptoForm = $("#crypto-form");
       if (cryptoForm) cryptoForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var depositAmount = Math.round(Number($("#crypto-amount").value) * 100);
+        var txHash = $("#crypto-tx").value.trim();
+        var selectedNetwork = cryptoNetworks().find(function (item) { return item.name === ($("#crypto-network") ? $("#crypto-network").value : ""); });
+        if (!selectedNetwork) return toast("Choose a deposit network.");
         if (!(depositAmount > 0)) return toast("Enter a deposit amount above zero.");
-        var depositList = cryptoDeposits();
-        depositList.unshift({
-          id: Date.now(), network: $("#crypto-network").value, amount: depositAmount,
-          txHash: $("#crypto-tx").value.trim() || "demo-" + Date.now().toString(36),
-          status: "confirmed", date: new Date().toISOString().slice(0, 10)
+        if (txHash.length < 4) return toast("Paste the transaction hash so the admin can verify it.");
+        var requestList = read(DEPOSIT_REQUESTS_KEY, []);
+        requestList.unshift({
+          id: Date.now(), email: sellerEmail(), name: (D.currentUser() || {}).name || "Seller",
+          network: selectedNetwork.name, address: selectedNetwork.address, amount: depositAmount,
+          txHash: txHash, status: "pending", date: new Date().toISOString()
         });
-        write(CRYPTO_KEY, depositList);
-        toast("Demo deposit recorded in your browser.");
+        write(DEPOSIT_REQUESTS_KEY, requestList);
+        toast("Deposit request submitted. It is credited after admin approval.");
         renderPanel("earnings");
       });
 

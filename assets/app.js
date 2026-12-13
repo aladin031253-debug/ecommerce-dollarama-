@@ -1423,6 +1423,12 @@
 
   /* ── boot ──────────────────────────────────────── */
   function init() {
+    document.addEventListener("error", function (event) {
+      var target = event.target;
+      if (target && target.tagName === "IMG" && target.src && target.src.indexOf("/assets/products/") !== -1) {
+        target.src = target.src.replace("/assets/products/", "/products/");
+      }
+    }, true);
     renderHeader();
     renderFooter();
     var bootPage = document.body.dataset.page;

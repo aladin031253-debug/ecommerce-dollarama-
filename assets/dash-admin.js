@@ -185,7 +185,7 @@
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
     { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
-    { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
+    { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
     { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
     { title: "System", items: [["settings", "Settings", "settings"], ["audit", "Audit logs", "list"]] }
@@ -198,11 +198,12 @@
     var openTickets = state.tickets.filter(function (ticket) { return ticket.status === "open" || ticket.status === "pending"; }).length;
     var openReports = state.reports.filter(function (report) { return report.status === "open"; }).length;
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
+    var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     return '<aside class="dash-side" aria-label="Admin">' +
       '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">AA</span><div><p style="color:var(--cream)">Alex Admin</p><span style="color:rgba(255,253,245,.6)">Administrator</span></div></div>' +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
-          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : 0;
+          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : 0;
           return '<a href="#' + item[0] + '" data-admin-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] +
             (count ? '<span class="badge badge-yellow" style="margin-left:auto">' + count + "</span>" : "") + "</a>";
         }).join("") + "</div>";
@@ -343,6 +344,39 @@
               return '<option value="' + status + '"' + ((order.adminStatus || order.status) === status ? " selected" : "") + ">" + status.replace(/_/g, " ") + "</option>";
             }).join("") + '</select><button class="btn btn-outline btn-sm" data-order-save="' + esc(order.number) + '">Save</button></div></td></tr>';
         }).join("") + "</tbody></table></div></div>";
+    }
+
+    if (id === "deposits") {
+      var depositRequests = read("dollarama-preview-deposit-requests", []);
+      var waiting = depositRequests.filter(function (request) { return request.status === "pending"; }).length;
+      return '<div class="panel"><div class="panel-head"><div><h2>Deposit requests</h2><p>' + waiting + ' waiting for approval</p></div><span class="badge badge-yellow">' + depositRequests.length + ' total</span></div>' +
+        notice("Approving credits the seller wallet. Rejecting keeps the request listed with its reason.", "") +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Seller</th><th>Network</th><th>Amount</th><th>Transaction</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        (depositRequests.length ? depositRequests.map(function (request) {
+          return '<tr><td><span class="cell-main">' + esc(request.name || request.email) + '</span><span class="cell-sub">' + esc(request.email) + "</span></td>" +
+            "<td>" + esc(request.network) + "</td><td>" + money(request.amount) + '</td><td style="font-family:monospace;font-size:.6rem">' + esc(request.txHash || "—") + "</td><td>" + formatDate(request.date) + "</td>" +
+            "<td>" + badge(request.status, request.status === "approved" ? "badge-green" : "badge-yellow") + "</td>" +
+            '<td><div class="table-actions">' + (request.status === "pending"
+              ? '<button class="btn btn-outline btn-sm" data-deposit="' + request.id + '" data-deposit-action="approved">Approve</button><button class="btn btn-ghost btn-sm" data-deposit="' + request.id + '" data-deposit-action="rejected">Reject</button>'
+              : '<span class="small muted">' + esc(request.adminNote || "Reviewed") + "</span>") + "</div></td></tr>";
+        }).join("") : '<tr><td colspan="7" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
+        "</tbody></table></div></div>";
+    }
+
+    if (id === "crypto") {
+      var depositNetworks = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []);
+      return '<div class="panel"><div class="panel-head"><div><h2>Crypto deposit addresses</h2><p>Shown to sellers on the deposit page.</p></div></div>' +
+        notice("Use wallet addresses you control. Placeholder addresses are marked and cannot receive funds.", "warn") +
+        depositNetworks.map(function (network, index) {
+          return '<div class="form-grid" style="margin-top:.55rem;align-items:end"><div class="field"><label class="label" for="network-name-' + index + '">Network name</label><input class="input" id="network-name-' + index + '" data-network-name="' + index + '" value="' + esc(network.name) + '"></div>' +
+            '<div class="field"><label class="label" for="network-address-' + index + '">Deposit address</label><input class="input" id="network-address-' + index + '" data-network-address="' + index + '" value="' + esc(network.address) + '"></div>' +
+            '<div class="field"><div class="pill-row"><button type="button" class="btn btn-outline btn-sm" data-network-save="' + index + '">Save</button><button type="button" class="btn btn-ghost btn-sm" data-network-remove="' + index + '">Remove</button></div></div></div>';
+        }).join("") +
+        '<form id="network-form" class="form-grid" style="margin-top:.8rem;border-top:1px solid #f2ecdf;padding-top:.7rem">' +
+          '<div class="field"><label class="label" for="network-new-name">New network</label><input class="input" id="network-new-name" placeholder="e.g. Bitcoin (BTC)"></div>' +
+          '<div class="field"><label class="label" for="network-new-address">Deposit address</label><input class="input" id="network-new-address" placeholder="Your wallet address"></div>' +
+          '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Add network</button></div>' +
+        "</form></div>";
     }
 
     if (id === "payouts") {
@@ -766,6 +800,63 @@
         refresh();
       });
     });
+
+    if (id === "deposits") {
+      $$("[data-deposit]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var depositId = Number(button.dataset.deposit);
+          var action = button.dataset.depositAction;
+          var note = action === "rejected" ? (window.prompt("Reason for rejection", "Transaction could not be verified") || "") : "";
+          var requests = read("dollarama-preview-deposit-requests", []);
+          write("dollarama-preview-deposit-requests", requests.map(function (request) {
+            return request.id === depositId
+              ? Object.assign({}, request, { status: action, adminNote: note || "Approved", reviewedAt: new Date().toISOString() })
+              : request;
+          }));
+          log("Deposit " + action, "request #" + depositId);
+          toast("Deposit " + action + ".");
+          renderPanel("deposits");
+        });
+      });
+    }
+
+    if (id === "crypto") {
+      $$("[data-network-save]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var index = Number(button.dataset.networkSave);
+          var list = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).slice();
+          var name = $("[data-network-name='" + index + "']").value.trim();
+          var address = $("[data-network-address='" + index + "']").value.trim();
+          if (!name || !address) return toast("Enter both a network name and an address.");
+          list[index] = Object.assign({}, list[index], { name: name, address: address });
+          write("dollarama-preview-crypto-networks", list);
+          toast("Network saved.");
+          renderPanel("crypto");
+        });
+      });
+      $$("[data-network-remove]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          if (!window.confirm("Remove this deposit network?")) return;
+          var list = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).slice();
+          list.splice(Number(button.dataset.networkRemove), 1);
+          write("dollarama-preview-crypto-networks", list);
+          toast("Network removed.");
+          renderPanel("crypto");
+        });
+      });
+      var networkForm = $("#network-form");
+      if (networkForm) networkForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = $("#network-new-name").value.trim();
+        var address = $("#network-new-address").value.trim();
+        if (!name || !address) return toast("Enter both a network name and an address.");
+        var list = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).slice();
+        list.push({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: name, address: address });
+        write("dollarama-preview-crypto-networks", list);
+        toast("Network added.");
+        renderPanel("crypto");
+      });
+    }
 
     $$("[data-payout]").forEach(function (button) {
       button.addEventListener("click", function () {

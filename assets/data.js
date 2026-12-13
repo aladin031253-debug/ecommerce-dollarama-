@@ -678,3 +678,10 @@ window.COMPANY_PAGES = {
     ]
   }
 };
+
+window.CRYPTO_NETWORKS = [
+  { id: "btc", name: "Bitcoin (BTC)", address: "DEMO-BTC-ADDRESS-DO-NOT-SEND" },
+  { id: "eth", name: "Ethereum (ETH / USDT-ERC20)", address: "DEMO-ETH-ADDRESS-DO-NOT-SEND" },
+  { id: "trc20", name: "USDT (TRC20)", address: "DEMO-TRC20-ADDRESS-DO-NOT-SEND" },
+  { id: "sol", name: "Solana (SOL)", address: "DEMO-SOL-ADDRESS-DO-NOT-SEND" }
+];
