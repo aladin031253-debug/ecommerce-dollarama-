@@ -26,6 +26,7 @@
   var SPEND_KEY = "dollarama-preview-seller-spending";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var COMMISSION = 0.10;
+  var withdrawTab = "bank";
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() {
@@ -86,7 +87,7 @@
         if (String(payout.email || "").toLowerCase() !== email) return;
         var existing = list.find(function (item) { return item.id === payout.id; });
         if (existing) existing.status = payout.status;
-        else list.unshift({ id: payout.id, amount: payout.amount, status: payout.status, method: payout.method, date: payout.date, note: payout.note });
+        else list.unshift({ id: payout.id, amount: payout.amount, status: payout.status, method: payout.method, network: payout.network || "", address: payout.address || "", date: payout.date, note: payout.note });
       });
     }
     return list;
@@ -217,18 +218,39 @@
       }).join("") + "</tbody></table></div>";
   }
 
+  function payoutMethodLabel(payout) {
+    if (payout.method === "crypto") return "Crypto" + (payout.network ? " · " + payout.network : "");
+    return String(payout.method || "").replace(/_/g, " ");
+  }
   function payoutFormHtml(earn) {
+    var networks = cryptoNetworks();
+    var disabled = earn.available < 1000;
+    var amountValue = (Math.min(earn.available, 5000) / 100).toFixed(2);
+    var bankOn = withdrawTab !== "crypto";
     return '<form id="payout-form" class="form-grid">' +
-      '<div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + (Math.min(earn.available, 5000) / 100).toFixed(2) + '"></div>' +
-      '<div class="field"><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
+      '<div class="full"><p class="label" id="payout-mode-label">Withdraw to</p><div class="chip-row" role="group" aria-labelledby="payout-mode-label">' +
+        '<button type="button" class="chip" data-withdraw-tab="bank" aria-pressed="' + (bankOn ? "true" : "false") + '">' + icon("card", 13) + ' Bank / PayPal</button>' +
+        '<button type="button" class="chip" data-withdraw-tab="crypto" aria-pressed="' + (bankOn ? "false" : "true") + '">' + icon("wallet", 13) + ' Crypto</button>' +
+      "</div></div>" +
+      '<div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + amountValue + '"></div>' +
+      '<div class="field" data-withdraw-pane="bank"' + (bankOn ? "" : " hidden") + '><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
+      '<div class="field" data-withdraw-pane="crypto"' + (bankOn ? " hidden" : "") + '><label class="label" for="payout-network">Crypto network</label>' +
+        (networks.length
+          ? '<select class="select" id="payout-network">' + networks.map(function (network) { return '<option value="' + esc(network.name) + '">' + esc(network.name) + "</option>"; }).join("") + "</select>"
+          : '<select class="select" id="payout-network" disabled><option value="">No networks configured</option></select>') + "</div>" +
+      '<div class="field full" data-withdraw-pane="crypto"' + (bankOn ? " hidden" : "") + '><label class="label" for="payout-address">Your wallet address</label><input class="input" id="payout-address" autocomplete="off" spellcheck="false" placeholder="Paste your wallet address"></div>' +
+      '<div class="full" data-withdraw-pane="crypto"' + (bankOn ? " hidden" : "") + '><p class="small muted">The admin sends the crypto payout to this address on the selected network after reviewing your request. Double-check the network and address — crypto transfers cannot be reversed.</p></div>' +
       '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
-      '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (earn.available < 1000 ? " disabled" : "") + ">Request withdrawal</button>" +
-      (earn.available < 1000 ? '<p class="small muted" style="margin-top:.3rem">You need $10 available to withdraw.</p>' : "") + "</div></form>";
+      '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (disabled ? " disabled" : "") + ">Request withdrawal</button>" +
+      (disabled ? '<p class="small muted" style="margin-top:.3rem">You need $10 available to withdraw.</p>' : "") + "</div></form>";
   }
   function payoutTableHtml(payoutList) {
     return '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
       (payoutList.length ? payoutList.map(function (payout) {
-        return "<tr><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
+        var methodCell = payout.method === "crypto"
+          ? '<span class="cell-main">Crypto</span><span class="cell-sub" style="word-break:break-all">' + esc(payout.network || "Network") + " · " + esc(payout.address || "No address") + "</span>"
+          : esc(payoutMethodLabel(payout));
+        return "<tr><td>" + money(payout.amount) + "</td><td>" + methodCell + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
       }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No withdrawals yet.</td></tr>') +
       "</tbody></table></div>";
   }
@@ -324,7 +346,7 @@
         ledger.push({ date: deposit.date, type: "Crypto deposit", text: deposit.network + " · " + (deposit.txHash || "no tx hash"), amount: Number(deposit.amount), status: deposit.status });
       });
       payoutList.forEach(function (payout) {
-        ledger.push({ date: payout.date, type: "Payout", text: payout.method.replace(/_/g, " ") + (payout.note ? " · " + payout.note : ""), amount: -payout.amount, status: payout.status });
+        ledger.push({ date: payout.date, type: "Payout", text: payoutMethodLabel(payout) + (payout.address ? " · " + payout.address : "") + (payout.note ? " · " + payout.note : ""), amount: -payout.amount, status: payout.status });
       });
       spending().forEach(function (item) {
         ledger.push({ date: item.date, type: "Inventory", text: item.name, amount: -item.cost, status: "paid" });
@@ -627,26 +649,56 @@
 
     if (id === "earnings" || id === "withdraw") {
       var payoutForm = $("#payout-form");
-      if (payoutForm) payoutForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var amount = Math.round(Number($("#payout-amount").value) * 100);
-        if (!(amount > 0)) return toast("Enter a withdrawal amount above zero.");
-        if (amount < 1000) return toast("The minimum withdrawal is $10.");
-        if (amount > earnings().available) return toast("That's more than your available balance.");
-        var list = payouts();
-        var request = { id: Date.now(), amount: amount, status: "requested", method: $("#payout-method").value, date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() };
-        var localList = read(PAYOUT_KEY, null) || list.slice();
-        localList.unshift(request);
-        write(PAYOUT_KEY, localList);
-        var globalPayouts = read("dollarama-preview-all-payouts", []);
-        globalPayouts.unshift({
-          id: request.id, store: storeProfile().name, seller: storeProfile().name, email: sellerEmail(), amount: amount, status: "requested",
-          method: request.method, date: request.date, note: request.note
+      if (payoutForm) {
+        var setWithdrawTab = function (next) {
+          withdrawTab = next === "crypto" ? "crypto" : "bank";
+          $$("[data-withdraw-tab]", payoutForm).forEach(function (tab) {
+            tab.setAttribute("aria-pressed", tab.dataset.withdrawTab === withdrawTab ? "true" : "false");
+          });
+          $$("[data-withdraw-pane]", payoutForm).forEach(function (pane) {
+            pane.hidden = pane.dataset.withdrawPane !== withdrawTab;
+          });
+        };
+        $$("[data-withdraw-tab]", payoutForm).forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            setWithdrawTab(tab.dataset.withdrawTab);
+            var focusTarget = withdrawTab === "crypto" ? $("#payout-network") : $("#payout-method");
+            if (focusTarget && !focusTarget.disabled) focusTarget.focus();
+          });
         });
-        write("dollarama-preview-all-payouts", globalPayouts);
-        toast("Withdrawal requested. The admin can see it in Seller payouts.");
-        renderPanel(id);
-      });
+        payoutForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          var amount = Math.round(Number($("#payout-amount").value) * 100);
+          if (!(amount > 0)) return toast("Enter a withdrawal amount above zero.");
+          if (amount < 1000) return toast("The minimum withdrawal is $10.");
+          if (amount > earnings().available) return toast("That's more than your available balance.");
+          var list = payouts();
+          var request = { id: Date.now(), amount: amount, status: "requested", date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() };
+          if (withdrawTab === "crypto") {
+            var netSelect = $("#payout-network");
+            var network = cryptoNetworks().find(function (item) { return item.name === (netSelect ? netSelect.value : ""); });
+            if (!network) return toast("Choose a crypto network for your withdrawal.");
+            var address = $("#payout-address").value.trim();
+            if (address.length < 8) return toast("Enter your wallet address so the admin can send the funds.");
+            request.method = "crypto";
+            request.network = network.name;
+            request.address = address;
+          } else {
+            request.method = $("#payout-method").value;
+          }
+          var localList = read(PAYOUT_KEY, null) || list.slice();
+          localList.unshift(request);
+          write(PAYOUT_KEY, localList);
+          var globalPayouts = read("dollarama-preview-all-payouts", []);
+          globalPayouts.unshift({
+            id: request.id, store: storeProfile().name, seller: storeProfile().name, email: sellerEmail(), amount: amount, status: "requested",
+            method: request.method, network: request.network || "", address: request.address || "", date: request.date, note: request.note
+          });
+          write("dollarama-preview-all-payouts", globalPayouts);
+          toast(withdrawTab === "crypto" ? "Crypto withdrawal requested. The admin can see it in Seller payouts." : "Withdrawal requested. The admin can see it in Seller payouts.");
+          renderPanel(id);
+        });
+      }
     }
 
     if (id === "messages") {

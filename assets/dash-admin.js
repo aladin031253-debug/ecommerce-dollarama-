@@ -33,6 +33,12 @@
       return sum + (product ? product.price * item.qty : 0);
     }, 0);
   }
+  function payoutMethodText(payout) {
+    if (payout.method === "crypto") {
+      return "crypto · " + esc(payout.network || "network") + (payout.address ? " · " + esc(payout.address) : "");
+    }
+    return esc(String(payout.method || "bank_transfer").replace(/_/g, " "));
+  }
   function formatDate(value) {
     if (!value) return "—";
     var date = new Date(String(value).replace(" ", "T"));
@@ -259,7 +265,7 @@
             }).join("") || '<div class="empty-mini">No open reports.</div>') + "</div></div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Withdraw requests</h2><p>Sent from seller dashboards · waiting for review</p></div><a class="link-arrow" href="#payouts">All payouts ' + icon("arrow", 12) + "</a></div>" +
           (pendingWithdrawals.length ? pendingWithdrawals.slice(0, 4).map(function (payout) {
-            return '<p class="small" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;padding:.35rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:10rem"><strong>' + esc(payout.store || "Seller") + '</strong>' + (payout.email ? ' <span class="muted">· ' + esc(payout.email) + "</span>" : "") + '<br><span class="muted">' + money(payout.amount) + " · " + esc(String(payout.method || "bank_transfer").replace(/_/g, " ")) + " · " + formatDate(payout.date) + '</span></span><button type="button" class="btn btn-outline btn-sm" data-payout="' + payout.id + '" data-payout-action="paid">Mark paid</button><button type="button" class="btn btn-ghost btn-sm" data-payout="' + payout.id + '" data-payout-action="rejected">Decline</button></p>';
+            return '<p class="small" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;padding:.35rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:10rem"><strong>' + esc(payout.store || "Seller") + '</strong>' + (payout.email ? ' <span class="muted">· ' + esc(payout.email) + "</span>" : "") + '<br><span class="muted">' + money(payout.amount) + " · " + payoutMethodText(payout) + " · " + formatDate(payout.date) + (payout.note ? " · " + esc(payout.note) : "") + '</span></span><button type="button" class="btn btn-outline btn-sm" data-payout="' + payout.id + '" data-payout-action="paid">Mark paid</button><button type="button" class="btn btn-ghost btn-sm" data-payout="' + payout.id + '" data-payout-action="rejected">Decline</button></p>';
           }).join("") : '<div class="empty-mini">No withdrawal requests waiting.</div>') + "</div>" +
         '<div class="pill-row" style="margin-top:.7rem">' +
           '<a class="chip" href="#payouts">' + icon("wallet", 12) + ' Seller payouts</a>' +
@@ -423,7 +429,10 @@
         ["Paid", money(state.payouts.filter(function (p) { return p.status === "paid"; }).reduce(function (s, p) { return s + p.amount; }, 0)), "check-circle"]]) +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Seller payouts &amp; withdrawals</h2><p>Requests sent from seller dashboards appear here.</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Store</th><th>Seller</th><th>Amount</th><th>Method</th><th>Status</th><th>Requested</th><th>Actions</th></tr></thead><tbody>' +
         (state.payouts.length ? state.payouts.map(function (payout) {
-          return "<tr><td>" + esc(payout.store || "Seller") + "</td><td>" + esc(payout.email || "—") + "</td><td>" + money(payout.amount) + "</td><td>" + esc(String(payout.method || "bank_transfer").replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td>" +
+          var methodCell = payout.method === "crypto"
+            ? '<span class="cell-main">Crypto</span><span class="cell-sub">' + esc(payout.network || "Network") + '</span><span class="cell-sub" style="word-break:break-all">' + esc(payout.address || "No wallet address") + "</span>"
+            : esc(String(payout.method || "bank_transfer").replace(/_/g, " ")) + (payout.note ? '<span class="cell-sub">' + esc(payout.note) + "</span>" : "");
+          return "<tr><td>" + esc(payout.store || "Seller") + "</td><td>" + esc(payout.email || "—") + "</td><td>" + money(payout.amount) + "</td><td>" + methodCell + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td>" +
             '<td><div class="table-actions">' + (payout.status !== "paid" ? '<button type="button" class="btn btn-outline btn-sm" data-payout="' + payout.id + '" data-payout-action="paid">Mark paid</button><button type="button" class="btn btn-ghost btn-sm" data-payout="' + payout.id + '" data-payout-action="rejected">Decline</button>' : "") + "</div></td></tr>";
         }).join("") : '<tr><td colspan="7" class="muted" style="text-align:center">No withdrawal requests yet.</td></tr>') + "</tbody></table></div></div>";
     }
