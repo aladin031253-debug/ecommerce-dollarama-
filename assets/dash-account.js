@@ -1,4 +1,4 @@
-﻿/* DOLLARAMA static preview: customer account, notifications and messages. */
+/* DOLLARAMA static preview: customer account, notifications and messages. */
 (function () {
   "use strict";
 
@@ -64,7 +64,7 @@
     return step;
   }
   function formatDate(value) {
-    if (!value) return "â€”";
+    if (!value) return "—";
     var date = new Date(String(value).replace(" ", "T"));
     return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
@@ -109,6 +109,12 @@
       { id: 2, brand: "Mastercard", last4: "4444", expiry: "08/29", isDefault: false }
     ]);
   }
+  function seededReturns() {
+    return D.isNewAccount() ? [] : [
+      { id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }
+    ];
+  }
+  function returnsList() { return read(RETURNS_KEY, seededReturns()); }
   function notice(text, tone) {
     return '<div class="notice' + (tone ? " " + tone : "") + '">' + icon(tone === "warn" ? "alert" : tone === "ok" ? "check-circle" : "info", 14) + "<span>" + text + "</span></div>";
   }
@@ -119,9 +125,9 @@
     return '<span class="badge ' + tone + '">' + esc(STATUS_LABEL[status] || status) + "</span>";
   }
 
-  /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  /* ══════════════════════════════════════════════════
      Account dashboard
-     â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+     ══════════════════════════════════════════════════ */
   var ACCOUNT_GROUPS = [
     { title: "Shopping", items: [
       ["overview", "Account overview", "home"], ["orders", "My orders", "package"],
@@ -167,7 +173,7 @@
   }
   function ordersTable(orders) {
     if (!orders.length) return '<div class="empty-mini">No orders here yet. <a class="link-inline" href="shop.html">Start shopping</a>.</div>';
-    return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>' +
+    return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
       orders.map(function (order) {
         return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.paymentMethod || "card") + "</span></td>" +
           "<td>" + formatDate(order.date) + "</td><td>" + orderItemCount(order) + "</td><td>" + money(orderTotal(order)) + "</td>" +
@@ -192,7 +198,7 @@
           }).join("") + "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">View all ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         (active.length ? '<div class="panel"><div class="panel-head"><h2>On the way</h2><a class="link-arrow" href="#tracking">Tracking</a></div>' + active.slice(0, 2).map(function (order) {
-          return '<div style="margin-bottom:.7rem"><p class="small" style="display:flex;justify-content:space-between;gap:.5rem"><span><strong>' + esc(order.number) + "</strong> Â· " + money(orderTotal(order)) + "</span><span>" + esc(STATUS_LABEL[orderStatus(order)] || orderStatus(order)) + '</span></p><div class="progress-mini" style="margin-top:.3rem"><span style="width:' + Math.round(((orderProgress(order) + 1) / ORDER_FLOW.length) * 100) + '%"></span></div></div>';
+          return '<div style="margin-bottom:.7rem"><p class="small" style="display:flex;justify-content:space-between;gap:.5rem"><span><strong>' + esc(order.number) + "</strong> · " + money(orderTotal(order)) + "</span><span>" + esc(STATUS_LABEL[orderStatus(order)] || orderStatus(order)) + '</span></p><div class="progress-mini" style="margin-top:.3rem"><span style="width:' + Math.round(((orderProgress(order) + 1) / ORDER_FLOW.length) * 100) + '%"></span></div></div>';
         }).join("") + "</div>" : "") +
         '<div class="mini-grid" style="margin-top:.7rem">' +
           [["Orders", "#orders", "package"], ["Wishlist", "#wishlist", "heart"], ["Addresses", "#addresses", "map-pin"], ["Support", "#support", "help"]].map(function (link) {
@@ -253,7 +259,7 @@
       var cards = savedCards();
       return '<div class="panel"><div class="panel-head"><h2>Payment methods</h2><button type="button" class="btn btn-dark btn-sm" id="add-card">' + icon("plus", 13) + " Add card</button></div>" +
         '<div class="mini-grid">' + cards.map(function (card) {
-          return '<div class="address-card' + (card.isDefault ? " default" : "") + '"><p style="font-weight:800">' + esc(card.brand) + " Â·Â·Â·Â· " + esc(card.last4) + (card.isDefault ? ' <span class="badge badge-yellow">Default</span>' : "") + "</p><p>Expires " + esc(card.expiry) + "</p>" +
+          return '<div class="address-card' + (card.isDefault ? " default" : "") + '"><p style="font-weight:800">' + esc(card.brand) + " ···· " + esc(card.last4) + (card.isDefault ? ' <span class="badge badge-yellow">Default</span>' : "") + "</p><p>Expires " + esc(card.expiry) + "</p>" +
             '<div class="pill-row" style="margin-top:.4rem">' + (card.isDefault ? "" : '<button type="button" class="chip" data-default-card="' + card.id + '">Make default</button>') +
             '<button type="button" class="chip" data-delete-card="' + card.id + '">Remove</button></div></div>';
         }).join("") + "</div>" +
@@ -269,7 +275,7 @@
       return '<div class="panel"><div class="panel-head"><h2>Coupons &amp; rewards</h2><p>Copy a code and use it at checkout.</p></div>' +
         '<div class="mini-grid">' + D.COUPONS.map(function (coupon) {
           return '<div class="mini-card"><p style="font-family:monospace;font-weight:800;font-size:.85rem">' + esc(coupon.code) + "</p><p>" + esc(coupon.description) + "</p>" +
-            '<p style="margin-top:.2rem">Min ' + money(coupon.min) + " Â· expires " + formatDate(coupon.expires) + "</p>" +
+            '<p style="margin-top:.2rem">Min ' + money(coupon.min) + " · expires " + formatDate(coupon.expires) + "</p>" +
             '<div class="pill-row" style="margin-top:.4rem"><button type="button" class="chip" data-copy="' + esc(coupon.code) + '">Copy code</button><a class="chip" href="cart.html">Use in cart</a></div></div>';
         }).join("") + "</div></div>";
     }
@@ -288,7 +294,7 @@
       var tickets = myTickets();
       return '<div class="panel"><div class="panel-head"><h2>Support tickets</h2><a class="btn btn-dark btn-sm" href="support.html">New request</a></div>' +
         (tickets.length ? tickets.map(function (ticket) {
-          return '<details class="faq-item"><summary><span>' + esc(ticket.number) + " Â· " + esc(ticket.subject) + '</span><span class="badge badge-yellow">' + esc(ticket.status) + "</span></summary><p>" + esc(ticket.message) + "</p><p class=\"small muted\">Opened " + formatDate(ticket.date) + " Â· " + esc(ticket.topic) + "</p></details>";
+          return '<details class="faq-item"><summary><span>' + esc(ticket.number) + " · " + esc(ticket.subject) + '</span><span class="badge badge-yellow">' + esc(ticket.status) + "</span></summary><p>" + esc(ticket.message) + "</p><p class=\"small muted\">Opened " + formatDate(ticket.date) + " · " + esc(ticket.topic) + "</p></details>";
         }).join("") : '<div class="empty-mini">No requests yet. <a class="link-inline" href="support.html">Contact support</a>.</div>') + "</div>";
     }
 
@@ -297,9 +303,9 @@
       return '<div class="panel"><div class="panel-head"><h2>My reviews</h2><p>Saved in this browser.</p></div>' +
         (local.length ? local.map(function (review, index) {
           var product = productById(review.productId);
-          return '<div class="mini-card" style="margin-bottom:.5rem"><p style="font-weight:700">' + esc(product ? product.name : "Product") + ' <span class="badge badge-yellow">' + review.rating + "â˜…</span></p>" +
+          return '<div class="mini-card" style="margin-bottom:.5rem"><p style="font-weight:700">' + esc(product ? product.name : "Product") + ' <span class="badge badge-yellow">' + review.rating + "★</span></p>" +
             (review.title ? "<p style=\"font-weight:600\">" + esc(review.title) + "</p>" : "") + "<p>" + esc(review.body) + "</p>" +
-            '<p class="small muted">' + formatDate(review.date) + ' Â· <button type="button" class="link-danger" data-delete-review="' + index + '">Delete</button></p></div>';
+            '<p class="small muted">' + formatDate(review.date) + ' · <button type="button" class="link-danger" data-delete-review="' + index + '">Delete</button></p></div>';
         }).join("") : '<div class="empty-mini">No reviews written yet. Reviews open after a delivered order.</div>') + "</div>";
     }
 
@@ -343,7 +349,7 @@
         "</form>" +
         '<label class="option-card" style="margin-top:.8rem"><input type="checkbox" id="two-factor"' + (security.twoFactor ? " checked" : "") + '><span><strong>Two-factor authentication</strong><span>Ask for a code when signing in on a new device.</span></span></label>' +
         '<div class="panel-head" style="margin-top:1rem"><h2>Active sessions</h2><button type="button" class="chip" id="sign-out-all">Sign out everywhere</button></div>' +
-        '<div class="mini-grid"><div class="mini-card"><h3>Chrome Â· Windows</h3><p>This device Â· active now</p></div><div class="mini-card"><h3>Safari Â· iPhone</h3><p>Portland, US Â· 2 days ago</p></div></div>' +
+        '<div class="mini-grid"><div class="mini-card"><h3>Chrome · Windows</h3><p>This device · active now</p></div><div class="mini-card"><h3>Safari · iPhone</h3><p>Portland, US · 2 days ago</p></div></div>' +
         notice("This preview doesn't store passwords or session data. The form only shows how the full app behaves.", "") + "</div>";
     }
 
@@ -351,7 +357,7 @@
       var settings = read(SETTINGS_KEY, { marketing: true, sms: false });
       return '<div class="panel"><div class="panel-head"><h2>Account settings</h2><p>Preferences on this device.</p></div>' +
         '<div class="form-grid">' +
-          '<div class="field"><label class="label" for="settings-currency">Currency</label><select class="select" id="settings-currency">' + Object.keys(D.SITE.currencies).map(function (code) { return '<option value="' + code + '"' + (read(D.keys.currency, "USD") === code ? " selected" : "") + ">" + code + " Â· " + esc(D.SITE.currencies[code].label) + "</option>"; }).join("") + "</select></div>" +
+          '<div class="field"><label class="label" for="settings-currency">Currency</label><select class="select" id="settings-currency">' + Object.keys(D.SITE.currencies).map(function (code) { return '<option value="' + code + '"' + (read(D.keys.currency, "USD") === code ? " selected" : "") + ">" + code + " · " + esc(D.SITE.currencies[code].label) + "</option>"; }).join("") + "</select></div>" +
           '<div class="field"><label class="label" for="settings-country">Country</label><select class="select" id="settings-country">' + Object.keys(D.SITE.countries).map(function (code) { return '<option value="' + code + '"' + (read(D.keys.country, "US") === code ? " selected" : "") + ">" + esc(D.SITE.countries[code].label) + "</option>"; }).join("") + "</select></div>" +
           '<div class="field full"><p class="label">Language</p><p class="small muted">English is the only language in this preview.</p></div>' +
         "</div>" +
@@ -362,16 +368,14 @@
     }
 
     if (id === "returns") {
-      var returns = read(RETURNS_KEY, D.isNewAccount() ? [] : [
-        { id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }
-      ]);
+      var returns = returnsList();
       var delivered = orders.filter(function (order) { return orderStatus(order) === "delivered"; });
       return '<div class="panel"><div class="panel-head"><h2>Returns &amp; refunds</h2><p>30 days from delivery.</p></div>' +
         (returns.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Product</th><th>Reason</th><th>Status</th><th>Requested</th></tr></thead><tbody>' + returns.map(function (item) {
           return "<tr><td>" + esc(item.order) + "</td><td>" + esc(item.product) + "</td><td>" + esc(item.reason) + '</td><td><span class="badge badge-yellow">' + esc(item.status) + "</span></td><td>" + formatDate(item.date) + "</td></tr>";
         }).join("") + "</tbody></table></div>" : '<div class="empty-mini">No return requests.</div>') +
         '<form id="return-form" class="form-grid" style="margin-top:.8rem">' +
-          '<div class="field"><label class="label" for="return-order">Delivered order</label><select class="select" id="return-order">' + delivered.map(function (order) { return '<option value="' + esc(order.number) + '">' + esc(order.number) + " Â· " + money(orderTotal(order)) + "</option>"; }).join("") + "</select></div>" +
+          '<div class="field"><label class="label" for="return-order">Delivered order</label><select class="select" id="return-order">' + delivered.map(function (order) { return '<option value="' + esc(order.number) + '">' + esc(order.number) + " · " + money(orderTotal(order)) + "</option>"; }).join("") + "</select></div>" +
           '<div class="field"><label class="label" for="return-reason">Reason</label><select class="select" id="return-reason"><option>Wrong size</option><option>Damaged on arrival</option><option>Not as described</option><option>Changed my mind</option><option>Missing parts</option></select></div>' +
           '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" style="justify-self:start"' + (delivered.length ? "" : " disabled") + ">Request return</button></div>" +
         "</form>" + notice("Requests are reviewed by the seller and support. Refunds go to the original payment method.", "") + "</div>";
@@ -416,14 +420,17 @@
         event.preventDefault();
         var list = addresses();
         var idValue = Number($("#address-id").value);
+        var existing = idValue ? list.find(function (address) { return address.id === idValue; }) : null;
         var entry = {
           id: idValue || Date.now(), label: $("#address-label").value.trim() || "Address",
-          name: $("#address-name").value.trim(), line1: $("#address-line1").value.trim(), line2: "",
+          name: $("#address-name").value.trim(), line1: $("#address-line1").value.trim(),
+          line2: existing ? existing.line2 || "" : "",
           city: $("#address-city").value.trim(), state: $("#address-state").value.trim(),
           postal: $("#address-postal").value.trim(), country: $("#address-country").value.trim(),
-          phone: "", isDefault: list.length === 0
+          phone: existing ? existing.phone || "" : "",
+          isDefault: existing ? !!existing.isDefault : list.length === 0
         };
-        if (!entry.name || !entry.line1 || !entry.city || !entry.state || !entry.postal) return toast("Fill in name, street, city, state and postal code.");
+        if (!entry.name || !entry.line1 || !entry.city || !entry.state || !entry.postal || !entry.country) return toast("Fill in name, street, city, state, postal code and country.");
         if (idValue) list = list.map(function (address) { return address.id === idValue ? entry : address; });
         else list.push(entry);
         write(ADDRESS_KEY, list);
@@ -445,7 +452,11 @@
       $$("[data-delete-address]").forEach(function (button) {
         button.addEventListener("click", function () {
           if (!window.confirm("Delete this address?")) return;
-          write(ADDRESS_KEY, addresses().filter(function (address) { return address.id !== Number(button.dataset.deleteAddress); }));
+          var remaining = addresses().filter(function (address) { return address.id !== Number(button.dataset.deleteAddress); });
+          if (remaining.length && !remaining.some(function (address) { return address.isDefault; })) {
+            remaining = remaining.map(function (address, index) { return index === 0 ? Object.assign({}, address, { isDefault: true }) : address; });
+          }
+          write(ADDRESS_KEY, remaining);
           renderPanel("addresses");
         });
       });
@@ -465,7 +476,7 @@
         var list = savedCards();
         list.push({ id: Date.now(), brand: cardBrand(digits), last4: digits.slice(-4), expiry: $("#new-card-expiry").value, isDefault: list.length === 0 });
         write(CARDS_KEY, list);
-        toast("Card saved as " + cardBrand(digits) + " Â·Â·Â·Â· " + digits.slice(-4) + ".");
+        toast("Card saved as " + cardBrand(digits) + " ···· " + digits.slice(-4) + ".");
         renderPanel("payments");
       });
       $$("[data-default-card]").forEach(function (button) {
@@ -544,7 +555,7 @@
         write(SETTINGS_KEY, settings);
         write(D.keys.currency, $("#settings-currency").value);
         write(D.keys.country, $("#settings-country").value);
-        toast("Preferences saved. Reloadingâ€¦");
+        toast("Preferences saved. Reloading…");
         setTimeout(function () { location.reload(); }, 400);
       });
       $("#settings-signout").addEventListener("click", function () { D.signOut(); location.href = "login.html"; });
@@ -590,7 +601,7 @@
     if (id === "returns") {
       $("#return-form").addEventListener("submit", function (event) {
         event.preventDefault();
-        var list = read(RETURNS_KEY, []);
+        var list = returnsList();
         list.unshift({ id: Date.now(), order: $("#return-order").value, product: "Order items", reason: $("#return-reason").value, status: "requested", date: new Date().toISOString().slice(0, 10) });
         write(RETURNS_KEY, list);
         var globalReturns = read("dollarama-preview-all-returns", []);
@@ -634,10 +645,11 @@
     var data = profile();
     mount.innerHTML =
       '<div class="dash-layout">' + accountSidebar(id) +
-        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">My account</p><h1 class="display">' + esc(PANEL_TITLES[id]) + '</h1><p>Signed in as ' + esc(data.email) + " Â· <a class=\"link-inline\" href=\"#profile\">Edit profile</a></p></div>" +
+        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">My account</p><h1 class="display">' + esc(PANEL_TITLES[id]) + '</h1><p>Signed in as ' + esc(data.email) + " · <a class=\"link-inline\" href=\"#profile\">Edit profile</a></p></div>" +
           '<div class="pill-row"><a class="btn btn-outline btn-sm" href="notifications.html">' + icon("bell", 13) + ' Notifications</a><a class="btn btn-dark btn-sm" href="support.html">' + icon("help", 13) + " Get help</a></div></div>" +
           '<div id="account-panel"></div></div></div>';
     renderPanel(id);
+    if (D.initDashMenus) D.initDashMenus();
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!PANEL_TITLES[next]) next = "overview";
@@ -647,9 +659,9 @@
     });
   }
 
-  /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  /* ══════════════════════════════════════════════════
      Notifications page
-     â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+     ══════════════════════════════════════════════════ */
   function renderNotificationsPage() {
     var mount = $("#notifications-content");
     if (!mount) return;
@@ -663,7 +675,7 @@
           '<div><h3>' + esc(item.title) + '</h3><p>' + esc(item.body) + '</p><time>' + formatDate(item.date) + "</time>" +
           '<div class="pill-row" style="margin-top:.4rem"><a class="chip" href="' + esc(item.href) + '">Open</a>' +
           (item.read ? "" : '<button type="button" class="chip" data-read="' + item.id + '">Mark read</button>') + "</div></div></article>";
-      }).join("") : '<div class="empty-state"><div class="big">ðŸ””</div><h2>You&rsquo;re all caught up</h2><p>New order, offer and support updates appear here.</p></div>';
+      }).join("") : '<div class="empty-state"><div class="big">🔔</div><h2>You&rsquo;re all caught up</h2><p>New order, offer and support updates appear here.</p></div>';
       $$("[data-read]").forEach(function (button) {
         button.addEventListener("click", function () {
           D.setNotifications(D.getNotifications().map(function (item) { return item.id === Number(button.dataset.read) ? Object.assign({}, item, { read: true }) : item; }));
@@ -676,6 +688,7 @@
       '<div class="doc-hero"><p class="eyebrow">Updates</p><h1 class="display">Notifications</h1><p>Order, payment, shipping, support and offer updates. Saved in this browser.</p></div>' +
       '<div class="pill-row" style="margin-top:.8rem"><button class="chip" data-filter="all" aria-pressed="true">All</button><button class="chip" data-filter="unread" aria-pressed="false">Unread</button>' +
         '<button class="chip" id="notif-mark-all">Mark all read</button><button class="chip" id="notif-clear">Clear read</button></div>' +
+      '<h2 class="sr-only">Recent notifications</h2>' +
       '<div class="notif-list" id="notif-list"></div>';
     $$("[data-filter]").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -697,9 +710,9 @@
     render();
   }
 
-  /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  /* ══════════════════════════════════════════════════
      Messages page
-     â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+     ══════════════════════════════════════════════════ */
   function renderMessagesPage() {
     var mount = $("#messages-content");
     if (!mount) return;
@@ -708,7 +721,7 @@
       stores[product.storeSlug] = stores[product.storeSlug] || { name: product.store, slug: product.storeSlug, hue: product.hue, emoji: product.emoji };
     });
     var local = read(LOCAL_MESSAGES_KEY, []);
-    var seeded = (window.MESSAGES || []).map(function (message, index) {
+    var seeded = D.isNewAccount() ? [] : (window.MESSAGES || []).map(function (message, index) {
       return { id: "s" + index, sellerSlug: message.storeSlug, seller: message.seller, role: message.role, body: message.body, date: message.date };
     });
     var all = seeded.concat(local);
@@ -717,7 +730,7 @@
 
     function render() {
       var thread = all.filter(function (message) { return message.sellerSlug === activeSlug; });
-      var activeStore = stores[activeSlug] || { name: "Store", emoji: "ðŸª", hue: 45 };
+      var activeStore = stores[activeSlug] || { name: "Store", emoji: "🏪", hue: 45 };
       mount.innerHTML =
         '<div class="doc-hero"><p class="eyebrow">Talk to a real person</p><h1 class="display">Messages</h1><p>Ask a seller about a product, delivery or an order. Conversations are stored in this browser.</p></div>' +
         '<div class="message-layout"><div class="thread-list">' + Object.keys(stores).slice(0, 12).map(function (slug) {
@@ -725,11 +738,12 @@
           var last = all.filter(function (m) { return m.sellerSlug === slug; }).slice(-1)[0];
           return '<button type="button" class="thread-item' + (slug === activeSlug ? " active" : "") + '" data-thread="' + slug + '"><span class="seller-avatar" style="--hue:' + store.hue + ';width:2rem;height:2rem;font-size:.9rem">' + store.emoji + '</span><span style="min-width:0"><strong>' + esc(store.name) + '</strong><span>' + esc(last ? last.body : "Start a conversation") + "</span></span></button>";
         }).join("") + "</div>" +
-        '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><span class="seller-avatar" style="--hue:' + activeStore.hue + ';width:1.8rem;height:1.8rem;font-size:.8rem">' + activeStore.emoji + '</span><div><strong>' + esc(activeStore.name) + '</strong><span>Independent seller Â· replies in the full app</span></div></div>' +
+        '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><span class="seller-avatar" style="--hue:' + activeStore.hue + ';width:1.8rem;height:1.8rem;font-size:.8rem">' + activeStore.emoji + '</span><div><strong>' + esc(activeStore.name) + '</strong><span>Independent seller · replies in the full app</span></div></div>' +
           '<div class="chat-log" id="message-log">' + (thread.length ? thread.map(function (message) {
-            return '<div class="chat-msg ' + (message.role === "customer" ? "me" : "") + '">' + esc(message.body) + '<div style="font-size:.55rem;opacity:.65;margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
+            var mine = message.role === "customer";
+            return '<div class="chat-msg ' + (mine ? "me" : "") + '">' + esc(message.body) + '<div style="font-size:.6rem;color:' + (mine ? "#f4eee3" : "#5c5852") + ';margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
           }).join("") : '<div class="empty-mini" style="margin:auto">No messages with this store yet. Say hello below.</div>') + "</div>" +
-          '<form class="chat-form" id="message-form"><label class="sr-only" for="message-input">Message</label><input id="message-input" placeholder="Write a messageâ€¦" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>';
+          '<form class="chat-form" id="message-form"><label class="sr-only" for="message-input">Message</label><input id="message-input" placeholder="Write a message…" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>';
 
       $$("[data-thread]").forEach(function (button) {
         button.addEventListener("click", function () { activeSlug = button.dataset.thread; render(); });
@@ -750,9 +764,9 @@
     render();
   }
 
-  /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  /* ══════════════════════════════════════════════════
      Boot
-     â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+     ══════════════════════════════════════════════════ */
   function init() {
     var page = document.body.dataset.page;
     if (page === "account") renderAccountPage();

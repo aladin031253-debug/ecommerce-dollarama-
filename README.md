@@ -50,6 +50,7 @@ All state is stored in your browser with `localStorage`. There is no server: acc
 
 ```
 *.html                 pages
+robots.txt, sitemap.xml  SEO files (update the base URL if your Pages URL differs)
 assets/styles.css      design system and responsive layout
 assets/app.js          storefront, cart, wishlist, search, product pages
 assets/pages.js        support, FAQ, checkout, tracking, legal and company pages

@@ -71,6 +71,10 @@
     if (override) return override;
     if (key === String((SITE.ownerEmail || "")).toLowerCase()) return "admin";
     if (key === "seller@dollarama.com") return "seller";
+    var sample = (window.SAMPLE_USERS || []).find(function (account) {
+      return String(account.email).toLowerCase() === key;
+    });
+    if (sample && sample.role) return sample.role;
     var application = read("dollarama-preview-seller-application", null);
     if (application && application.status === "approved" && String(application.email).toLowerCase() === key) return "seller";
     var account = read("dollarama-preview-registered-users", []).find(function (entry) {
@@ -79,12 +83,6 @@
     return account && account.role ? account.role : "customer";
   }
   function currentRole() { return user && user.email ? roleForEmail(user.email) : "guest"; }
-  function hasApprovedSellerApplication() {
-    if (!user || !user.email) return false;
-    var application = read("dollarama-preview-seller-application", null);
-    return !!(application && application.status === "approved" &&
-      String(application.email).toLowerCase() === String(user.email).toLowerCase());
-  }
 
   /* ── currency / country ───────────────────────────── */
   function currentCurrency() { return read(CURRENCY_KEY, "USD"); }
@@ -178,6 +176,15 @@
     if (!found) return { code: coupon, discount: 0, freeShipping: false, message: "That coupon is no longer available." };
     if (found.expires && new Date(found.expires + "T23:59:59") < new Date()) {
       return { code: coupon, discount: 0, freeShipping: false, message: "That coupon has expired." };
+    }
+    if (found.categories && found.categories.length) {
+      var eligible = cartEntries().reduce(function (sum, entry) {
+        return found.categories.indexOf(entry.product.categorySlug) !== -1 ? sum + entry.product.price * entry.qty : sum;
+      }, 0);
+      if (!eligible) {
+        return { code: coupon, discount: 0, freeShipping: false, message: coupon + " only applies to " + found.categories.join(" / ") + " items." };
+      }
+      subtotal = eligible;
     }
     if (subtotal < found.min) {
       return { code: coupon, discount: 0, freeShipping: false, message: "Add " + money(found.min - subtotal) + " more to use " + coupon + "." };
@@ -287,8 +294,24 @@
     if (!product.compareAt || product.compareAt <= product.price) return 0;
     return Math.round((1 - product.price / product.compareAt) * 100);
   }
+  function localReviewsFor(productId) {
+    return read(REVIEWS_KEY, []).filter(function (review) { return review.productId === productId; });
+  }
+  function ratingSummary(product) {
+    var baseCount = Number(product.reviews) || 0;
+    var baseRating = Number(product.rating) || 0;
+    var local = localReviewsFor(product.id);
+    var total = baseRating * baseCount;
+    local.forEach(function (review) { total += Number(review.rating) || 0; });
+    var count = baseCount + local.length;
+    return { rating: count ? total / count : baseRating, count: count };
+  }
+  function reviewCountLabel(count) {
+    return count + " review" + (count === 1 ? "" : "s");
+  }
   function productCard(product) {
     var off = discountPercent(product);
+    var summary = ratingSummary(product);
     return '<article class="product-card reveal">' +
       '<div class="product-art" style="--hue:' + product.hue + '">' +
         '<a class="art-link" href="product.html?id=' + product.id + '" aria-label="View ' + escapeHtml(product.name) + '">' +
@@ -301,7 +324,7 @@
       '<div class="product-body">' +
         '<p class="product-store">' + escapeHtml(product.store) + "</p>" +
         '<a class="product-name" href="product.html?id=' + product.id + '">' + escapeHtml(product.name) + "</a>" +
-        '<div class="rating"><span class="stars" aria-hidden="true">' + stars(product.rating) + "</span><span>" + product.rating.toFixed(1) + " (" + product.reviews + ")</span></div>" +
+        '<div class="rating"><span class="stars" aria-hidden="true">' + stars(summary.rating) + "</span><span>" + summary.rating.toFixed(1) + " (" + summary.count + ")</span></div>" +
         '<div class="price-row"><span class="price">' + money(product.price) + "</span>" +
           (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") +
         "</div>" +
@@ -383,17 +406,27 @@
 
   /* ── header / footer ─────────────────────────────── */
   function updateBadges() {
+    function setIconLabel(badge, label, count, unit) {
+      var link = badge.closest ? badge.closest("a.icon-btn") : null;
+      if (link) link.setAttribute("aria-label", count ? label + ", " + count + " " + (unit === "unread" ? "unread" : unit + (count === 1 ? "" : "s")) : label);
+    }
     $$("[data-cart-badge]").forEach(function (badge) {
-      badge.textContent = String(cartCount());
-      badge.hidden = cartCount() === 0;
+      var count = cartCount();
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+      setIconLabel(badge, "Shopping cart", count, "item");
     });
     $$("[data-wish-badge]").forEach(function (badge) {
-      badge.textContent = String(wishlist.size);
-      badge.hidden = wishlist.size === 0;
+      var count = wishlist.size;
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+      setIconLabel(badge, "Wishlist", count, "saved item");
     });
     $$("[data-notif-badge]").forEach(function (badge) {
-      badge.textContent = String(unreadNotifications());
-      badge.hidden = unreadNotifications() === 0;
+      var count = unreadNotifications();
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+      setIconLabel(badge, "Notifications", count, "unread");
     });
   }
 
@@ -417,10 +450,9 @@
     if (!mount) return;
     var page = document.body.dataset.page;
     var role = currentRole();
-    var sellerLike = role === "seller" || hasApprovedSellerApplication();
 
     mount.innerHTML =
-      '<div class="announce">Free shipping over <strong>' + money(SITE.freeShipping || 5000) + '</strong> · 30-day returns · Independent sellers, one checkout</div>' +
+      '<a class="skip-link" href="#main">Skip to main content</a>' +
       '<header class="site-header"><div class="container header-inner">' +
         '<a class="logo" href="index.html" aria-label="DOLLARAMA home">' +
           '<span class="logo-mark">' + icon("bag", 20) + "</span>" +
@@ -441,12 +473,12 @@
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
           (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
-          (sellerLike ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" || role === "guest" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
+          (role === "seller" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
         "</nav>" +
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
           icon("search", 15) +
           '<label class="sr-only" for="header-q">Search products</label>' +
-          '<input id="header-q" name="q" type="search" placeholder="Search products, stores…" autocomplete="off" aria-expanded="false" aria-controls="search-suggest">' +
+          '<input id="header-q" name="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" placeholder="Search products, stores…" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest">' +
           '<div class="search-suggest" id="search-suggest" hidden></div>' +
         "</form>" +
         '<div class="header-actions">' +
@@ -461,7 +493,7 @@
               (user
                 ? ""
                 : '<a class="btn btn-dark btn-sm btn-block" href="login.html">Sign in</a><a class="btn btn-outline btn-sm btn-block" style="margin-top:.35rem" href="register.html">Create account</a>') +
-              '<ul class="menu-links">' + (role === "admin" ? [["Admin dashboard", "admin.html"]].concat(ACCOUNT_LINKS) : ACCOUNT_LINKS).map(function (link) {
+              '<ul class="menu-links">' + ((role === "admin" ? [["Admin dashboard", "admin.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
                 return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
               }).join("") + "</ul>" +
               (user ? '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" : "") +
@@ -564,7 +596,6 @@
     var mount = $("#site-footer");
     if (!mount) return;
     var role = currentRole();
-    var sellerLike = role === "seller" || hasApprovedSellerApplication();
 
     if (document.body.dataset.compactFooter === "true") {
       mount.innerHTML =
@@ -594,20 +625,13 @@
           '<div class="footer-brand">' +
             '<a class="logo" href="index.html"><span class="logo-mark">' + icon("bag", 20) + '</span><span class="logo-text">DOLLARA<span>MA</span></span></a>' +
             "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace preview with independent stores, one cart and one checkout.</p>" +
-            '<div class="footer-share" aria-label="Share this site">' +
-              '<span>Share</span>' +
-              '<button type="button" data-share="x" aria-label="Share on X">X</button>' +
-              '<button type="button" data-share="facebook" aria-label="Share on Facebook">Facebook</button>' +
-              '<button type="button" data-share="linkedin" aria-label="Share on LinkedIn">LinkedIn</button>' +
-              '<button type="button" data-share="copy" aria-label="Copy this page link">Copy link</button>' +
-            "</div>" +
           "</div>" +
           '<div class="footer-col"><h3>About DOLLARAMA</h3><ul>' +
             '<li><a href="about-us.html">About us</a></li>' +
             '<li><a href="our-story.html">Our story</a></li>' +
             '<li><a href="careers.html">Careers</a></li>' +
             '<li><a href="press.html">Press &amp; media</a></li>' +
-            '<li>' + (sellerLike ? '<a href="seller-dashboard.html">Seller dashboard</a>' : '<a href="seller-apply.html">Become a seller</a>') + "</li>" +
+            (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : role === "customer" ? '<li><a href="seller-apply.html">Become a seller</a></li>' : "") +
           "</ul></div>" +
           '<div class="footer-col"><h3>Customer service</h3><ul>' +
             '<li><a href="support.html">Contact us</a></li>' +
@@ -630,8 +654,8 @@
             '<li><a href="shop.html?wishlist=1">My wishlist</a></li>' +
             '<li><a href="account.html#addresses">Saved addresses</a></li>' +
             '<li><a href="account.html#settings">Account settings</a></li>' +
-            '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' +
-            '<li><a href="admin.html">Admin dashboard</a></li>' +
+            (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : "") +
+            (role === "admin" ? '<li><a href="admin.html">Admin dashboard</a></li>' : "") +
           "</ul></div>" +
         "</div>" +
         '<div class="footer-tools">' +
@@ -693,6 +717,7 @@
       document.body.appendChild(dialog);
     }
     var quantity = 1;
+    var summary = ratingSummary(product);
     dialog.innerHTML =
       '<div class="quick-body">' +
         '<button type="button" class="icon-btn quick-close" data-dialog-close aria-label="Close quick view">' + icon("close", 16) + "</button>" +
@@ -700,7 +725,7 @@
         '<div class="quick-info">' +
           '<p class="product-store">' + escapeHtml(product.store) + "</p>" +
           '<h2 class="display" style="font-size:1.35rem">' + escapeHtml(product.name) + "</h2>" +
-          '<div class="rating" style="margin-top:.3rem"><span class="stars" aria-hidden="true">' + stars(product.rating) + "</span><span>" + product.rating.toFixed(1) + " (" + product.reviews + " reviews)</span></div>" +
+          '<div class="rating" style="margin-top:.3rem"><span class="stars" aria-hidden="true">' + stars(summary.rating) + "</span><span>" + summary.rating.toFixed(1) + " (" + reviewCountLabel(summary.count) + ")</span></div>" +
           '<div class="pd-price" style="margin-top:.6rem"><span class="now" style="font-size:1.5rem">' + money(product.price) + "</span>" + (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") + "</div>" +
           '<p class="small muted" style="margin-top:.5rem">' + escapeHtml(product.description) + "</p>" +
           '<p class="small" style="margin-top:.4rem"><span class="badge badge-green">' + product.stock + " in stock</span></p>" +
@@ -753,16 +778,24 @@
     var byNew = PRODUCTS.slice().sort(function (a, b) { return b.id - a.id; });
     var byDiscount = PRODUCTS.slice().filter(function (p) { return p.compareAt; }).sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
 
+    var used = {};
+    function takeUnique(list, count) {
+      var picked = [];
+      list.forEach(function (product) {
+        if (picked.length < count && !used[product.id]) {
+          used[product.id] = true;
+          picked.push(product);
+        }
+      });
+      return picked;
+    }
     var fills = [
-      ["#featured-grid", byRating.slice(0, 4)],
-      ["#deals-grid", byDiscount.slice(0, 8)],
-      ["#fresh-grid", byNew.slice(0, 8)],
-      ["#trending-grid", byPopular.slice(0, 4)],
-      ["#bestsellers-grid", byPopular.slice(4, 8)],
-      ["#new-grid", byNew.slice(4, 8)],
-      ["#recommended-grid", byRating.slice(4, 8)],
-      ["#toprated-grid", byRating.slice(8, 12)],
-      ["#limited-grid", byDiscount.slice(8, 12)]
+      ["#featured-grid", takeUnique(byRating, 8)],
+      ["#deals-grid", takeUnique(byDiscount, 8)],
+      ["#fresh-grid", takeUnique(byNew, 8)],
+      ["#limited-grid", takeUnique(byDiscount, 4)],
+      ["#trending-grid", takeUnique(byPopular, 4)],
+      ["#bestsellers-grid", takeUnique(byPopular, 4)]
     ];
     fills.forEach(function (pair) {
       var mount = $(pair[0]);
@@ -846,6 +879,9 @@
     var brand = $("#shop-brand");
     var color = $("#shop-color");
     var size = $("#shop-size");
+    var stock = $("#shop-stock");
+    var minInput = $("#shop-min");
+    var maxInput = $("#shop-max");
     if (!category) return;
 
     category.innerHTML = '<option value="">All categories</option>' + CATEGORIES.map(function (item) {
@@ -863,8 +899,20 @@
     var wishFilter = $("#wish-filter");
     if (search) search.value = params.get("q") || "";
     category.value = params.get("cat") || "";
+    if (brand) brand.value = params.get("brand") || "";
+    if (color) color.value = params.get("color") || "";
+    if (size) size.value = params.get("size") || "";
+    if (stock) stock.value = params.get("stock") || "";
+    if (minInput) minInput.value = params.get("min") || "";
+    if (maxInput) maxInput.value = params.get("max") || "";
     if (sort) sort.value = params.get("sort") || "featured";
     if (wishFilter) wishFilter.setAttribute("aria-pressed", String(params.get("wishlist") === "1"));
+
+    var currencyCode = read(CURRENCY_KEY, "USD");
+    var minLabel = $('label[for="shop-min"]');
+    var maxLabel = $('label[for="shop-max"]');
+    if (minLabel) minLabel.textContent = "Min price (" + currencyCode + ")";
+    if (maxLabel) maxLabel.textContent = "Max price (" + currencyCode + ")";
 
     ["#shop-q", "#shop-cat", "#shop-brand", "#shop-color", "#shop-size", "#shop-sort", "#shop-min", "#shop-max", "#shop-stock"].forEach(function (selector) {
       var input = $(selector);
@@ -906,8 +954,13 @@
     var color = (($("#shop-color") || {}).value || "");
     var size = (($("#shop-size") || {}).value || "");
     var stockOnly = (($("#shop-stock") || {}).value || "") === "in";
-    var min = Number((($("#shop-min") || {}).value || "") || 0) * 100;
-    var max = Number((($("#shop-max") || {}).value || "") || 0) * 100;
+    var rawMin = (($("#shop-min") || {}).value || "").trim();
+    var rawMax = (($("#shop-max") || {}).value || "").trim();
+    var currencyRate = ((SITE.currencies || {})[currentCurrency()] || {}).rate || 1;
+    var minNumber = Number(rawMin);
+    var maxNumber = Number(rawMax);
+    var min = rawMin && isFinite(minNumber) ? Math.round(minNumber * 100 / currencyRate) : 0;
+    var max = rawMax && isFinite(maxNumber) ? Math.round(maxNumber * 100 / currencyRate) : 0;
     var sort = (($("#shop-sort") || {}).value || "featured");
     var wishOnly = ($("#wish-filter") || { getAttribute: function () { return "false"; } }).getAttribute("aria-pressed") === "true";
 
@@ -951,8 +1004,8 @@
     if (color) params.set("color", color);
     if (size) params.set("size", size);
     if (stockOnly) params.set("stock", "in");
-    if (min) params.set("min", min / 100);
-    if (max) params.set("max", max / 100);
+    if (min) params.set("min", rawMin);
+    if (max) params.set("max", rawMax);
     if (sort !== "featured") params.set("sort", sort);
     if (wishOnly) params.set("wishlist", "1");
     var next = "shop.html" + (params.toString() ? "?" + params.toString() : "");
@@ -979,6 +1032,14 @@
     recordViewed(product.id);
     var off = discountPercent(product);
     document.title = product.name + " · DOLLARAMA";
+    var metaOgTitle = $('meta[property="og:title"]');
+    var metaOgDesc = $('meta[property="og:description"]');
+    var metaTwTitle = $('meta[name="twitter:title"]');
+    var metaTwDesc = $('meta[name="twitter:description"]');
+    if (metaOgTitle) metaOgTitle.setAttribute("content", product.name + " · DOLLARAMA");
+    if (metaTwTitle) metaTwTitle.setAttribute("content", product.name + " · DOLLARAMA");
+    if (metaOgDesc) metaOgDesc.setAttribute("content", product.description);
+    if (metaTwDesc) metaTwDesc.setAttribute("content", product.description);
     var crumb = $("#crumb-name");
     if (crumb) crumb.textContent = product.name;
     var crumbCat = $("#crumb-cat");
@@ -989,7 +1050,9 @@
       }).slice(0, 4);
     var bundle = PRODUCTS.filter(function (item) { return item.id !== product.id; }).slice(0, 2);
     var reviews = productReviews(product.id);
-    var average = reviews.length ? reviews.reduce(function (sum, review) { return sum + review.rating; }, 0) / reviews.length : product.rating;
+    var reviewSummary = ratingSummary(product);
+    var average = reviewSummary.rating;
+    var totalReviews = reviewSummary.count;
     var delivery = new Date(Date.now() + 5 * 86400000);
 
     mount.innerHTML =
@@ -1014,7 +1077,7 @@
           '<a class="pd-store" href="shop.html?q=' + encodeURIComponent(product.store) + '">' + icon("store", 14) + " " + escapeHtml(product.store) + "</a>" +
           '<h1 class="pd-title display" id="pd-title">' + escapeHtml(product.name) + "</h1>" +
           '<p class="small muted" style="margin-top:.2rem">by ' + escapeHtml(product.brand) + " · " + escapeHtml(product.category) + "</p>" +
-          '<div class="pd-rating"><span class="stars" aria-hidden="true">' + stars(average) + "</span><span>" + average.toFixed(1) + " out of 5 · " + reviews.length + " reviews</span></div>" +
+          '<div class="pd-rating"><span class="stars" aria-hidden="true">' + stars(average) + "</span><span>" + average.toFixed(1) + " out of 5 · " + reviewCountLabel(totalReviews) + "</span></div>" +
           '<div class="pd-price"><span class="now" id="pd-price">' + money(product.price) + "</span>" +
             (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") +
             (off ? '<span class="badge badge-green">Save ' + off + "%</span>" : "") +
@@ -1062,14 +1125,19 @@
               (index < 2 ? '<span class="fbt-plus" aria-hidden="true">+</span>' : "");
           }).join("") +
         '</div><div class="fbt-total"><span>Bundle total</span><strong id="fbt-total">' + money([product].concat(bundle).reduce(function (sum, item) { return sum + item.price; }, 0)) + '</strong><button type="button" class="btn btn-dark btn-sm" id="fbt-add">Add bundle to cart</button></div></div></section>' +
-      '<section class="section" id="reviews"><div class="section-head"><div><h2 class="display">Customer reviews</h2><p>' + average.toFixed(1) + " out of 5 · " + reviews.length + " review" + (reviews.length === 1 ? "" : "s") + " · only verified buyers can review in the full app.</p></div></div>" +
-        '<div class="reviews-layout"><div class="review-list" id="review-list">' + (reviews.map(function (review) {
-          return '<article class="review-card"><div class="review-head"><span class="review-avatar">' + escapeHtml(review.author.slice(0, 1)) + '</span><span><span class="review-author">' + escapeHtml(review.author) + "</span>" +
-            '<span class="review-date">' + escapeHtml(review.date) + (review.verified ? " · Verified purchase" : " · Preview review") + "</span></span>" +
-            '<span class="stars" aria-hidden="true" style="margin-left:auto">' + stars(review.rating) + "</span></div>" +
-            (review.title ? '<p class="review-title">' + escapeHtml(review.title) + "</p>" : "") +
-            '<p class="review-body">' + escapeHtml(review.body) + "</p></article>";
-        }).join("") || '<p class="small muted">No reviews yet for this product.</p>') + "</div>" +
+      '<section class="section" id="reviews"><div class="section-head"><div><h2 class="display">Customer reviews</h2><p>' + average.toFixed(1) + " out of 5 · " + reviewCountLabel(totalReviews) + " · only verified buyers can review in the full app.</p></div></div>" +
+        '<div class="reviews-layout"><div class="review-list" id="review-list">' +
+          (reviews.length === 0
+            ? '<p class="small muted">No written reviews yet — ratings reflect verified buyers. Be the first to share one.</p>'
+            : (reviews.length < totalReviews ? '<p class="small muted">Showing ' + reviews.length + " written review" + (reviews.length === 1 ? "" : "s") + " of " + totalReviews + " verified ratings.</p>" : "") +
+              reviews.map(function (review) {
+                return '<article class="review-card"><div class="review-head"><span class="review-avatar">' + escapeHtml(review.author.slice(0, 1)) + '</span><span><span class="review-author">' + escapeHtml(review.author) + "</span>" +
+                  '<span class="review-date">' + escapeHtml(review.date) + (review.verified ? " · Verified purchase" : " · Preview review") + "</span></span>" +
+                  '<span class="stars" aria-hidden="true" style="margin-left:auto">' + stars(review.rating) + "</span></div>" +
+                  (review.title ? '<p class="review-title">' + escapeHtml(review.title) + "</p>" : "") +
+                  '<p class="review-body">' + escapeHtml(review.body) + "</p></article>";
+              }).join("")) +
+          "</div>" +
         '<form class="review-form" id="review-form"><h3>Write a review</h3><p class="small muted">Saved in this browser for the preview.</p>' +
           '<div class="rating-input" role="radiogroup" aria-label="Rating">' + [1, 2, 3, 4, 5].map(function (n) {
             return '<button type="button" role="radio" aria-checked="' + (n === 5) + '" data-rate="' + n + '" aria-label="' + n + ' star' + (n === 1 ? "" : "s") + '">★</button>';
@@ -1214,7 +1282,7 @@
 
     list.innerHTML = entries.map(function (entry) {
       var product = entry.product;
-      return '<article class="cart-item">' +
+      return '<li class="cart-item">' +
         '<a class="cart-art" href="product.html?id=' + product.id + '" aria-label="' + escapeHtml(product.name) + '"><img src="' + productImage(product, 1) + '" alt="" loading="lazy" width="600" height="600"></a>' +
         '<div><h3><a href="product.html?id=' + product.id + '">' + escapeHtml(product.name) + "</a></h3>" +
           '<p class="meta">' + escapeHtml(product.store) + " · " + money(product.price) + " each</p>" +
@@ -1223,7 +1291,7 @@
             '<button type="button" class="link-danger" data-cart-remove="' + escapeHtml(entry.key) + '">Remove</button></div>' +
         "</div>" +
         '<p class="line-total">' + money(product.price * entry.qty) + "</p>" +
-      "</article>";
+      "</li>";
     }).join("");
 
     var subtotal = cartSubtotal();
@@ -1298,23 +1366,6 @@
   }
 
   /* ── share ──────────────────────────────────────── */
-  function share(kind) {
-    var url = location.href;
-    var text = "DOLLARAMA marketplace preview";
-    if (kind === "copy") {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(function () { toast("Link copied."); }, function () { toast(url); });
-      } else { toast(url); }
-      return;
-    }
-    var targets = {
-      x: "https://twitter.com/intent/tweet?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text),
-      facebook: "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url),
-      linkedin: "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(url)
-    };
-    if (targets[kind]) window.open(targets[kind], "_blank", "noopener,width=720,height=560");
-  }
-
   /* ── live chat ──────────────────────────────────── */
   var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
   var CHAT_GUEST_KEY = "dollarama-preview-chat-guest";
@@ -1424,6 +1475,77 @@
     chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 3000);
   }
 
+  /* ── dashboard sidebars → mobile hamburger drawer ── */
+  function initDashMenus() {
+    $$(".dash-layout").forEach(function (layout) {
+      if (layout.dataset.dashMenuReady === "true") return;
+      var side = $(".dash-side", layout);
+      var main = $(".dash-main", layout);
+      if (!side || !main) return;
+      layout.dataset.dashMenuReady = "true";
+
+      var label = side.getAttribute("aria-label") || "Dashboard";
+      var menuTitle = label + " menu";
+      if (!side.id) side.id = "dash-side-menu";
+      if (!main.id) main.id = "dash-main-content";
+
+      var head = document.createElement("div");
+      head.className = "dash-side-mobile-head";
+      head.innerHTML = "<strong>" + escapeHtml(menuTitle) + '</strong><button type="button" class="dash-side-close" aria-label="Close menu">' + icon("close", 16) + "</button>";
+      side.insertBefore(head, side.firstChild);
+
+      var toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "dash-menu-toggle btn btn-outline btn-sm";
+      toggle.setAttribute("aria-controls", side.id);
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.innerHTML = icon("menu", 16) + "<span>" + escapeHtml(menuTitle) + "</span>" + icon("chevron-down", 14).replace("<svg ", '<svg class="dash-menu-caret" ');
+      main.insertBefore(toggle, main.firstChild);
+
+      var scrim = document.createElement("div");
+      scrim.className = "dash-menu-scrim";
+      scrim.setAttribute("aria-hidden", "true");
+      layout.appendChild(scrim);
+
+      var closeBtn = head.querySelector(".dash-side-close");
+
+      function openMenu() {
+        side.classList.add("is-open");
+        scrim.classList.add("is-open");
+        toggle.setAttribute("aria-expanded", "true");
+        document.body.classList.add("dash-menu-open");
+        closeBtn.focus();
+      }
+      function closeMenu(restoreFocus) {
+        if (!side.classList.contains("is-open")) return;
+        side.classList.remove("is-open");
+        scrim.classList.remove("is-open");
+        toggle.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("dash-menu-open");
+        if (restoreFocus) toggle.focus();
+      }
+
+      toggle.addEventListener("click", function () {
+        if (side.classList.contains("is-open")) closeMenu(true);
+        else openMenu();
+      });
+      closeBtn.addEventListener("click", function () { closeMenu(true); });
+      scrim.addEventListener("click", function () { closeMenu(true); });
+      side.addEventListener("click", function (event) {
+        if (event.target.closest("a")) closeMenu(false);
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && side.classList.contains("is-open")) {
+          event.preventDefault();
+          closeMenu(true);
+        }
+      });
+      window.addEventListener("resize", function () {
+        if (window.innerWidth > 1020) closeMenu(false);
+      });
+    });
+  }
+
   /* ── boot ──────────────────────────────────────── */
   function init() {
     document.addEventListener("error", function (event) {
@@ -1446,8 +1568,6 @@
       if (quick) { openQuickView(Number(quick.dataset.quick)); return; }
       var signout = event.target.closest("[data-signout]");
       if (signout) { signOut(); return; }
-      var shareBtn = event.target.closest("[data-share]");
-      if (shareBtn) { share(shareBtn.dataset.share); return; }
       var close = event.target.closest("[data-dialog-close]");
       if (close) {
         var dialog = close.closest("dialog");
@@ -1456,6 +1576,8 @@
     });
 
     var page = document.body.dataset.page;
+    var mainNode = $("#main");
+    if (mainNode && !mainNode.hasAttribute("tabindex")) mainNode.setAttribute("tabindex", "-1");
     $$("[data-icon]").forEach(function (node) {
       node.innerHTML = icon(node.dataset.icon, Number(node.dataset.size) || 18);
     });
@@ -1493,7 +1615,7 @@
     refreshBadges: updateBadges,
     renderHeader: renderHeader, renderFooter: renderFooter,
     reveal: revealAll, quickView: openQuickView,
-    viewedProducts: viewedProducts
+    viewedProducts: viewedProducts, initDashMenus: initDashMenus
   };
   window.DRM.renderWishlist = renderWishlist;
 

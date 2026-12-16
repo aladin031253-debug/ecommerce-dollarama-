@@ -112,7 +112,7 @@
       state.applications.push({
         id: 900, store: localApplication.store, applicant: localApplication.name, email: localApplication.email,
         country: localApplication.country, status: localApplication.status,
-        date: localApplication.date, description: localApplication.description,
+        date: localApplication.date, description: localApplication.description || "",
         verification: localApplication.verification || null
       });
     }
@@ -318,7 +318,7 @@
                   '<p class="doc-label">' + label + " · " + esc(name || "not provided") + "</p></details>";
               }).join("") +
             "</div>" : "") +
-            "<p>" + esc(application.description) + "</p><p class=\"small muted\">Submitted " + formatDate(application.date) + "</p></div>" +
+            (application.description ? "<p>" + esc(application.description) + "</p>" : "") + '<p class="small muted">Submitted ' + formatDate(application.date) + "</p></div>" +
             (application.status === "pending" ? '<div class="pill-row"><button class="btn btn-dark btn-sm" data-application="' + application.id + '" data-application-action="approved">Approve</button><button class="btn btn-outline btn-sm" data-application="' + application.id + '" data-application-action="rejected">Reject</button></div>' : "") + "</div></article>";
         }).join("") + "</div>" +
         '<div class="panel"><div class="panel-head"><h2>Active seller accounts</h2><p>' + activeSellers + " approved seller" + (activeSellers === 1 ? "" : "s") + '</p></div><div class="mini-grid">' +
@@ -1106,6 +1106,7 @@
           '<div class="pill-row"><a class="btn btn-outline btn-sm" href="index.html">' + icon("external", 13) + ' View storefront</a><a class="btn btn-dark btn-sm" href="support.html">' + icon("help", 13) + " Support queue</a></div></div>" +
         '<div id="admin-panel"></div></div></div>';
     renderPanel(id);
+    if (D.initDashMenus) D.initDashMenus();
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";

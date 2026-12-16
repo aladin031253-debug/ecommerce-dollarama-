@@ -285,7 +285,8 @@
       '<p class="eyebrow">Welcome back</p><h1 class="display">Sign in</h1>' +
       "<p>Your wishlist, orders and saved details are waiting.</p>" +
       '<div class="auth-demo"><button type="button" class="chip" data-demo="customer@dollarama.com">Customer</button>' +
-      '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button></div>' +
+      '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button>' +
+      '<button type="button" class="chip" data-demo="admin@dollarama.com">Admin</button></div>' +
       '<form class="auth-form" id="login-form" novalidate>' +
         '<div class="field"><label class="label" for="login-email">Email address</label><input class="input" id="login-email" type="email" autocomplete="email" required></div>' +
         '<div class="field"><label class="label" for="login-password">Password</label><input class="input" id="login-password" type="password" autocomplete="current-password" required></div>' +
@@ -343,12 +344,14 @@
     var mount = $("#sellers-content");
     if (!mount) return;
     var stores = storeStats();
+    var role = D.currentRole();
+    var sellerCta = role === "customer" ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>' : role === "seller" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Seller dashboard</a>' : "";
     mount.innerHTML =
       '<div class="doc-hero"><p class="eyebrow">Independent stores</p><h1 class="display">Meet the sellers</h1>' +
       "<p>Every store is run by a different person or small team. Same cart, same buyer protection, same support team.</p></div>" +
-      '<div class="toolbar" style="grid-template-columns:1fr auto;margin-top:1rem">' +
+      '<div class="toolbar" style="grid-template-columns:' + (sellerCta ? "1fr auto" : "1fr") + ';margin-top:1rem">' +
         '<div class="field">' + icon("search", 15) + '<label class="sr-only" for="seller-search">Search stores</label><input class="input" id="seller-search" placeholder="Search stores or categories…"></div>' +
-        '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>' +
+        sellerCta +
       "</div>" +
       '<p class="results-note"><span id="seller-count">' + stores.length + " stores</span><span>Ratings come from the demo catalogue</span></p>" +
       '<div class="seller-grid" id="seller-grid"></div>';
@@ -372,31 +375,56 @@
     });
   }
 
+  function uploadCardHtml(side, title, hint, glyphSvg) {
+    var id = "sa-doc-" + side;
+    return '<div class="upload-card" data-upload-card="' + side + '">' +
+      '<input class="upload-input sr-only" id="' + id + '" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="' + id + '-hint">' +
+      '<label class="upload-drop" for="' + id + '">' +
+        '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
+        '<span class="upload-glyph" aria-hidden="true">' + glyphSvg + "</span>" +
+        '<span class="upload-copy">' +
+          '<span class="upload-title">' + title + ' <span class="upload-ready">' + icon("check", 10) + " Ready</span></span>" +
+          '<span class="upload-hint small muted" id="' + id + '-hint">' + hint + "</span>" +
+        "</span>" +
+        '<span class="upload-cta" aria-hidden="true">Upload ' + icon("arrow", 12) + "</span>" +
+      "</label>" +
+      '<button type="button" class="upload-remove" data-upload-remove="' + side + '" aria-label="Remove ' + title.toLowerCase() + '">' + icon("close", 12) + " Remove</button>" +
+    "</div>";
+  }
+
   function renderSellerApplyPage() {
     var mount = $("#seller-apply-content");
     if (!mount) return;
     var existing = read(APPLICATION_KEY, null);
     var session = D.currentUser();
-    if (existing && (!session || String(existing.email).toLowerCase() !== String(session.email).toLowerCase())) existing = null;
+    var role = D.currentRole();
+    if (!session) {
+      mount.innerHTML =
+        '<div class="doc-hero"><p class="eyebrow">Sell on DOLLARAMA</p><h1 class="display">Create an account to become a seller</h1>' +
+        "<p>Seller applications are linked to a DOLLARAMA account, so sign in or create one first to apply, track your review and manage your store.</p></div>" +
+        '<div class="pill-row" style="margin-top:1rem"><a class="btn btn-dark btn-sm" href="register.html">Create account</a><a class="btn btn-outline btn-sm" href="login.html">Sign in</a><a class="btn btn-ghost btn-sm" href="sellers.html">Meet the sellers</a></div>';
+      return;
+    }
+    if (existing && String(existing.email).toLowerCase() !== String(session.email).toLowerCase()) existing = null;
 
     if (existing && existing.status === "pending") {
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">Application received</p><h1 class="display">We&rsquo;re reviewing your store</h1>' +
         "<p>Thanks, " + escapeHtml(existing.name) + ". Your application for <strong>" + escapeHtml(existing.store) + "</strong> was submitted on " + formatDate(existing.date) + ".</p></div>" +
-        '<div class="notice ok" style="margin-top:1rem">' + icon("clock", 14) + "<span>Status: pending review. Our team checks business details and store descriptions within 2–3 business days. You&rsquo;ll get a notification when there&rsquo;s an update.</span></div>" +
+        '<div class="notice ok" style="margin-top:1rem">' + icon("clock", 14) + "<span>Status: pending review. Our team checks your store details and verification documents within 24 hours. You&rsquo;ll get a notification when there&rsquo;s an update.</span></div>" +
         (existing.verification ? '<p class="small muted" style="margin-top:.5rem">Verification: ' + escapeHtml(existing.verification.type) + " · front and back pictures received (file names only in this preview).</p>" : "") +
         '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h2>What happens next</h2></div><ol class="timeline">' +
           ["Application received", "Verification review", "Decision and store creation", "Start listing products"].map(function (step, index) {
             return '<li class="timeline-item ' + (index === 0 ? "current" : "") + '"><span class="timeline-dot"></span><div><p>' + step + "</p><span>" + (index === 0 ? "Done" : "Waiting") + "</span></div></li>";
           }).join("") + "</ol></div>" +
         '<div class="pill-row" style="margin-top:.8rem"><a class="btn btn-outline btn-sm" href="account.html">My account</a><a class="btn btn-ghost btn-sm" href="support.html">Contact support</a></div>' +
-        '<p class="small muted" style="margin-top:.6rem">Admin review can be simulated on the <a class="link-inline" href="admin.html">admin dashboard</a>.</p>';
+        (role === "admin" ? '<p class="small muted" style="margin-top:.6rem">Admin review can be simulated on the <a class="link-inline" href="admin.html">admin dashboard</a>.</p>' : "");
       return;
     }
 
     if (existing && existing.status === "approved") {
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">You&rsquo;re approved</p><h1 class="display">Your store is live</h1>' +
         "<p>" + escapeHtml(existing.store) + " has been approved. Open your dashboard to add products and manage orders.</p></div>" +
-        '<div class="pill-row" style="margin-top:1rem"><a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(existing.store) + '">View storefront</a></div>';
+        '<div class="pill-row" style="margin-top:1rem">' + (role === "seller" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a>' : "") + '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(existing.store) + '">View storefront</a></div>';
       return;
     }
 
@@ -406,44 +434,119 @@
       (existing && existing.status === "rejected" ? showNotice("Your previous application wasn't approved. " + (existing.note || "You can update your details and apply again."), "warn") : "") +
       '<div class="doc-grid" style="margin-top:1.2rem">' +
         '<section class="doc-card"><h2>Why sell here</h2><ul><li>No listing fees, commission only on sales</li><li>Payouts after delivery, reviewed by finance</li><li>Storefront, inventory and order tools included</li><li>One support team for buyers and sellers</li></ul></section>' +
-        '<section class="doc-card"><h2>What you need</h2><ul><li>Business name and contact details</li><li>A clear store name and description</li><li>Country</li><li>A passport, driver&rsquo;s license or ID card (front and back)</li></ul></section>' +
+        '<section class="doc-card"><h2>What you need</h2><ul><li>Contact details and a store name</li><li>Your country</li><li>A passport, driver&rsquo;s license or ID card (front and back)</li></ul></section>' +
       "</div>" +
       '<form class="panel" id="seller-apply-form" style="margin-top:1rem" novalidate>' +
         '<div class="panel-head"><h2>Seller application</h2><p>All fields are required unless marked optional.</p></div>' +
         '<div class="form-grid">' +
           '<div class="field"><label class="label" for="sa-name">Full name</label><input class="input" id="sa-name" value="' + escapeHtml(existing ? existing.name : (D.currentUser() ? D.currentUser().name : "")) + '" required></div>' +
-          '<div class="field"><label class="label" for="sa-business">Business name</label><input class="input" id="sa-business" value="' + escapeHtml(existing ? existing.business : "") + '" required></div>' +
           '<div class="field"><label class="label" for="sa-email">Business email</label><input class="input" id="sa-email" type="email" value="' + escapeHtml(existing ? existing.email : (D.currentUser() ? D.currentUser().email : "")) + '" required></div>' +
           '<div class="field"><label class="label" for="sa-phone">Phone number</label><input class="input" id="sa-phone" type="tel" value="' + escapeHtml(existing ? existing.phone : "") + '" placeholder="+1 555 000 0000" required></div>' +
           '<div class="field"><label class="label" for="sa-country">Country</label><select class="select" id="sa-country">' + Object.keys(D.SITE.countries || {}).map(function (code) {
             return '<option value="' + escapeHtml(D.SITE.countries[code].label) + '">' + escapeHtml(D.SITE.countries[code].label) + "</option>";
           }).join("") + "</select></div>" +
-          '<div class="field"><label class="label" for="sa-store">Store name</label><input class="input" id="sa-store" value="' + escapeHtml(existing ? existing.store : "") + '" maxlength="90" required></div>' +
-          '<div class="field full"><label class="label" for="sa-description">What will you sell?</label><textarea class="textarea" id="sa-description" rows="5" maxlength="2000" placeholder="Products, how you make or source them, and where you ship." required>' + escapeHtml(existing ? existing.description : "") + "</textarea><p class=\"small muted\">At least 40 characters. Be specific and honest.</p></div>" +
-          '<div class="field full"><label class="label" for="sa-doc-type">Verification document</label><select class="select" id="sa-doc-type"><option>Passport</option><option>Driver&rsquo;s license</option><option>ID card</option></select><p class="small muted">Choose the document you will photograph. The pictures stay in this browser and are shown to the admin preview.</p></div>' +
-          '<div class="field"><label class="label" for="sa-doc-front">Front side picture</label><input class="input" id="sa-doc-front" type="file" accept="image/png,image/jpeg,image/webp" required><p class="small muted">Photo page or front of the card.</p></div>' +
-          '<div class="field"><label class="label" for="sa-doc-back">Back side picture</label><input class="input" id="sa-doc-back" type="file" accept="image/png,image/jpeg,image/webp" required><p class="small muted">Signature page or back of the card.</p></div>' +
+          '<div class="field full"><label class="label" for="sa-store">Store name</label><input class="input" id="sa-store" value="' + escapeHtml(existing ? existing.store : "") + '" maxlength="90" required></div>' +
+          '<div class="field full"><label class="label" for="sa-doc-type">Verification document</label><select class="select" id="sa-doc-type"><option>Passport</option><option>Driver&rsquo;s license</option><option>ID card</option></select><p class="small muted">Choose the document you will photograph.</p></div>' +
+          '<div class="field full"><div class="upload-grid">' +
+            uploadCardHtml("front", "Front side picture", "Photo page or front of the card.", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.5 1.8-2.2 3-2.2s2.4.7 3 2.2M14.5 9.5h4M14.5 13h4"/></svg>') +
+            uploadCardHtml("back", "Back side picture", "Signature page or back of the card.", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9h19"/><path d="M6 13.5h5M6 16.5h3.5M15 13.5h3M15 16.5h3"/></svg>') +
+          "</div>" +
+          '<p class="upload-note small muted">' + icon("lock", 12) + "<span>JPG, PNG or WebP up to 5 MB. Drag and drop works too. Pictures stay in this browser and are shown to the admin preview.</span></p></div>" +
         "</div>" +
         '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.8rem"><input type="checkbox" id="sa-agree" style="margin-top:.2rem"> I agree to the <a class="link-inline" href="seller-agreement.html">seller agreement</a> and confirm the details are accurate.</label>' +
-        '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Reviewed in 2–3 business days.</p><button class="btn btn-dark" type="submit">Submit application</button></div>' +
+        '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Reviewed within 24 hours.</p><button class="btn btn-dark" type="submit">Submit application</button></div>' +
       "</form>";
+
+    function setupUpload(side) {
+      var input = $("#sa-doc-" + side);
+      var card = input.closest(".upload-card");
+      var thumb = card.querySelector(".upload-thumb");
+      var hint = card.querySelector(".upload-hint");
+      var defaultHint = hint.textContent;
+
+      function resetPreview(silent) {
+        card.classList.remove("has-file");
+        card._pickedFile = null;
+        thumb.removeAttribute("src");
+        hint.textContent = defaultHint;
+        if (!silent) input.value = "";
+      }
+
+      function applyFile(file) {
+        if (!file) return resetPreview(false);
+        if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+          toast("Choose a JPG, PNG or WebP image.");
+          return resetPreview(false);
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          toast("Choose an image under 5 MB.");
+          return resetPreview(false);
+        }
+        card._pickedFile = file;
+        var reader = new FileReader();
+        reader.onload = function () {
+          if (card._pickedFile !== file) return;
+          thumb.src = String(reader.result);
+          hint.textContent = file.name + " · " + (file.size < 1024 * 1024 ? Math.max(1, Math.round(file.size / 1024)) + " KB" : (file.size / (1024 * 1024)).toFixed(1) + " MB");
+          card.classList.add("has-file");
+        };
+        reader.onerror = function () {
+          toast("Couldn't read that image. Try another file.");
+          resetPreview(false);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      input.addEventListener("change", function () { applyFile(input.files && input.files[0]); });
+      card.querySelector("[data-upload-remove]").addEventListener("click", function () {
+        resetPreview(false);
+        input.focus();
+      });
+      ["dragenter", "dragover"].forEach(function (type) {
+        card.addEventListener(type, function (event) {
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+          card.classList.add("is-dragging");
+        });
+      });
+      card.addEventListener("dragleave", function (event) {
+        if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+        card.classList.remove("is-dragging");
+      });
+      card.addEventListener("drop", function (event) {
+        event.preventDefault();
+        card.classList.remove("is-dragging");
+        var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        if (!file) return;
+        try {
+          var transfer = new DataTransfer();
+          transfer.items.add(file);
+          input.files = transfer.files;
+        } catch (error) { /* the stored File below is still used on submit */ }
+        applyFile(file);
+      });
+    }
+    setupUpload("front");
+    setupUpload("back");
+
+    function pickedFile(side) {
+      var input = $("#sa-doc-" + side);
+      var card = document.querySelector('[data-upload-card="' + side + '"]');
+      return (input.files && input.files[0]) || (card && card._pickedFile) || null;
+    }
 
     $("#seller-apply-form").addEventListener("submit", async function (event) {
       event.preventDefault();
       var name = $("#sa-name").value.trim();
-      var business = $("#sa-business").value.trim();
       var email = $("#sa-email").value.trim();
       var phone = $("#sa-phone").value.trim();
       var store = $("#sa-store").value.trim();
-      var description = $("#sa-description").value.trim();
       if (name.length < 2) return toast("Enter your full name.");
-      if (business.length < 2) return toast("Enter your business name.");
       if (!isValidEmail(email)) return toast("Enter a valid business email.");
       if (phone.length < 6) return toast("Enter a contact phone number.");
       if (store.length < 2) return toast("Choose a store name.");
-      if (description.length < 40) return toast("Describe your products in at least 40 characters.");
-      var front = ($("#sa-doc-front").files || [])[0];
-      var back = ($("#sa-doc-back").files || [])[0];
+      var front = pickedFile("front");
+      var back = pickedFile("back");
       if (!front) return toast("Upload the front side of your verification document.");
       if (!back) return toast("Upload the back side of your verification document.");
       if (!$("#sa-agree").checked) return toast("Please accept the seller agreement.");
@@ -451,9 +554,9 @@
       var frontData = await imageFileToDataUrl(front, 900);
       var backData = await imageFileToDataUrl(back, 900);
       write(APPLICATION_KEY, {
-        name: name, business: business, email: email, phone: phone,
+        name: name, email: email, phone: phone,
         country: $("#sa-country").value, store: store,
-        description: description, documents: [front.name, back.name],
+        documents: [front.name, back.name],
         verification: { type: docType, front: front.name, back: back.name, frontData: frontData, backData: backData },
         status: "pending", date: new Date().toISOString(), note: ""
       });
@@ -954,6 +1057,7 @@
           return product ? '<li><img src="' + D.productImage(product, 1) + '" alt="" width="600" height="600"><span><strong>' + escapeHtml(product.name) + "</strong>" + (item.variant ? "<span>" + escapeHtml(item.variant) + " · </span>" : "") + "<span>Qty " + item.qty + "</span></span><span class=\"price\">" + money(product.price * item.qty) + "</span></li>" : "";
         }).join("") + "</ul>" +
         '<div style="margin-top:.5rem"><div class="summary-row"><span>Subtotal</span><span>' + money(order.subtotal || orderTotal(order)) + "</span></div>" +
+        (order.discount ? '<div class="summary-row" style="color:var(--green)"><span>Coupon' + (order.coupon ? " · " + escapeHtml(order.coupon) : "") + "</span><span>−" + money(order.discount) + "</span></div>" : "") +
         (order.shipping ? '<div class="summary-row"><span>Shipping</span><span>' + money(order.shipping) + "</span></div>" : "") +
         (order.tax ? '<div class="summary-row"><span>Tax</span><span>' + money(order.tax) + "</span></div>" : "") +
         '<div class="summary-row total"><span>Total</span><span>' + money(order.total || orderTotal(order)) + "</span></div></div></section>" +

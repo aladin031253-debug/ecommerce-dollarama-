@@ -25,18 +25,18 @@ window.SITE = {
 };
 
 window.CATEGORIES = [
-  { slug: "electronics", name: "Electronics", emoji: "📱", children: ["Smartphones", "Laptops", "Computers", "Tablets", "Headphones", "Cameras", "Smart Watches", "Gaming Accessories"] },
-  { slug: "fashion", name: "Fashion", emoji: "👗", children: ["Men's Clothing", "Women's Clothing", "Kids' Clothing", "Shoes", "Bags", "Watches", "Jewelry", "Accessories"] },
-  { slug: "home-living", name: "Home & Living", emoji: "🛋️", children: ["Furniture", "Home Decor", "Kitchen Appliances", "Bedding", "Lighting", "Storage", "Cleaning Products"] },
-  { slug: "beauty", name: "Beauty & Personal Care", emoji: "💄", children: ["Skincare", "Makeup", "Hair Care", "Fragrances", "Personal Care"] },
-  { slug: "grocery", name: "Grocery & Food", emoji: "🫒", children: ["Snacks", "Beverages", "Organic Products", "Cooking Essentials", "Household Supplies"] },
-  { slug: "sports", name: "Sports & Outdoors", emoji: "🏕️", children: ["Fitness Equipment", "Sportswear", "Outdoor Accessories", "Camping Equipment", "Cycling"] },
-  { slug: "toys", name: "Toys & Games", emoji: "🧩", children: ["Educational Toys", "Board Games", "Action Figures", "Video Games", "Baby Toys"] },
-  { slug: "health", name: "Health & Wellness", emoji: "🌿", children: ["Healthcare Accessories", "Fitness Accessories", "Wellness Products"] },
-  { slug: "automotive", name: "Automotive", emoji: "🚗", children: ["Car Accessories", "Bike Accessories", "Tools", "Car Electronics"] },
-  { slug: "books", name: "Books & Stationery", emoji: "📚", children: ["Books", "Notebooks", "Office Supplies", "School Supplies"] },
-  { slug: "baby", name: "Baby & Kids", emoji: "👶", children: ["Baby Clothing", "Baby Care", "Feeding Accessories", "Baby Toys"] },
-  { slug: "pets", name: "Pet Supplies", emoji: "🐾", children: ["Dog Supplies", "Cat Supplies", "Pet Food", "Pet Accessories"] }
+  { slug: "electronics", name: "Electronics", emoji: "📱", children: ["Smartphones", "Laptops", "Headphones", "Chargers"] },
+  { slug: "fashion", name: "Fashion", emoji: "👗", children: ["Men's Clothing", "Bags", "Watches"] },
+  { slug: "home-living", name: "Home & Living", emoji: "🛋️", children: ["Furniture", "Home Decor", "Kitchen Appliances", "Bedding", "Lighting"] },
+  { slug: "beauty", name: "Beauty & Personal Care", emoji: "💄", children: ["Skincare", "Makeup", "Fragrances"] },
+  { slug: "grocery", name: "Grocery & Food", emoji: "🫒", children: ["Organic Products", "Cooking Essentials"] },
+  { slug: "sports", name: "Sports & Outdoors", emoji: "🏕️", children: ["Fitness Equipment", "Outdoor Accessories", "Camping Equipment"] },
+  { slug: "toys", name: "Toys & Games", emoji: "🧩", children: ["Educational Toys", "Action Figures"] },
+  { slug: "health", name: "Health & Wellness", emoji: "🌿", children: ["Fitness Accessories", "Wellness Products"] },
+  { slug: "automotive", name: "Automotive", emoji: "🚗", children: ["Car Accessories", "Tools", "Car Electronics"] },
+  { slug: "books", name: "Books & Stationery", emoji: "📚", children: ["Books", "Notebooks"] },
+  { slug: "baby", name: "Baby & Kids", emoji: "👶", children: ["Baby Clothing", "Feeding Accessories", "Baby Toys"] },
+  { slug: "pets", name: "Pet Supplies", emoji: "🐾", children: ["Dog Supplies"] }
 ];
 
 window.PRODUCTS = [
@@ -362,8 +362,8 @@ window.COUPONS = [
   { code: "WELCOME10", description: "10% off your first order over $30", type: "percent", value: 10, min: 3000, expires: "2027-04-30" },
   { code: "SAVE20", description: "$20 off orders over $150", type: "fixed", value: 2000, min: 15000, expires: "2027-02-28" },
   { code: "FREESHIP", description: "Free standard shipping over $50", type: "free_shipping", value: 0, min: 5000, expires: "2027-03-31" },
-  { code: "GLOW15", description: "15% off beauty picks", type: "percent", value: 15, min: 4000, expires: "2027-01-31" },
-  { code: "TECH5", description: "$5 off electronics over $50", type: "fixed", value: 500, min: 5000, expires: "2027-01-15" }
+  { code: "GLOW15", description: "15% off beauty picks", type: "percent", value: 15, min: 4000, expires: "2027-01-31", categories: ["beauty"] },
+  { code: "TECH5", description: "$5 off electronics over $50", type: "fixed", value: 500, min: 5000, expires: "2027-01-15", categories: ["electronics"] }
 ];
 
 window.DEMO_ORDERS = [

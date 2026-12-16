@@ -219,6 +219,7 @@
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
             (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge ' + (product.stock === 0 ? "badge-yellow" : "badge-yellow") + '">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
           '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
+            '<a class="mini-card mini-card-deposit" href="#earnings" data-seller-deposit><h3>' + icon("wallet", 14) + ' Deposit funds</h3><p>Add money to your wallet for stock and fees.</p></a>' +
             '<a class="mini-card" href="#source"><h3>' + icon("box", 14) + ' Buy inventory</h3><p>Stock your store with wallet funds.</p></a>' +
             '<a class="mini-card" href="#earnings"><h3>' + icon("wallet", 14) + ' Request payout</h3><p>' + money(stats.available) + " available.</p></a>" +
             '<a class="mini-card" href="#settings"><h3>' + icon("settings", 14) + ' Polish your store</h3><p>Tagline, description and contacts.</p></a>' +
@@ -673,29 +674,36 @@
     var mount = $("#seller-content");
     if (!mount) return;
     var role = D.currentRole();
-    if (role !== "seller" && role !== "admin") {
+    if (role !== "seller") {
       mount.innerHTML = '<div class="empty-state" style="margin-top:1rem"><div class="big" aria-hidden="true">🏪</div>' +
         "<h2>Seller dashboard</h2>" +
         "<p>This area is for approved sellers. Apply to open your store, then come back to buy inventory, list products and manage funds.</p>" +
         '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.8rem">' +
-          '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>' +
+          (D.currentUser()
+            ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>'
+            : '<a class="btn btn-dark btn-sm" href="register.html">Create account</a><a class="btn btn-outline btn-sm" href="login.html">Sign in</a>') +
           '<a class="btn btn-outline btn-sm" href="shop.html">Keep shopping</a></div></div>';
       return;
     }
     var id = (location.hash || "#overview").slice(1);
     if (!TITLES[id]) id = "overview";
+    var store = storeProfile();
+    var commissionPct = Math.round(COMMISSION * 100);
     mount.innerHTML =
       '<div class="dash-layout">' + sidebar(id) +
-        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>NovaTech Electronics · commission 10% · payouts after delivery</p></div>' +
-          '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=NovaTech">' + icon("store", 13) + ' Storefront</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
+        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · commission " + commissionPct + "% · payouts after delivery</p></div>" +
+          '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">' + icon("store", 13) + ' Storefront</a><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
+    if (D.initDashMenus) D.initDashMenus();
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
       var heading = $(".dash-head h1");
       if (heading) heading.textContent = TITLES[next];
       renderPanel(next);
+      var main = $(".dash-main");
+      if (main) main.scrollIntoView({ block: "start" });
     });
   }
 
