@@ -39,6 +39,17 @@
     }
     return esc(String(payout.method || "bank_transfer").replace(/_/g, " "));
   }
+  function adminCoinAmount(value) {
+    return Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 8 });
+  }
+  function adminUsdt(cents) {
+    return Number(Number(cents || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USDT";
+  }
+  function formatDateTime(value) {
+    if (!value) return "";
+    var date = new Date(value);
+    return isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
   function formatDate(value) {
     if (!value) return "—";
     var date = new Date(String(value).replace(" ", "T"));
@@ -370,16 +381,25 @@
       var depositRequests = read("dollarama-preview-deposit-requests", []);
       var waiting = depositRequests.filter(function (request) { return request.status === "pending"; }).length;
       return '<div class="panel"><div class="panel-head"><div><h2>Deposit requests</h2><p>' + waiting + ' waiting for approval</p></div><span class="badge badge-yellow">' + depositRequests.length + ' total</span></div>' +
-        notice("Approving credits the seller wallet. Rejecting keeps the request listed with its reason.", "") +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Seller</th><th>Network</th><th>Amount</th><th>Transaction</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        notice("Approving credits the seller wallet with the USDT value shown. That value was converted from the coin amount at the live price when the seller submitted the deposit.", "") +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Seller</th><th>Deposit</th><th>Rate at deposit</th><th>USDT to credit</th><th>Transaction</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
         (depositRequests.length ? depositRequests.map(function (request) {
+          var sourceLabel = request.priceSource === "live" ? "Live" : request.priceSource === "cache" ? "Recent" : "Estimate";
+          var depositCell = request.coin
+            ? '<span class="cell-main">' + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + '</span><span class="cell-sub">' + esc(request.network) + "</span>"
+            : '<span class="cell-main">' + esc(request.network || "Crypto") + "</span>";
+          var rateCell = request.coinPrice
+            ? '<span class="cell-main">' + esc(adminCoinAmount(request.coinPrice)) + " USDT/" + esc(request.coin) + "</span>" +
+              '<span class="cell-sub">' + esc(sourceLabel + (request.priceProvider ? " · " + request.priceProvider : "") + (request.priceAt ? " · " + formatDateTime(request.priceAt) : "")) + "</span>"
+            : "—";
+          var creditCell = '<span class="cell-main">' + adminUsdt(request.amount) + "</span>" + (request.coin ? '<span class="cell-sub">' + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + " deposited</span>" : "");
           return '<tr><td><span class="cell-main">' + esc(request.name || request.email) + '</span><span class="cell-sub">' + esc(request.email) + "</span></td>" +
-            "<td>" + esc(request.network) + "</td><td>" + money(request.amount) + '</td><td style="font-family:monospace;font-size:.6rem">' + esc(request.txHash || "—") + "</td><td>" + formatDate(request.date) + "</td>" +
+            "<td>" + depositCell + "</td><td>" + rateCell + "</td><td>" + creditCell + '</td><td style="font-family:monospace;font-size:.6rem;word-break:break-all">' + esc(request.txHash || "—") + "</td><td>" + formatDate(request.date) + "</td>" +
             "<td>" + badge(request.status, request.status === "approved" ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions">' + (request.status === "pending"
-              ? '<button class="btn btn-outline btn-sm" data-deposit="' + request.id + '" data-deposit-action="approved">Approve</button><button class="btn btn-ghost btn-sm" data-deposit="' + request.id + '" data-deposit-action="rejected">Reject</button>'
+              ? '<button type="button" class="btn btn-outline btn-sm" data-deposit="' + request.id + '" data-deposit-action="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-deposit="' + request.id + '" data-deposit-action="rejected">Reject</button>'
               : '<span class="small muted">' + esc(request.adminNote || "Reviewed") + "</span>") + "</div></td></tr>";
-        }).join("") : '<tr><td colspan="7" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
+        }).join("") : '<tr><td colspan="8" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
         "</tbody></table></div></div>";
     }
 
@@ -861,13 +881,16 @@
           var action = button.dataset.depositAction;
           var note = action === "rejected" ? (window.prompt("Reason for rejection", "Transaction could not be verified") || "") : "";
           var requests = read("dollarama-preview-deposit-requests", []);
+          var target = requests.filter(function (request) { return request.id === depositId; })[0];
           write("dollarama-preview-deposit-requests", requests.map(function (request) {
             return request.id === depositId
               ? Object.assign({}, request, { status: action, adminNote: note || "Approved", reviewedAt: new Date().toISOString() })
               : request;
           }));
           log("Deposit " + action, "request #" + depositId);
-          toast("Deposit " + action + ".");
+          toast(action === "approved" && target
+            ? "Deposit approved. " + adminUsdt(target.amount) + " credited to the seller wallet."
+            : "Deposit " + action + ".");
           renderPanel("deposits");
         });
       });
