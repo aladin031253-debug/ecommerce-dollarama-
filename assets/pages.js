@@ -345,7 +345,7 @@
     if (!mount) return;
     var stores = storeStats();
     var role = D.currentRole();
-    var sellerCta = role === "customer" ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>' : role === "seller" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Seller dashboard</a>' : "";
+    var sellerCta = role === "customer" ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>' : role === "seller" || role === "admin" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Seller dashboard</a>' : "";
     mount.innerHTML =
       '<div class="doc-hero"><p class="eyebrow">Independent stores</p><h1 class="display">Meet the sellers</h1>' +
       "<p>Every store is run by a different person or small team. Same cart, same buyer protection, same support team.</p></div>" +
@@ -406,6 +406,14 @@
       return;
     }
     if (existing && String(existing.email).toLowerCase() !== String(session.email).toLowerCase()) existing = null;
+
+    if ((role === "seller" || role === "admin") && !(existing && existing.status === "approved")) {
+      mount.innerHTML =
+        '<div class="doc-hero"><p class="eyebrow">Sell on DOLLARAMA</p><h1 class="display">Your seller dashboard is ready</h1>' +
+        "<p>You already have seller access, so there&rsquo;s no need to apply again. Manage products, orders and payouts from your dashboard.</p></div>" +
+        '<div class="pill-row" style="margin-top:1rem"><a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a><a class="btn btn-outline btn-sm" href="sellers.html">Meet the sellers</a></div>';
+      return;
+    }
 
     if (existing && existing.status === "pending") {
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">Application received</p><h1 class="display">We&rsquo;re reviewing your store</h1>' +

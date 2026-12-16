@@ -674,7 +674,7 @@
     var mount = $("#seller-content");
     if (!mount) return;
     var role = D.currentRole();
-    if (role !== "seller") {
+    if (role !== "seller" && role !== "admin") {
       mount.innerHTML = '<div class="empty-state" style="margin-top:1rem"><div class="big" aria-hidden="true">🏪</div>' +
         "<h2>Seller dashboard</h2>" +
         "<p>This area is for approved sellers. Apply to open your store, then come back to buy inventory, list products and manage funds.</p>" +

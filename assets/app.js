@@ -473,7 +473,7 @@
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
           (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
-          (role === "seller" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
+          (role === "seller" || role === "admin" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
         "</nav>" +
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
           icon("search", 15) +
@@ -493,7 +493,7 @@
               (user
                 ? ""
                 : '<a class="btn btn-dark btn-sm btn-block" href="login.html">Sign in</a><a class="btn btn-outline btn-sm btn-block" style="margin-top:.35rem" href="register.html">Create account</a>') +
-              '<ul class="menu-links">' + ((role === "admin" ? [["Admin dashboard", "admin.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
+              '<ul class="menu-links">' + ((role === "admin" ? [["Admin dashboard", "admin.html"], ["Seller dashboard", "seller-dashboard.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
                 return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
               }).join("") + "</ul>" +
               (user ? '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" : "") +
@@ -631,7 +631,7 @@
             '<li><a href="our-story.html">Our story</a></li>' +
             '<li><a href="careers.html">Careers</a></li>' +
             '<li><a href="press.html">Press &amp; media</a></li>' +
-            (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : role === "customer" ? '<li><a href="seller-apply.html">Become a seller</a></li>' : "") +
+            (role === "seller" || role === "admin" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : role === "customer" ? '<li><a href="seller-apply.html">Become a seller</a></li>' : "") +
           "</ul></div>" +
           '<div class="footer-col"><h3>Customer service</h3><ul>' +
             '<li><a href="support.html">Contact us</a></li>' +
