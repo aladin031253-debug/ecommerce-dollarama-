@@ -26,7 +26,7 @@
   var SPEND_KEY = "dollarama-preview-seller-spending";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var COMMISSION = 0.10;
-  var withdrawTab = "bank";
+  var withdrawTab = "crypto";
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() {
@@ -226,23 +226,23 @@
     var networks = cryptoNetworks();
     var disabled = earn.available < 1000;
     var amountValue = (Math.min(earn.available, 5000) / 100).toFixed(2);
-    var bankOn = withdrawTab !== "crypto";
+    var cryptoOn = withdrawTab === "crypto";
     return '<form id="payout-form" class="form-grid">' +
       '<div class="full"><p class="label" id="payout-mode-label">Withdraw to</p><div class="chip-row" role="group" aria-labelledby="payout-mode-label">' +
-        '<button type="button" class="chip" data-withdraw-tab="bank" aria-pressed="' + (bankOn ? "true" : "false") + '">' + icon("card", 13) + ' Bank / PayPal</button>' +
-        '<button type="button" class="chip" data-withdraw-tab="crypto" aria-pressed="' + (bankOn ? "false" : "true") + '">' + icon("wallet", 13) + ' Crypto</button>' +
+        '<button type="button" class="chip" data-withdraw-tab="crypto" aria-pressed="' + (cryptoOn ? "true" : "false") + '">' + icon("wallet", 13) + ' Crypto</button>' +
+        '<button type="button" class="chip" data-withdraw-tab="bank" aria-pressed="' + (cryptoOn ? "false" : "true") + '">' + icon("card", 13) + ' Bank / PayPal</button>' +
       "</div></div>" +
       '<div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + amountValue + '"></div>' +
-      '<div class="field" data-withdraw-pane="bank"' + (bankOn ? "" : " hidden") + '><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
-      '<div class="field" data-withdraw-pane="crypto"' + (bankOn ? " hidden" : "") + '><label class="label" for="payout-network">Crypto network</label>' +
+      '<div class="field" data-withdraw-pane="bank"' + (cryptoOn ? " hidden" : "") + '><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
+      '<div class="field" data-withdraw-pane="crypto"' + (cryptoOn ? "" : " hidden") + '><label class="label" for="payout-network">Crypto network</label>' +
         (networks.length
           ? '<select class="select" id="payout-network">' + networks.map(function (network) { return '<option value="' + esc(network.name) + '">' + esc(network.name) + "</option>"; }).join("") + "</select>"
           : '<select class="select" id="payout-network" disabled><option value="">No networks configured</option></select>') + "</div>" +
-      '<div class="field full" data-withdraw-pane="crypto"' + (bankOn ? " hidden" : "") + '><label class="label" for="payout-address">Your wallet address</label><input class="input" id="payout-address" autocomplete="off" spellcheck="false" placeholder="Paste your wallet address"></div>' +
-      '<div class="full" data-withdraw-pane="crypto"' + (bankOn ? " hidden" : "") + '><p class="small muted">The admin sends the crypto payout to this address on the selected network after reviewing your request. Double-check the network and address — crypto transfers cannot be reversed.</p></div>' +
+      '<div class="field full" data-withdraw-pane="crypto"' + (cryptoOn ? "" : " hidden") + '><label class="label" for="payout-address">Your wallet address</label><input class="input" id="payout-address" autocomplete="off" spellcheck="false" placeholder="Paste your wallet address"></div>' +
       '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
       '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (disabled ? " disabled" : "") + ">Request withdrawal</button>" +
-      (disabled ? '<p class="small muted" style="margin-top:.3rem">You need $10 available to withdraw.</p>' : "") + "</div></form>";
+      (disabled ? '<p class="small muted" style="margin-top:.3rem">You need $10 available to withdraw.</p>' : "") +
+      '<p class="small muted" style="margin-top:.35rem">Withdrawal requests can take up to 24 hours to approve. Bank transfer and PayPal withdrawals can take up to 7 working days to reach you.</p></div></form>';
   }
   function payoutTableHtml(payoutList) {
     return '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
@@ -363,8 +363,6 @@
         '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is 10% of each sale.</p>" +
 
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-green">Admin approved</span></div>' +
-          notice("Choose a network, send crypto to its address, then submit the transaction. Your wallet is credited only after the admin approves the deposit.", "") +
-          ((networks[0] && String(networks[0].address).indexOf("DEMO-") === 0) ? notice("The admin hasn't configured real wallet addresses yet. Do not send funds until they replace the placeholders.", "warn") : "") +
           (networks.length ? '<div class="form-grid" style="margin-top:.6rem">' +
             '<div class="field"><label class="label" for="crypto-network">Network</label><select class="select" id="crypto-network">' + networks.map(function (network) {
               return '<option value="' + esc(network.name) + '">' + esc(network.name) + "</option>";
