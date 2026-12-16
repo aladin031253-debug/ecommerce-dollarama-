@@ -388,9 +388,11 @@
           var depositCell = request.coin
             ? '<span class="cell-main">' + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + '</span><span class="cell-sub">' + esc(request.network) + "</span>"
             : '<span class="cell-main">' + esc(request.network || "Crypto") + "</span>";
+          var rateSource = sourceLabel + (request.priceProvider ? " · " + request.priceProvider : "") + (request.priceAt ? " · " + formatDateTime(request.priceAt) : "");
           var rateCell = request.coinPrice
-            ? '<span class="cell-main">' + esc(adminCoinAmount(request.coinPrice)) + " USDT/" + esc(request.coin) + "</span>" +
-              '<span class="cell-sub">' + esc(sourceLabel + (request.priceProvider ? " · " + request.priceProvider : "") + (request.priceAt ? " · " + formatDateTime(request.priceAt) : "")) + "</span>"
+            ? (request.coin === "USDT"
+              ? '<span class="cell-main">1 USDT ≈ 1.00 USDT</span><span class="cell-sub">' + esc(rateSource) + "</span>"
+              : '<span class="cell-main">' + esc(adminCoinAmount(request.coinPrice)) + " USDT/" + esc(request.coin) + '</span><span class="cell-sub">' + esc(rateSource) + "</span>")
             : "—";
           var creditCell = '<span class="cell-main">' + adminUsdt(request.amount) + "</span>" + (request.coin ? '<span class="cell-sub">' + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + " deposited</span>" : "");
           return '<tr><td><span class="cell-main">' + esc(request.name || request.email) + '</span><span class="cell-sub">' + esc(request.email) + "</span></td>" +
