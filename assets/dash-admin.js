@@ -200,11 +200,12 @@
     var openReports = state.reports.filter(function (report) { return report.status === "open"; }).length;
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
+    var pendingPayouts = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
     return '<aside class="dash-side" aria-label="Admin">' +
       '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">AA</span><div><p style="color:var(--cream)">Alex Admin</p><span style="color:rgba(255,253,245,.6)">Administrator</span></div></div>' +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
-          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : 0;
+          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : item[0] === "payouts" ? pendingPayouts : 0;
           return '<a href="#' + item[0] + '" data-admin-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] +
             (count ? '<span class="badge badge-yellow" style="margin-left:auto">' + count + "</span>" : "") + "</a>";
         }).join("") + "</div>";
@@ -231,6 +232,7 @@
     var sellerAccounts = customers.filter(function (user) { return user.role === "seller"; });
     var activeSellers = sellerAccounts.length;
     var revenue = state.orders.reduce(function (sum, order) { return sum + orderTotal(order); }, 0);
+    var pendingWithdrawals = state.payouts.filter(function (payout) { return payout.status === "requested"; });
 
     if (id === "overview") {
       return stats([
@@ -239,6 +241,7 @@
         ["Orders", state.orders.length, "package"],
         ["Gross revenue", money(revenue), "chart"],
         ["Commission", money(Math.round(revenue * 0.1)), "wallet"],
+        ["Withdraw requests", pendingWithdrawals.length, "wallet"],
         ["Pending applications", state.applications.filter(function (a) { return a.status === "pending"; }).length, "clock"],
         ["Refund requests", state.refunds.filter(function (r) { return r.status === "requested"; }).length, "refresh"],
         ["Open tickets", state.tickets.filter(function (t) { return t.status === "open" || t.status === "pending"; }).length, "help"]
@@ -254,7 +257,12 @@
             (state.reports.filter(function (r) { return r.status === "open"; }).slice(0, 3).map(function (report) {
               return '<p class="small" style="display:flex;align-items:center;gap:.4rem;padding:.3rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:0"><strong>' + esc(report.reason) + '</strong><br><span class="muted">' + esc(report.target) + '</span></span><button class="btn btn-outline btn-sm" data-report="' + report.id + '" data-report-action="resolved">Resolve</button></p>';
             }).join("") || '<div class="empty-mini">No open reports.</div>') + "</div></div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Withdraw requests</h2><p>Sent from seller dashboards · waiting for review</p></div><a class="link-arrow" href="#payouts">All payouts ' + icon("arrow", 12) + "</a></div>" +
+          (pendingWithdrawals.length ? pendingWithdrawals.slice(0, 4).map(function (payout) {
+            return '<p class="small" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;padding:.35rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:10rem"><strong>' + esc(payout.store || "Seller") + '</strong>' + (payout.email ? ' <span class="muted">· ' + esc(payout.email) + "</span>" : "") + '<br><span class="muted">' + money(payout.amount) + " · " + esc(String(payout.method || "bank_transfer").replace(/_/g, " ")) + " · " + formatDate(payout.date) + '</span></span><button type="button" class="btn btn-outline btn-sm" data-payout="' + payout.id + '" data-payout-action="paid">Mark paid</button><button type="button" class="btn btn-ghost btn-sm" data-payout="' + payout.id + '" data-payout-action="rejected">Decline</button></p>';
+          }).join("") : '<div class="empty-mini">No withdrawal requests waiting.</div>') + "</div>" +
         '<div class="pill-row" style="margin-top:.7rem">' +
+          '<a class="chip" href="#payouts">' + icon("wallet", 12) + ' Seller payouts</a>' +
           '<a class="chip" href="#balances">' + icon("wallet", 12) + ' Balance adjuster</a>' +
           '<a class="chip" href="#deposits">' + icon("wallet", 12) + ' Deposit requests</a>' +
           '<a class="chip" href="#crypto">' + icon("card", 12) + ' Crypto addresses</a>' +
@@ -413,11 +421,11 @@
       return stats([["Requested", money(state.payouts.filter(function (p) { return p.status === "requested"; }).reduce(function (s, p) { return s + p.amount; }, 0)), "wallet"],
         ["Processing", money(state.payouts.filter(function (p) { return p.status === "processing"; }).reduce(function (s, p) { return s + p.amount; }, 0)), "clock"],
         ["Paid", money(state.payouts.filter(function (p) { return p.status === "paid"; }).reduce(function (s, p) { return s + p.amount; }, 0)), "check-circle"]]) +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Seller payouts</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Store</th><th>Amount</th><th>Method</th><th>Status</th><th>Requested</th><th>Actions</th></tr></thead><tbody>' +
-        state.payouts.map(function (payout) {
-          return "<tr><td>" + esc(payout.store) + "</td><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td>" +
-            '<td><div class="table-actions">' + (payout.status !== "paid" ? '<button class="btn btn-outline btn-sm" data-payout="' + payout.id + '" data-payout-action="paid">Mark paid</button><button class="btn btn-ghost btn-sm" data-payout="' + payout.id + '" data-payout-action="rejected">Decline</button>' : "") + "</div></td></tr>";
-        }).join("") + "</tbody></table></div></div>";
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Seller payouts &amp; withdrawals</h2><p>Requests sent from seller dashboards appear here.</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Store</th><th>Seller</th><th>Amount</th><th>Method</th><th>Status</th><th>Requested</th><th>Actions</th></tr></thead><tbody>' +
+        (state.payouts.length ? state.payouts.map(function (payout) {
+          return "<tr><td>" + esc(payout.store || "Seller") + "</td><td>" + esc(payout.email || "—") + "</td><td>" + money(payout.amount) + "</td><td>" + esc(String(payout.method || "bank_transfer").replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td>" +
+            '<td><div class="table-actions">' + (payout.status !== "paid" ? '<button type="button" class="btn btn-outline btn-sm" data-payout="' + payout.id + '" data-payout-action="paid">Mark paid</button><button type="button" class="btn btn-ghost btn-sm" data-payout="' + payout.id + '" data-payout-action="rejected">Decline</button>' : "") + "</div></td></tr>";
+        }).join("") : '<tr><td colspan="7" class="muted" style="text-align:center">No withdrawal requests yet.</td></tr>') + "</tbody></table></div></div>";
     }
 
     if (id === "refunds") {
@@ -941,6 +949,22 @@
         }));
         log("Payout " + button.dataset.payoutAction, "payout #" + button.dataset.payout);
         refresh();
+        var payoutNav = document.querySelector('.dash-side a[data-admin-panel="payouts"]');
+        if (payoutNav) {
+          var remaining = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
+          var navBadge = payoutNav.querySelector(".badge");
+          if (remaining) {
+            if (!navBadge) {
+              navBadge = document.createElement("span");
+              navBadge.className = "badge badge-yellow";
+              navBadge.style.marginLeft = "auto";
+              payoutNav.appendChild(navBadge);
+            }
+            navBadge.textContent = String(remaining);
+          } else if (navBadge) {
+            navBadge.remove();
+          }
+        }
       });
     });
 

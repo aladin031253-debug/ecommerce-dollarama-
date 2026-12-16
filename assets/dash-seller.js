@@ -76,12 +76,20 @@
   }
   function payouts() {
     var stored = read(PAYOUT_KEY, null);
-    if (stored) return stored;
-    if (D.isNewAccount()) return [];
-    return [
+    var list = stored || (D.isNewAccount() ? [] : [
       { id: 1, amount: 118000, status: "requested", method: "bank_transfer", date: "2026-12-10", note: "" },
       { id: 2, amount: 240000, status: "paid", method: "bank_transfer", date: "2026-10-02", note: "Payout #A-2041" }
-    ];
+    ]);
+    var email = sellerEmail();
+    if (email) {
+      read("dollarama-preview-all-payouts", []).forEach(function (payout) {
+        if (String(payout.email || "").toLowerCase() !== email) return;
+        var existing = list.find(function (item) { return item.id === payout.id; });
+        if (existing) existing.status = payout.status;
+        else list.unshift({ id: payout.id, amount: payout.amount, status: payout.status, method: payout.method, date: payout.date, note: payout.note });
+      });
+    }
+    return list;
   }
   function sellerEmail() { var user = D.currentUser(); return user && user.email ? String(user.email).toLowerCase() : ""; }
   function cryptoNetworks() { return read(NETWORKS_KEY, window.CRYPTO_NETWORKS || []); }
@@ -131,10 +139,11 @@
     }, 0);
   }
   function unitsSoldFor(productId) {
-    return paidSellerOrders().reduce(function (sum, order) {
-      return sum + (order.items || []).filter(function (item) { return item.productId === productId; })
-        .reduce(function (inner, item) { return inner + item.qty; }, 0);
-    }, 0);
+    return paidSellerOrders().filter(function (order) { return orderStatus(order) === "delivered"; })
+      .reduce(function (sum, order) {
+        return sum + (order.items || []).filter(function (item) { return item.productId === productId; })
+          .reduce(function (inner, item) { return inner + item.qty; }, 0);
+      }, 0);
   }
   function earnings() {
     var paid = paidSellerOrders();
@@ -150,11 +159,15 @@
       .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
     var spent = spending().reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
     var adjustments = balanceAdjustments().reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
+    var withdrawn = payouts().filter(function (payout) { return payout.status === "paid"; })
+      .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
     return {
       gross: gross, net: net, deliveredNet: deliveredNet, deposits: deposits, pending: pending,
       reserved: reserved, spent: spent, adjustments: adjustments,
       available: Math.max(0, deliveredNet + deposits + adjustments - reserved - spent),
-      delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid)
+      delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid),
+      ordersPlaced: sellerOrders().length, deliveredUnits: unitsSold(delivered),
+      invested: spent, withdrawn: withdrawn
     };
   }
   function sellerArt(product) {
@@ -166,7 +179,7 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"]] },
-    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"]] },
+    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"]] },
     { title: "Customers", items: [["reviews", "Reviews", "star"], ["messages", "Messages", "message"], ["returns", "Return requests", "refresh"]] },
     { title: "Store", items: [["storefront", "My storefront", "store"], ["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
     { title: "Help", items: [["support", "Seller support", "help"], ["notifications", "Notifications", "bell"]] }
@@ -204,16 +217,32 @@
       }).join("") + "</tbody></table></div>";
   }
 
+  function payoutFormHtml(earn) {
+    return '<form id="payout-form" class="form-grid">' +
+      '<div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + (Math.min(earn.available, 5000) / 100).toFixed(2) + '"></div>' +
+      '<div class="field"><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
+      '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
+      '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (earn.available < 1000 ? " disabled" : "") + ">Request withdrawal</button>" +
+      (earn.available < 1000 ? '<p class="small muted" style="margin-top:.3rem">You need $10 available to withdraw.</p>' : "") + "</div></form>";
+  }
+  function payoutTableHtml(payoutList) {
+    return '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
+      (payoutList.length ? payoutList.map(function (payout) {
+        return "<tr><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
+      }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No withdrawals yet.</td></tr>') +
+      "</tbody></table></div>";
+  }
+
   function panel(id) {
     if (id === "overview") {
       var stats = earnings();
       var orders = sellerOrders();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
-        [["Revenue", money(stats.net), "chart"], ["Orders", stats.orderCount, "package"], ["Units sold", stats.unitsSold, "check-circle"], ["Products", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"]].map(function (stat) {
+        [["Revenue (sold items)", money(stats.deliveredNet), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Revenue is net of the 10% commission. It includes paid orders that are still being prepared or shipped; earnings become withdrawable after delivery.</p>' +
+        '<p class="small muted" style="margin-top:.35rem">Revenue is the profit from delivered sales after the 10% commission. Orders placed counts every order that includes your products; units sold count once an order is delivered. Invested is the total spent buying inventory.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
@@ -221,7 +250,7 @@
           '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
             '<a class="mini-card mini-card-deposit" href="#earnings" data-seller-deposit><h3>' + icon("wallet", 14) + ' Deposit funds</h3><p>Add money to your wallet for stock and fees.</p></a>' +
             '<a class="mini-card" href="#source"><h3>' + icon("box", 14) + ' Buy inventory</h3><p>Stock your store with wallet funds.</p></a>' +
-            '<a class="mini-card" href="#earnings"><h3>' + icon("wallet", 14) + ' Request payout</h3><p>' + money(stats.available) + " available.</p></a>" +
+            '<a class="mini-card" href="#withdraw"><h3>' + icon("wallet", 14) + ' Withdraw funds</h3><p>' + money(stats.available) + " available to withdraw.</p></a>" +
             '<a class="mini-card" href="#settings"><h3>' + icon("settings", 14) + ' Polish your store</h3><p>Tagline, description and contacts.</p></a>' +
           "</div></div></div>" +
         notice("Preview seller dashboard: product, order and payout changes are stored in this browser and don't touch the public catalogue.", "");
@@ -335,21 +364,31 @@
         "</div>" +
 
         '<div class="panel"><div class="panel-head"><h2>Request a payout</h2><p>10% commission · minimum $10</p></div>' +
-          '<form id="payout-form" class="form-grid"><div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + (Math.min(earn.available, 5000) / 100).toFixed(2) + '"></div>' +
-          '<div class="field"><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
-          '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
-          '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (earn.available < 1000 ? " disabled" : "") + ">Request payout</button>" + (earn.available < 1000 ? '<p class="small muted" style="margin-top:.3rem">You need $10 available.</p>' : "") + "</div></form>" +
-          '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th>Note</th></tr></thead><tbody>' +
-          (payoutList.length ? payoutList.map(function (payout) {
-            return "<tr><td>" + money(payout.amount) + "</td><td>" + esc(payout.method.replace(/_/g, " ")) + "</td><td>" + badge(payout.status, payout.status === "paid" ? "badge-green" : "badge-yellow") + "</td><td>" + formatDate(payout.date) + "</td><td>" + esc(payout.note || "—") + "</td></tr>";
-          }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No payouts yet.</td></tr>') +
-          "</tbody></table></div></div>" +
+          payoutFormHtml(earn) + payoutTableHtml(payoutList) +
+        "</div>" +
 
         '<div class="panel"><div class="panel-head"><h2>Funds ledger</h2><p>Sales, deposits and payouts</p></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead><tbody>' +
           (ledger.length ? ledger.map(function (row) {
             return "<tr><td>" + formatDate(row.date) + "</td><td>" + esc(row.type) + "</td><td>" + esc(row.text) + "</td><td style=\"font-weight:700;color:" + (row.amount < 0 ? "var(--red)" : "var(--green)") + "\">" + (row.amount < 0 ? "−" : "+") + money(Math.abs(row.amount)) + "</td><td>" + badge(row.status, row.status === "paid" || row.status === "settled" || row.status === "confirmed" ? "badge-green" : "badge-yellow") + "</td></tr>";
           }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">Your sales, deposits and payouts will appear here.</td></tr>') +
         "</tbody></table></div></div>";
+    }
+
+    if (id === "withdraw") {
+      var wd = earnings();
+      var wdList = payouts();
+      var wdAwaiting = wdList.filter(function (payout) { return payout.status === "requested" || payout.status === "processing"; })
+        .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
+      return '<div class="stat-grid">' +
+        [["Available to withdraw", money(wd.available), "wallet"], ["Invested in stock", money(wd.invested), "tag"], ["Pending clearance", money(wd.pending), "clock"], ["Awaiting admin", money(wdAwaiting), "refresh"], ["Withdrawn", money(wd.withdrawn), "check-circle"]].map(function (stat) {
+          return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+        }).join("") + "</div>" +
+        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw. Invested is the total you have spent buying inventory.</p>' +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Withdraw funds</h2><p>Minimum $10 · admin approved</p></div>' +
+          notice("Withdrawal requests go to the marketplace admin under Finance → Seller payouts. The status updates here after the admin processes it.", "") +
+          payoutFormHtml(wd) +
+          '<p class="small" style="font-weight:800;margin-top:.8rem">Withdrawal history</p>' + payoutTableHtml(wdList) +
+        "</div>";
     }
 
     if (id === "reviews") {
@@ -584,23 +623,29 @@
         renderPanel("earnings");
       });
 
+    }
+
+    if (id === "earnings" || id === "withdraw") {
       var payoutForm = $("#payout-form");
       if (payoutForm) payoutForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var amount = Math.round(Number($("#payout-amount").value) * 100);
-        if (amount < 1000) return toast("The minimum payout is $10.");
+        if (!(amount > 0)) return toast("Enter a withdrawal amount above zero.");
+        if (amount < 1000) return toast("The minimum withdrawal is $10.");
         if (amount > earnings().available) return toast("That's more than your available balance.");
         var list = payouts();
-        list.unshift({ id: Date.now(), amount: amount, status: "requested", method: $("#payout-method").value, date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() });
-        write(PAYOUT_KEY, list);
+        var request = { id: Date.now(), amount: amount, status: "requested", method: $("#payout-method").value, date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() };
+        var localList = read(PAYOUT_KEY, null) || list.slice();
+        localList.unshift(request);
+        write(PAYOUT_KEY, localList);
         var globalPayouts = read("dollarama-preview-all-payouts", []);
         globalPayouts.unshift({
-          id: list[0].id, store: storeProfile().name, amount: amount, status: "requested",
-          method: list[0].method, date: list[0].date, note: list[0].note
+          id: request.id, store: storeProfile().name, seller: storeProfile().name, email: sellerEmail(), amount: amount, status: "requested",
+          method: request.method, date: request.date, note: request.note
         });
         write("dollarama-preview-all-payouts", globalPayouts);
-        toast("Payout requested.");
-        renderPanel("earnings");
+        toast("Withdrawal requested. The admin can see it in Seller payouts.");
+        renderPanel(id);
       });
     }
 
@@ -692,7 +737,7 @@
     mount.innerHTML =
       '<div class="dash-layout">' + sidebar(id) +
         '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · commission " + commissionPct + "% · payouts after delivery</p></div>" +
-          '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">' + icon("store", 13) + ' Storefront</a><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
+          '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">' + icon("store", 13) + ' Storefront</a><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
