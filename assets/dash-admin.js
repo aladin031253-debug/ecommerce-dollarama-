@@ -394,7 +394,12 @@
               ? '<span class="cell-main">1 USDT ≈ 1.00 USDT</span><span class="cell-sub">' + esc(rateSource) + "</span>"
               : '<span class="cell-main">' + esc(adminCoinAmount(request.coinPrice)) + " USDT/" + esc(request.coin) + '</span><span class="cell-sub">' + esc(rateSource) + "</span>")
             : "—";
-          var creditCell = '<span class="cell-main">' + adminUsdt(request.amount) + "</span>" + (request.coin ? '<span class="cell-sub">' + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + " deposited</span>" : "");
+          var creditSub = request.coin
+            ? (request.inputCurrency === "USDT" && request.coin !== "USDT"
+              ? "Seller entered " + adminUsdt(request.amount) + " · send " + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin)
+              : esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + " deposited")
+            : "";
+          var creditCell = '<span class="cell-main">' + adminUsdt(request.amount) + "</span>" + (creditSub ? '<span class="cell-sub">' + creditSub + "</span>" : "");
           return '<tr><td><span class="cell-main">' + esc(request.name || request.email) + '</span><span class="cell-sub">' + esc(request.email) + "</span></td>" +
             "<td>" + depositCell + "</td><td>" + rateCell + "</td><td>" + creditCell + '</td><td style="font-family:monospace;font-size:.6rem;word-break:break-all">' + esc(request.txHash || "—") + "</td><td>" + formatDate(request.date) + "</td>" +
             "<td>" + badge(request.status, request.status === "approved" ? "badge-green" : "badge-yellow") + "</td>" +

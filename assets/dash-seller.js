@@ -120,7 +120,7 @@
     { id: "solana", symbol: "SOL", binance: "SOLUSDT", match: /sol|solana/i }
   ];
   var livePrices = null;
-  var ethCoinPreference = "ETH";
+  var cryptoInputMode = "coin";
   function coinBySymbol(symbol) {
     return COINS.filter(function (coin) { return coin.symbol === symbol; })[0] || null;
   }
@@ -128,10 +128,19 @@
     var hay = network ? String((network.id || "") + " " + (network.name || "")) : "";
     return /eth|ethereum/i.test(hay) && /usdt|erc20|erc-20/i.test(hay);
   }
-  function coinForNetwork(network, preference) {
+  function networkCoin(network) {
     var hay = network ? String((network.id || "") + " " + (network.name || "")) : "";
-    if (networkHasEthUsdt(network) && String(preference || "").toUpperCase() === "USDT") return coinBySymbol("USDT");
     return COINS.filter(function (coin) { return coin.match.test(hay); })[0] || null;
+  }
+  function networkHasToggle(network) {
+    var primary = networkCoin(network);
+    return !!(primary && primary.id !== "tether");
+  }
+  function coinForNetwork(network, mode) {
+    var primary = networkCoin(network);
+    if (!primary) return null;
+    if (primary.id !== "tether" && networkHasEthUsdt(network) && mode === "usdt") return coinBySymbol("USDT");
+    return primary;
   }
   function fmtNumber(value, digits) {
     return Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -419,7 +428,13 @@
       var payoutList = payouts();
       var deposits = cryptoDeposits();
       var networks = cryptoNetworks();
-      var firstCoin = coinForNetwork(networks[0], ethCoinPreference);
+      var firstNetwork = networks[0] || null;
+      var firstPrimary = networkCoin(firstNetwork);
+      var firstHasToggle = networkHasToggle(firstNetwork);
+      var firstEthUsdt = networkHasEthUsdt(firstNetwork);
+      var firstUsdtMode = cryptoInputMode === "usdt" && firstHasToggle;
+      var firstAmountSymbol = firstUsdtMode && !firstEthUsdt ? "USDT" : (firstPrimary ? firstPrimary.symbol : "coin");
+      var firstBoxLabel = firstUsdtMode && !firstEthUsdt ? "You send (" + (firstPrimary ? firstPrimary.symbol : "coin") + ")" : "You receive (USDT)";
       var requests = depositRequests();
       var pendingDepositTotal = requests.filter(function (request) { return request.status === "pending"; })
         .reduce(function (sum, request) { return sum + Number(request.amount || 0); }, 0);
@@ -460,12 +475,12 @@
             '<div class="field"><label class="label" for="crypto-address">Deposit address</label><div style="display:flex;gap:.35rem"><input class="input" id="crypto-address" readonly value="' + esc(networks[0].address) + '"><button class="btn btn-outline btn-sm" type="button" id="crypto-copy">Copy</button></div></div>' +
           "</div>" : notice("No deposit networks are configured. Ask the admin to add one.", "warn")) +
           '<form id="crypto-form" class="form-grid" style="margin-top:.6rem">' +
-            '<div class="full" id="crypto-coin-toggle-wrap"' + (networkHasEthUsdt(networks[0]) ? "" : " hidden") + '><p class="label" id="crypto-coin-toggle-label">Coin on Ethereum</p><div class="chip-row" role="group" aria-labelledby="crypto-coin-toggle-label">' +
-              '<button type="button" class="chip" data-crypto-coin="ETH" aria-pressed="' + (ethCoinPreference === "USDT" ? "false" : "true") + '">ETH</button>' +
-              '<button type="button" class="chip" data-crypto-coin="USDT" aria-pressed="' + (ethCoinPreference === "USDT" ? "true" : "false") + '">USDT (ERC-20)</button>' +
+            '<div class="full" id="crypto-coin-toggle-wrap"' + (firstHasToggle ? "" : " hidden") + '><p class="label" id="crypto-coin-toggle-label">' + (firstEthUsdt ? "Coin on Ethereum" : "Type amount in") + '</p><div class="chip-row" role="group" aria-labelledby="crypto-coin-toggle-label">' +
+              '<button type="button" class="chip" data-crypto-mode="coin" aria-pressed="' + (firstUsdtMode ? "false" : "true") + '">' + esc(firstPrimary ? firstPrimary.symbol : "Coin") + '</button>' +
+              '<button type="button" class="chip" data-crypto-mode="usdt" aria-pressed="' + (firstUsdtMode ? "true" : "false") + '">' + (firstEthUsdt ? "USDT (ERC-20)" : "USDT") + '</button>' +
             "</div></div>" +
-            '<div class="field"><label class="label" for="crypto-amount">Amount (<span id="crypto-coin-symbol">' + esc(firstCoin ? firstCoin.symbol : "coin") + "</span>)</label><input class=\"input\" id=\"crypto-amount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"></div>" +
-            '<div class="field"><label class="label" for="crypto-usdt-value">You receive (USDT)</label><input class="input" id="crypto-usdt-value" readonly value="—" aria-describedby="crypto-rate-note"></div>' +
+            '<div class="field"><label class="label" for="crypto-amount">Amount (<span id="crypto-coin-symbol">' + esc(firstAmountSymbol) + "</span>)</label><input class=\"input\" id=\"crypto-amount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"></div>" +
+            '<div class="field"><label class="label" for="crypto-usdt-value" id="crypto-usdt-label">' + esc(firstBoxLabel) + '</label><input class="input" id="crypto-usdt-value" readonly value="—" aria-describedby="crypto-rate-note"></div>' +
             '<p class="small muted full" id="crypto-rate-note" style="margin:0">Fetching live price…</p>' +
             '<div class="field full"><label class="label" for="crypto-tx">Transaction hash</label><input class="input" id="crypto-tx" placeholder="Paste the transaction hash"></div>' +
             '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" id="crypto-submit">Submit deposit request</button></div>' +
@@ -720,20 +735,32 @@
       var usdtBox = $("#crypto-usdt-value");
       var rateNote = $("#crypto-rate-note");
       var symbolLabel = $("#crypto-coin-symbol");
+      var boxLabel = $("#crypto-usdt-label");
       var coinToggleWrap = $("#crypto-coin-toggle-wrap");
+      var toggleLabel = $("#crypto-coin-toggle-label");
+      var modeChips = $$("[data-crypto-mode]");
       var currentNetwork = function () {
         var name = networkSelect ? networkSelect.value : "";
         return cryptoNetworkList.filter(function (item) { return item.name === name; })[0] || null;
       };
       var refreshCryptoPreview = function () {
         var network = currentNetwork();
-        if (coinToggleWrap) coinToggleWrap.hidden = !networkHasEthUsdt(network);
-        $$("[data-crypto-coin]").forEach(function (button) {
-          button.setAttribute("aria-pressed", button.dataset.cryptoCoin === ethCoinPreference ? "true" : "false");
+        var primary = networkCoin(network);
+        var ethUsdt = networkHasEthUsdt(network);
+        var hasToggle = networkHasToggle(network);
+        var usdtMode = cryptoInputMode === "usdt" && hasToggle;
+        var typingUsdt = usdtMode && !ethUsdt;
+        if (coinToggleWrap) coinToggleWrap.hidden = !hasToggle;
+        if (toggleLabel) toggleLabel.textContent = ethUsdt ? "Coin on Ethereum" : "Type amount in";
+        modeChips.forEach(function (button) {
+          var isUsdtChip = button.dataset.cryptoMode === "usdt";
+          button.textContent = isUsdtChip ? (ethUsdt ? "USDT (ERC-20)" : "USDT") : (primary ? primary.symbol : "Coin");
+          button.setAttribute("aria-pressed", (isUsdtChip ? usdtMode : !usdtMode) ? "true" : "false");
         });
-        var coin = coinForNetwork(network, ethCoinPreference);
-        if (symbolLabel) symbolLabel.textContent = coin ? coin.symbol : "coin";
-        if (cryptoAmountInput) cryptoAmountInput.placeholder = coin ? "0.00 " + coin.symbol : "0.00";
+        var coin = coinForNetwork(network, cryptoInputMode);
+        if (symbolLabel) symbolLabel.textContent = typingUsdt ? "USDT" : (coin ? coin.symbol : "coin");
+        if (boxLabel) boxLabel.textContent = typingUsdt ? "You send (" + (coin ? coin.symbol : "coin") + ")" : "You receive (USDT)";
+        if (cryptoAmountInput) cryptoAmountInput.placeholder = typingUsdt ? "0.00 USDT" : (coin ? "0.00 " + coin.symbol : "0.00");
         if (!coin) {
           if (usdtBox) usdtBox.value = "—";
           if (rateNote) rateNote.textContent = "Live pricing isn't available for this network yet. Choose BTC, ETH, USDT or SOL.";
@@ -750,9 +777,14 @@
           if (rateNote) rateNote.textContent = "Live " + coin.symbol + " price is unavailable right now. Try again in a moment.";
           return;
         }
-        var coinAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
-        var usdtCents = coinAmount > 0 ? Math.round(coinAmount * price * 100) : 0;
-        if (usdtBox) usdtBox.value = usdtCents > 0 ? fmtNumber(usdtCents / 100, 2) + " USDT" : "0.00 USDT";
+        var typed = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
+        if (typingUsdt) {
+          var coinEquiv = typed > 0 ? typed / price : 0;
+          if (usdtBox) usdtBox.value = typed > 0 ? coinAmountLabel(Number(coinEquiv.toFixed(8))) + " " + coin.symbol : "0 " + coin.symbol;
+        } else {
+          var usdtCents = typed > 0 ? Math.round(typed * price * 100) : 0;
+          if (usdtBox) usdtBox.value = usdtCents > 0 ? fmtNumber(usdtCents / 100, 2) + " USDT" : "0.00 USDT";
+        }
         var time = "";
         try { time = new Date(cryptoPriceInfo.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (error) { time = ""; }
         var label = cryptoPriceInfo.source === "live" ? "Live rate" : cryptoPriceInfo.source === "cache" ? "Recent rate" : "Offline estimate";
@@ -770,9 +802,9 @@
         $("#crypto-address").value = network ? network.address : "";
         refreshCryptoPreview();
       });
-      $$("[data-crypto-coin]").forEach(function (button) {
+      modeChips.forEach(function (button) {
         button.addEventListener("click", function () {
-          ethCoinPreference = button.dataset.cryptoCoin === "USDT" ? "USDT" : "ETH";
+          cryptoInputMode = button.dataset.cryptoMode === "usdt" ? "usdt" : "coin";
           refreshCryptoPreview();
         });
       });
@@ -794,10 +826,11 @@
         event.preventDefault();
         var selectedNetwork = currentNetwork();
         if (!selectedNetwork) return toast("Choose a deposit network.");
-        var coin = coinForNetwork(selectedNetwork, ethCoinPreference);
+        var typingUsdt = cryptoInputMode === "usdt" && networkHasToggle(selectedNetwork) && !networkHasEthUsdt(selectedNetwork);
+        var coin = coinForNetwork(selectedNetwork, cryptoInputMode);
         if (!coin) return toast("Live pricing isn't available for this network. Choose BTC, ETH, USDT or SOL.");
-        var coinAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
-        if (!(coinAmount > 0)) return toast("Enter the amount of " + coin.symbol + " you deposited.");
+        var typedAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
+        if (!(typedAmount > 0)) return toast(typingUsdt ? "Enter the USDT amount you want to deposit." : "Enter the amount of " + coin.symbol + " you deposited.");
         var txHash = $("#crypto-tx").value.trim();
         if (txHash.length < 4) return toast("Paste the transaction hash so the admin can verify it.");
         var submitBtn = $("#crypto-submit");
@@ -811,23 +844,37 @@
             refreshCryptoPreview();
             return toast("Live " + coin.symbol + " price is unavailable right now. Please try again.");
           }
-          var usdtCents = Math.round(coinAmount * price * 100);
-          if (!(usdtCents > 0)) {
-            resetBtn();
-            return toast("That amount is too small to convert to USDT.");
+          var coinAmount, usdtCents;
+          if (typingUsdt) {
+            usdtCents = Math.round(typedAmount * 100);
+            coinAmount = Number((usdtCents / 100 / price).toFixed(8));
+            if (!(usdtCents > 0) || !(coinAmount > 0)) {
+              resetBtn();
+              return toast("That amount is too small to convert to USDT.");
+            }
+          } else {
+            coinAmount = typedAmount;
+            usdtCents = Math.round(coinAmount * price * 100);
+            if (!(usdtCents > 0)) {
+              resetBtn();
+              return toast("That amount is too small to convert to USDT.");
+            }
           }
           var requestList = read(DEPOSIT_REQUESTS_KEY, []);
           requestList.unshift({
             id: Date.now(), email: sellerEmail(), name: (D.currentUser() || {}).name || "Seller",
             network: selectedNetwork.name, address: selectedNetwork.address,
             coin: coin.symbol, coinAmount: coinAmount, coinPrice: price, amount: usdtCents,
+            inputCurrency: typingUsdt ? "USDT" : coin.symbol,
             priceSource: info.source, priceProvider: info.provider, priceAt: info.at,
             txHash: txHash, status: "pending", date: new Date().toISOString()
           });
           write(DEPOSIT_REQUESTS_KEY, requestList);
-          toast(coin.id === "tether"
-            ? coinAmountLabel(coinAmount) + " USDT deposited. " + usdt(usdtCents) + " will be credited after admin approval."
-            : coinAmountLabel(coinAmount) + " " + coin.symbol + " = " + usdt(usdtCents) + " at the live rate. Credited after admin approval.");
+          toast(typingUsdt
+            ? usdt(usdtCents) + " = " + coinAmountLabel(coinAmount) + " " + coin.symbol + " to send at the live rate. Credited after admin approval."
+            : coin.id === "tether"
+              ? coinAmountLabel(coinAmount) + " USDT deposited. " + usdt(usdtCents) + " will be credited after admin approval."
+              : coinAmountLabel(coinAmount) + " " + coin.symbol + " = " + usdt(usdtCents) + " at the live rate. Credited after admin approval.");
           renderPanel("earnings");
         });
       });
