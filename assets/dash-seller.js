@@ -1610,7 +1610,7 @@
     setInterval(function () {
       if (document.hidden) return;
       liveSellerRefresh();
-    }, 4000);
+    }, 1000);
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";

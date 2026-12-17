@@ -1382,7 +1382,7 @@
         var tag = (active.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select") return;
       }
-      location.reload();
+      var id = (location.hash || "#overview").slice(1); if (!TITLES[id]) id = "overview"; renderPanel(id);
     };
     window.addEventListener("storage", function (event) {
       if (!event || !event.key) return;

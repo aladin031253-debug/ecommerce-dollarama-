@@ -2020,7 +2020,7 @@
       }, 100);
       setTimeout(function () {
         try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
-      }, 1200);
+      }, 300);
     }).catch(function () {});
   }
   startBackendSync();
