@@ -491,7 +491,7 @@ window.FAQ_GROUPS = [
   ]},
   { category: "Sellers", items: [
     ["How do I become a seller?", "Click Become a seller, submit your business details and verification documents, and wait for review. Approved sellers get dashboard access."],
-    ["How much does DOLLARAMA take?", "Commission is a percentage of each sale, agreed when your store is approved (the demo default is 10%). There are no listing fees."],
+    ["How much does DOLLARAMA take?", "The demo default is a 10% seller commission plus a 5% admin commission (15% total per sale), so the seller receives 85% of a delivered order. Sellers can also buy any item listed in the store at 15% off retail to resell. There are no listing fees."],
     ["When do sellers get paid?", "Earnings become available after delivery. Sellers request a payout from the dashboard and finance reviews it."]
   ]},
   { category: "Product Information", items: [
@@ -593,7 +593,7 @@ window.LEGAL_DOCS = {
     notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
       ["Your store", "You are responsible for your listings, pricing, stock, product safety, taxes and the accuracy of your business information. Verification documents must be genuine."],
-      ["Commission", "DOLLARAMA charges commission per sale at the rate agreed at approval (the demo default is 10%). There are no listing fees. Commission is reversed when an order is cancelled or refunded."],
+      ["Commission", "DOLLARAMA charges commission per sale (the demo default is 10% seller commission plus 5% admin commission, 15% total, so the seller receives 85%). There are no listing fees. Sellers can buy any item listed in the store at 15% off retail to resell it. Commission is reversed when an order is cancelled or refunded."],
       ["Fulfilment", "Ship within 1–2 business days, pack securely, use tracked delivery and keep stock counts accurate. Late or cancelled orders affect your ranking."],
       ["Payouts", "Earnings become available after delivery and can be requested from the dashboard. Finance reviews requests; bank transfers can take 3–5 business days."],
       ["Listings and conduct", "No counterfeit, unsafe, stolen or prohibited goods. No manipulating reviews, prices or stock. Respond to customer questions honestly."],

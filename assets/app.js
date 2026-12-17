@@ -57,6 +57,39 @@
   function write(key, value) {
     try { localStorage.setItem(storageKey(key), JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
   }
+
+  /* ── marketplace commission & seller resale settings (global) ── */
+  var COMMISSION_KEY = "dollarama-preview-commissions";
+  var DEFAULT_COMMISSIONS = { seller: 10, admin: 5, resaleDiscount: 15 };
+  function commissionPct(value, fallback, max) {
+    if (value === undefined || value === null || value === "") return fallback;
+    var number = Number(value);
+    if (!isFinite(number)) return fallback;
+    return Math.round(Math.max(0, Math.min(max, number)) * 100) / 100;
+  }
+  function commissionSettings() {
+    var stored = read(COMMISSION_KEY, null) || {};
+    var seller = commissionPct(stored.seller, DEFAULT_COMMISSIONS.seller, 60);
+    var admin = commissionPct(stored.admin, DEFAULT_COMMISSIONS.admin, 60);
+    if (seller + admin > 95) { seller = DEFAULT_COMMISSIONS.seller; admin = DEFAULT_COMMISSIONS.admin; }
+    return {
+      seller: seller,
+      admin: admin,
+      resaleDiscount: commissionPct(stored.resaleDiscount, DEFAULT_COMMISSIONS.resaleDiscount, 90)
+    };
+  }
+  function saveCommissionSettings(next) {
+    var seller = commissionPct(next && next.seller, DEFAULT_COMMISSIONS.seller, 60);
+    var admin = commissionPct(next && next.admin, DEFAULT_COMMISSIONS.admin, 60);
+    if (seller + admin > 95) return null;
+    var settings = {
+      seller: seller,
+      admin: admin,
+      resaleDiscount: commissionPct(next && next.resaleDiscount, DEFAULT_COMMISSIONS.resaleDiscount, 90)
+    };
+    write(COMMISSION_KEY, settings);
+    return settings;
+  }
   function isNewAccount() {
     if (!user || !user.email) return false;
     var email = String(user.email).toLowerCase();
@@ -1599,6 +1632,7 @@
     money: money, escapeHtml: escapeHtml, icon: icon, stars: stars,
     discountPercent: discountPercent, productImage: productImage, productCard: productCard,
     toast: toast, read: read, write: write,
+    commissionSettings: commissionSettings, saveCommissionSettings: saveCommissionSettings,
     keys: {
       cart: CART_KEY, wishlist: WISH_KEY, coupon: COUPON_KEY, currency: CURRENCY_KEY,
       country: COUNTRY_KEY, user: USER_KEY, notifications: NOTIF_KEY, viewed: VIEWED_KEY,

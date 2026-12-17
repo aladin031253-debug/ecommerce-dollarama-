@@ -222,6 +222,52 @@
     });
     syncGlobalOrderStatus(number, status, message);
   }
+  function commissionConfig() {
+    return D.commissionSettings ? D.commissionSettings() : { seller: 10, admin: 5, resaleDiscount: 15 };
+  }
+  function feeSummary() {
+    var cfg = commissionConfig();
+    var seller = Number(cfg.seller) || 0;
+    var admin = Number(cfg.admin) || 0;
+    var total = Math.min(100, Math.round((seller + admin) * 100) / 100);
+    var net = Math.max(0, Math.round((100 - total) * 100) / 100);
+    return {
+      seller: seller, admin: admin, total: total, net: net,
+      resaleDiscount: Number(cfg.resaleDiscount) || 0
+    };
+  }
+  function sellerNetCents(total) {
+    return Math.round(total * feeSummary().net / 100);
+  }
+  function markAllOrdersDelivered() {
+    var pending = state.orders.filter(function (order) { return adminOrderStatus(order) !== "delivered"; });
+    if (!pending.length) return { count: 0, credited: 0 };
+    var now = new Date().toISOString();
+    var overrides = read(GLOBAL_STATUS_KEY, {});
+    var scoped = read(ORDER_STATUS_KEY, {});
+    var numbers = {};
+    var credited = 0;
+    pending.forEach(function (order) {
+      numbers[order.number] = true;
+      overrides[order.number] = "delivered";
+      scoped[order.number] = "delivered";
+      if (order.sellerEmail) credited += sellerNetCents(orderTotal(order));
+    });
+    write(GLOBAL_STATUS_KEY, overrides);
+    write(ORDER_STATUS_KEY, scoped);
+    state.orders = state.orders.map(function (order) {
+      return Object.assign({}, order, { adminStatus: "delivered" });
+    });
+    write("dollarama-preview-all-orders", read("dollarama-preview-all-orders", []).map(function (order) {
+      if (!numbers[order.number]) return order;
+      var timeline = (order.timeline || []).slice();
+      if (!timeline.some(function (event) { return event.status === "delivered"; })) {
+        timeline.push({ status: "delivered", message: "Delivered by admin.", date: now });
+      }
+      return Object.assign({}, order, { status: "delivered", timeline: timeline });
+    }));
+    return { count: pending.length, credited: credited };
+  }
   function adminSellers() {
     var seen = {};
     var list = [];
@@ -243,7 +289,7 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
-    { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["sendorder", "Send order", "send"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
+    { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["sendorder", "Send order", "send"], ["deliverall", "Deliver all & fees", "check-circle"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
     { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["balances", "Balance adjuster", "chart"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
     { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
@@ -291,6 +337,7 @@
     var activeSellers = sellerAccounts.length;
     var revenue = state.orders.reduce(function (sum, order) { return sum + orderTotal(order); }, 0);
     var pendingWithdrawals = state.payouts.filter(function (payout) { return payout.status === "requested"; });
+    var fee = feeSummary();
 
     if (id === "overview") {
       return stats([
@@ -298,7 +345,8 @@
         ["Active sellers", activeSellers, "store"],
         ["Orders", state.orders.length, "package"],
         ["Gross revenue", money(revenue), "chart"],
-        ["Commission", money(Math.round(revenue * 0.1)), "wallet"],
+        ["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
+        ["Admin commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
         ["Withdraw requests", pendingWithdrawals.length, "wallet"],
         ["Pending applications", state.applications.filter(function (a) { return a.status === "pending"; }).length, "clock"],
         ["Refund requests", state.refunds.filter(function (r) { return r.status === "requested"; }).length, "refresh"],
@@ -406,7 +454,7 @@
     }
 
     if (id === "orders") {
-      return '<div class="panel"><div class="panel-head"><h2>Order management</h2><p>Changes appear on the tracking page and seller dashboards too.</p></div>' +
+      return '<div class="panel"><div class="panel-head"><div><h2>Order management</h2><p>Changes appear on the tracking page and seller dashboards too.</p></div><a class="btn btn-outline btn-sm" href="#deliverall">' + icon("check-circle", 13) + ' Deliver all &amp; fees</a></div>' +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Seller</th><th>Date</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody>' +
         state.orders.map(function (order) {
           var status = adminOrderStatus(order);
@@ -438,13 +486,13 @@
           '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
           '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
         "</form>" +
-        notice("The seller only sees the orders sent to them and how many they received. The order total minus 10% commission is credited to their available balance when the order is marked delivered.", "") +
+        notice("The seller only sees the orders sent to them and how many they received. When delivered, the order total minus seller commission (" + fee.seller + "%) and admin commission (" + fee.admin + "%) is credited to their available balance (" + fee.net + "% of the order total).", "") +
         "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Orders sent to sellers</h2><p>' + sentOrders.length + " assigned by admin</p></div><a class=\"link-arrow\" href=\"#orders\">All orders " + icon("arrow", 12) + "</a></div>" +
           (sentOrders.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Seller</th><th>Item</th><th>Total</th><th>Seller gets</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
             sentOrders.map(function (order) {
               var status = adminOrderStatus(order);
-              var sellerNet = Math.round(orderTotal(order) * 0.9);
+              var sellerNet = sellerNetCents(orderTotal(order));
               var closed = status === "cancelled" || status === "refunded";
               return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + formatDate(order.date) + "</span></td>" +
                 "<td>" + esc(order.sellerName || order.sellerEmail) + '<span class="cell-sub">' + esc(order.sellerEmail || "") + "</span></td>" +
@@ -459,6 +507,53 @@
                   '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></div></td></tr>';
             }).join("") + "</tbody></table></div>"
             : '<div class="empty-mini">No orders sent to sellers yet. Use the form above to send an order.</div>') +
+        "</div>";
+    }
+
+    if (id === "deliverall") {
+      var deliverOrders = state.orders;
+      var totalOrders = deliverOrders.length;
+      var deliveredOrders = deliverOrders.filter(function (order) { return adminOrderStatus(order) === "delivered"; }).length;
+      var awaitingOrders = deliverOrders.filter(function (order) { return adminOrderStatus(order) !== "delivered"; });
+      var pendingCredit = awaitingOrders.reduce(function (sum, order) {
+        return order.sellerEmail ? sum + sellerNetCents(orderTotal(order)) : sum;
+      }, 0);
+      var creditedTotal = deliverOrders.reduce(function (sum, order) {
+        return adminOrderStatus(order) === "delivered" && order.sellerEmail ? sum + sellerNetCents(orderTotal(order)) : sum;
+      }, 0);
+      var resalePayPct = Math.round((100 - fee.resaleDiscount) * 100) / 100;
+      return stats([
+        ["Total orders", totalOrders, "package"],
+        ["Delivered", deliveredOrders, "check-circle"],
+        ["Awaiting delivery", awaitingOrders.length, "clock"],
+        ["Credit due on delivery", money(pendingCredit), "wallet"]
+      ]) +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Mark all orders delivered</h2><p>Deliver every order in one click and release seller earnings.</p></div></div>' +
+          '<p class="small muted">This sets every order in the admin list to delivered and adds the delivered step to customer tracking. Orders sent to a seller are credited automatically.</p>' +
+          '<div class="pill-row" style="margin-top:.55rem"><button type="button" class="btn btn-dark btn-sm" id="admin-deliver-all"' + (awaitingOrders.length ? "" : " disabled") + '>' + (awaitingOrders.length
+            ? icon("check-circle", 13) + " Mark all " + totalOrders + " order" + (totalOrders === 1 ? "" : "s") + " delivered"
+            : icon("check", 13) + " All orders delivered") + "</button>" +
+            (awaitingOrders.length
+              ? '<span class="small muted">' + awaitingOrders.length + " awaiting · " + money(pendingCredit) + " will be credited for admin-sent orders after commission (" + fee.net + "% of each order).</span>"
+              : '<span class="small muted">' + (totalOrders ? "Every order is already delivered." : "No orders yet.") + "</span>") +
+          "</div>" +
+          (deliveredOrders ? '<p class="small muted" style="margin-top:.5rem">Credited on delivered orders so far: <strong>' + money(creditedTotal) + "</strong></p>" : "") +
+        "</div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Commission &amp; seller resale</h2><p>Applies to every order and seller purchase in this browser.</p></div></div>' +
+          '<div class="stat-grid" style="margin-bottom:.7rem">' +
+            [["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
+             ["Admin commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
+             ["Seller receives (" + fee.net + "%)", money(Math.round(revenue * fee.net / 100)), "wallet"],
+             ["Seller resale cost", resalePayPct + "% of retail", "tag"]].map(function (stat) {
+              return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+            }).join("") + "</div>" +
+          '<form id="commission-form" class="form-grid">' +
+            '<div class="field"><label class="label" for="commission-seller">Seller commission (%)</label><input class="input" id="commission-seller" inputmode="decimal" value="' + fee.seller + '"></div>' +
+            '<div class="field"><label class="label" for="commission-admin">Admin commission (%)</label><input class="input" id="commission-admin" inputmode="decimal" value="' + fee.admin + '"></div>' +
+            '<div class="field"><label class="label" for="commission-resale">Seller resale discount (%)</label><input class="input" id="commission-resale" inputmode="decimal" value="' + fee.resaleDiscount + '"></div>' +
+            '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save commission settings</button> <span class="small muted">Seller receives ' + fee.net + "% of each delivered order; seller cost is " + resalePayPct + "% of retail.</span></div>" +
+          "</form>" +
+          notice("On every delivered order the seller receives the order total minus seller commission (" + fee.seller + "%) and admin commission (" + fee.admin + "%) = " + fee.net + "%. Only sellers get " + fee.resaleDiscount + "% off every item listed in the store to resell it (seller cost " + resalePayPct + "% of retail).", "") +
         "</div>";
     }
 
@@ -685,7 +780,7 @@
           '<div class="field"><label class="label" for="admin-site-name">Site name</label><input class="input" id="admin-site-name" value="' + esc(state.settings.site_name) + '"></div>' +
           '<div class="field"><label class="label" for="admin-tagline">Tagline</label><input class="input" id="admin-tagline" value="' + esc(state.settings.tagline) + '"></div>' +
           '<div class="field"><label class="label" for="admin-support-email">Support email</label><input class="input" id="admin-support-email" type="email" value="' + esc(state.settings.support_email) + '"></div>' +
-          '<div class="field"><label class="label" for="admin-commission">Default commission (%)</label><input class="input" id="admin-commission" inputmode="numeric" value="' + state.settings.commission + '"></div>' +
+          '<div class="field full"><p class="label">Commission &amp; seller resale</p><p class="small muted" style="margin:0">Seller commission ' + fee.seller + "% + admin commission " + fee.admin + "% (seller receives " + fee.net + "%); sellers get " + fee.resaleDiscount + "% off every store item to resell. <a class=\"link-inline\" href=\"#deliverall\">Change in Deliver all &amp; fees</a></p></div>" +
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save settings</button></div>' +
         "</form>" + notice("The static pages read their copy from assets/data.js, so these settings are stored for the admin preview only.", "") +
         '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every admin change, role override and audit entry, then reload from zero.</p>' +
@@ -960,7 +1055,7 @@
         applyOrderStatus(number, status, "Status updated by admin.");
         log("Order status updated to " + status, number);
         toast(status === "delivered" && target && target.sellerEmail
-          ? "Order " + number + " delivered. " + money(Math.round(orderTotal(target) * 0.9)) + " credited to " + (target.sellerName || target.sellerEmail) + "."
+          ? "Order " + number + " delivered. " + money(sellerNetCents(orderTotal(target))) + " credited to " + (target.sellerName || target.sellerEmail) + "."
           : "Order " + number + " marked " + status.replace(/_/g, " ") + ".");
         refresh();
       });
@@ -974,7 +1069,8 @@
         var product = productById($("#assign-item").value);
         var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 1));
         if (!product) { assignTotal.textContent = ""; return; }
-        assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(Math.round(product.price * qty * 0.9)) + " after delivery";
+        var assignFee = feeSummary();
+        assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(sellerNetCents(product.price * qty)) + " after delivery (" + assignFee.seller + "% seller + " + assignFee.admin + "% admin commission)";
       };
       if (assignForm) {
         $("#assign-item").addEventListener("change", updateAssignTotal);
@@ -1026,10 +1122,40 @@
           applyOrderStatus(number, "delivered", "Delivered by admin.");
           log("Order delivered", number);
           toast(target && target.sellerEmail
-            ? "Order " + number + " delivered. " + money(Math.round(orderTotal(target) * 0.9)) + " credited to " + (target.sellerName || target.sellerEmail) + "."
+            ? "Order " + number + " delivered. " + money(sellerNetCents(orderTotal(target))) + " credited to " + (target.sellerName || target.sellerEmail) + "."
             : "Order " + number + " marked delivered.");
           refresh();
         });
+      });
+    }
+
+    if (id === "deliverall") {
+      var deliverAllButton = $("#admin-deliver-all");
+      if (deliverAllButton) deliverAllButton.addEventListener("click", function () {
+        var result = markAllOrdersDelivered();
+        if (!result.count) return toast("No orders are waiting for delivery.");
+        log("Pending orders marked delivered", result.count + " order" + (result.count === 1 ? "" : "s"));
+        toast(result.count + " order" + (result.count === 1 ? "" : "s") + " marked delivered." + (result.credited > 0 ? " " + money(result.credited) + " credited to sellers." : ""));
+        refresh();
+      });
+      var commissionForm = $("#commission-form");
+      if (commissionForm) commissionForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var readPercent = function (selector) {
+          var raw = $(selector).value.trim();
+          return raw === "" ? NaN : Number(raw);
+        };
+        var sellerPct = readPercent("#commission-seller");
+        var adminPct = readPercent("#commission-admin");
+        var resalePct = readPercent("#commission-resale");
+        if (!isFinite(sellerPct) || sellerPct < 0 || sellerPct > 60) return toast("Seller commission must be between 0 and 60%.");
+        if (!isFinite(adminPct) || adminPct < 0 || adminPct > 60) return toast("Admin commission must be between 0 and 60%.");
+        if (sellerPct + adminPct > 95) return toast("Seller and admin commission can't add up to more than 95%.");
+        if (!isFinite(resalePct) || resalePct < 0 || resalePct > 90) return toast("Seller resale discount must be between 0 and 90%.");
+        if (D.saveCommissionSettings) D.saveCommissionSettings({ seller: sellerPct, admin: adminPct, resaleDiscount: resalePct });
+        log("Commission settings saved", "seller " + sellerPct + "%, admin " + adminPct + "%, resale discount " + resalePct + "%");
+        toast("Commission saved: seller " + sellerPct + "% + admin " + adminPct + "%, seller resale discount " + resalePct + "%.");
+        refresh();
       });
     }
 
@@ -1253,7 +1379,7 @@
         site_name: $("#admin-site-name").value.trim() || "DOLLARAMA",
         tagline: $("#admin-tagline").value.trim(),
         support_email: $("#admin-support-email").value.trim(),
-        commission: Math.max(0, Math.min(30, Number($("#admin-commission").value) || 10))
+        commission: state.settings.commission
       };
       log("Marketplace settings saved", "settings");
       toast("Settings saved in this browser.");

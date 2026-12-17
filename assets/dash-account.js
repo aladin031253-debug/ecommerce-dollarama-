@@ -23,6 +23,7 @@
   var PRIVACY_KEY = "dollarama-preview-privacy";
   var SETTINGS_KEY = "dollarama-preview-settings";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
+  var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var LOCAL_MESSAGES_KEY = "dollarama-preview-messages";
 
   var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
@@ -44,7 +45,12 @@
     return isDemoAccount() ? local.concat(window.DEMO_ORDERS || []) : local;
   }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
-  function orderStatus(order) { return statusOverrides()[order.number] || order.status; }
+  function globalStatusOverrides() { return read(GLOBAL_STATUS_KEY, {}); }
+  function orderStatus(order) {
+    var global = globalStatusOverrides()[order.number];
+    if (global) return global;
+    return statusOverrides()[order.number] || order.status;
+  }
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
     return (order.items || []).reduce(function (sum, item) {
@@ -59,6 +65,8 @@
     var done = (order.timeline || []).map(function (event) { return event.status; });
     var overrides = statusOverrides();
     if (overrides[order.number]) done.push(overrides[order.number]);
+    var global = globalStatusOverrides();
+    if (global[order.number]) done.push(global[order.number]);
     var step = 0;
     ORDER_FLOW.forEach(function (status, index) { if (done.indexOf(status) !== -1) step = index; });
     return step;

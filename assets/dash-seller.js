@@ -26,8 +26,25 @@
   var NETWORKS_KEY = "dollarama-preview-crypto-networks";
   var SPEND_KEY = "dollarama-preview-seller-spending";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
-  var COMMISSION = 0.10;
   var withdrawTab = "crypto";
+
+  function commissionSettings() {
+    return D.commissionSettings ? D.commissionSettings() : { seller: 10, admin: 5, resaleDiscount: 15 };
+  }
+  function fees() {
+    var cfg = commissionSettings();
+    var seller = Number(cfg.seller) || 0;
+    var admin = Number(cfg.admin) || 0;
+    var total = Math.min(100, Math.round((seller + admin) * 100) / 100);
+    var net = Math.max(0, Math.round((100 - total) * 100) / 100);
+    var resaleDiscount = Number(cfg.resaleDiscount) || 0;
+    return {
+      seller: seller, admin: admin, total: total, net: net, netRate: net / 100,
+      resaleDiscount: resaleDiscount, resaleCostRate: (100 - resaleDiscount) / 100
+    };
+  }
+  function sellerNet(gross) { return Math.round(gross * fees().netRate); }
+  function resaleCost(retail) { return Math.round(retail * fees().resaleCostRate); }
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() {
@@ -95,7 +112,8 @@
     return (order.items || []).reduce(function (sum, item) {
       if (!assigned && ids.indexOf(item.productId) === -1) return sum;
       var product = productById(item.productId);
-      var price = product ? product.price : Number(item.price || 0);
+      var itemPrice = Number(item.price);
+      var price = item.price !== undefined && item.price !== null && isFinite(itemPrice) ? itemPrice : (product ? product.price : 0);
       return sum + price * item.qty;
     }, 0);
   }
@@ -274,11 +292,12 @@
     var delivered = paid.filter(function (order) { return orderStatus(order) === "delivered"; });
     var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
     var deliveredGross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
-    var net = Math.round(gross * (1 - COMMISSION));
-    var deliveredNet = Math.round(deliveredGross * (1 - COMMISSION));
+    var rate = fees();
+    var net = Math.round(gross * rate.netRate);
+    var deliveredNet = Math.round(deliveredGross * rate.netRate);
     var deposits = cryptoDeposits()
       .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
-    var pending = Math.round((gross - deliveredGross) * (1 - COMMISSION));
+    var pending = Math.round((gross - deliveredGross) * rate.netRate);
     var reserved = payouts().filter(function (payout) { return ["requested", "processing", "paid"].indexOf(payout.status) !== -1; })
       .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
     var spent = spending().reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
@@ -314,7 +333,7 @@
   function sidebar(active) {
     var store = storeProfile();
     return '<aside class="dash-side" aria-label="Seller">' +
-      '<div class="dash-side-user"><span class="avatar" style="background:var(--yellow)">' + esc(store.name.slice(0, 2).toUpperCase()) + '</span><div><p>' + esc(store.name) + '</p><span>Active seller · 10% commission</span></div></div>' +
+      '<div class="dash-side-user"><span class="avatar" style="background:var(--yellow)">' + esc(store.name.slice(0, 2).toUpperCase()) + '</span><div><p>' + esc(store.name) + '</p><span>Active seller · ' + fees().total + "% commission</span></div></div>" +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
           return '<a href="#' + item[0] + '" data-seller-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + "</a>";
@@ -382,12 +401,13 @@
     if (id === "overview") {
       var stats = earnings();
       var orders = sellerOrders();
+      var overviewRate = fees();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
         [["Revenue (sold items)", money(stats.deliveredNet), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Revenue is the profit from delivered sales after the 10% commission. Orders placed counts every order sent to you or that includes your products; units sold count once an order is delivered. Invested is the total spent buying inventory.</p>' +
+        '<p class="small muted" style="margin-top:.35rem">Revenue is the profit from delivered sales after commission (' + overviewRate.seller + "% seller + " + overviewRate.admin + "% admin = " + overviewRate.total + "%; you receive " + overviewRate.net + "%). Orders placed counts every order sent to you or that includes your products; units sold count once an order is delivered. Invested is the total spent buying inventory. Sellers get " + overviewRate.resaleDiscount + "% off every store item in Buy inventory.</p>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
@@ -403,6 +423,7 @@
 
     if (id === "orders") {
       var received = sellerOrders();
+      var orderRate = fees();
       var deliveredCount = received.filter(function (order) { return orderStatus(order) === "delivered"; }).length;
       var inProgress = received.filter(function (order) {
         var status = orderStatus(order);
@@ -414,7 +435,7 @@
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         ordersTable(received) + "</div>" +
-        notice("The admin can send you orders for any item. When an order is marked delivered, your share (after 10% commission) is credited to your available balance. Update fulfilment as you pack and ship.", "");
+        notice("The admin can send you orders for any item. When an order is marked delivered, your share (the order total minus " + orderRate.seller + "% seller commission and " + orderRate.admin + "% admin commission — " + orderRate.net + "% of the total) is credited to your available balance. Update fulfilment as you pack and ship.", "");
     }
 
     if (id === "products") {
@@ -440,12 +461,14 @@
 
     if (id === "source") {
       var wallet = earnings().available;
+      var sourceRate = fees();
+      var resalePayPct = Math.round((100 - sourceRate.resaleDiscount) * 100) / 100;
       return '<div class="panel"><div class="panel-head"><div><h2>Buy inventory</h2><p>Wallet balance: ' + money(wallet) + "</p></div><a class=\"btn btn-outline btn-sm\" href=\"#earnings\">" + icon("wallet", 13) + " Add funds</a></div>" +
-        notice("Wholesale cost is 70% of retail. Purchases are paid from your wallet and appear in your product catalogue, ready to list.", "") +
-        '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Product</th><th>Retail</th><th>Your cost</th><th>Owned</th><th>Action</th></tr></thead><tbody>' +
+        notice("Only sellers get this price: every item listed in the store is " + sourceRate.resaleDiscount + "% off retail, so you pay " + resalePayPct + "% of the retail price to resell it from your own storefront. Purchases are paid from your wallet and appear in your product catalogue, ready to list.", "") +
+        '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Product</th><th>Retail</th><th>Your cost (' + sourceRate.resaleDiscount + "% off)</th><th>Owned</th><th>Action</th></tr></thead><tbody>" +
         D.PRODUCTS.map(function (product) {
           var owned = catalog().find(function (item) { return item.id === product.id; });
-          var cost = Math.round(product.price * 0.7);
+          var cost = resaleCost(product.price);
           return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="admin-thumb" src="' + D.productImage(product, 1) + '" alt="" width="600" height="600" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + "</span></span></div></td>" +
             "<td>" + money(product.price) + "</td><td>" + money(cost) + "</td><td>" + (owned ? owned.stock : 0) + "</td>" +
             '<td><button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? " disabled" : "") + ">" + (wallet < cost ? "Need funds" : "Buy 1") + "</button></td></tr>";
@@ -466,6 +489,7 @@
       var earn = earnings();
       var payoutList = payouts();
       var deposits = cryptoDeposits();
+      var earnRate = fees();
       var networks = cryptoNetworks();
       var firstNetwork = networks[0] || null;
       var firstPrimary = networkCoin(firstNetwork);
@@ -480,7 +504,7 @@
       var ledger = [];
       sellerOrders().forEach(function (order) {
         if (orderStatus(order) === "delivered") {
-          ledger.push({ date: order.date, type: "Sale", text: order.number, amount: Math.round(sellerOrderTotal(order) * (1 - COMMISSION)), status: "settled" });
+          ledger.push({ date: order.date, type: "Sale", text: order.number, amount: sellerNet(sellerOrderTotal(order)), status: "settled" });
         }
       });
       deposits.forEach(function (deposit) {
@@ -504,7 +528,7 @@
         [["Available now", money(earn.available), "wallet"], ["Sales (net)", money(earn.net), "chart"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Spent on stock", money(earn.spent), "box"], ["Admin adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is 10% of each sale.</p>" +
+        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is " + earnRate.total + "% of each sale (" + earnRate.seller + "% seller + " + earnRate.admin + "% admin); you receive " + earnRate.net + "% of each delivered order.</p>" +
 
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-green">Admin approved</span></div>' +
           (networks.length ? '<div class="form-grid" style="margin-top:.6rem">' +
@@ -539,7 +563,7 @@
           '<p class="small muted" style="margin-top:.4rem">Deposits are converted to USDT at the live price when you submit, then credited to your wallet after admin approval. Rejected requests stay listed with their status.</p>' +
         "</div>" +
 
-        '<div class="panel"><div class="panel-head"><h2>Request a payout</h2><p>10% commission · minimum $10</p></div>' +
+        '<div class="panel"><div class="panel-head"><h2>Request a payout</h2><p>' + earnRate.total + "% commission · minimum $10</p></div>" +
           payoutFormHtml(earn) + payoutTableHtml(payoutList) +
         "</div>" +
 
@@ -553,13 +577,14 @@
     if (id === "withdraw") {
       var wd = earnings();
       var wdList = payouts();
+      var wdRate = fees();
       var wdAwaiting = wdList.filter(function (payout) { return payout.status === "requested" || payout.status === "processing"; })
         .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
       return '<div class="stat-grid">' +
         [["Available to withdraw", money(wd.available), "wallet"], ["Invested in stock", money(wd.invested), "tag"], ["Pending clearance", money(wd.pending), "clock"], ["Awaiting admin", money(wdAwaiting), "refresh"], ["Withdrawn", money(wd.withdrawn), "check-circle"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw. Invested is the total you have spent buying inventory.</p>' +
+        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw, credited after the ' + wdRate.total + "% commission (" + wdRate.seller + "% seller + " + wdRate.admin + "% admin). Invested is the total you have spent buying inventory.</p>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Withdraw funds</h2><p>Minimum $10 · admin approved</p></div>' +
           notice("Withdrawal requests go to the marketplace admin under Finance → Seller payouts. The status updates here after the admin processes it.", "") +
           payoutFormHtml(wd) +
@@ -741,7 +766,7 @@
           var productId = Number(button.dataset.buyStock);
           var product = PRODUCTS.find(function (item) { return item.id === productId; });
           if (!product) return;
-          var cost = Math.round(product.price * 0.7);
+          var cost = resaleCost(product.price);
           if (earnings().available < cost) return toast("Not enough funds. Add funds in Funds & deposits.");
           var spend = spending();
           spend.unshift({ id: Date.now(), productId: productId, name: product.name, cost: cost, date: new Date().toISOString().slice(0, 10) });
@@ -754,7 +779,7 @@
             list.unshift(Object.assign({}, product, { stock: 1, sellerCost: cost }));
           }
           saveCatalog(list);
-          toast(product.name + " bought. It is ready to list.");
+          toast(product.name + " bought at " + fees().resaleDiscount + "% off retail. It is ready to list.");
           renderPanel("source");
         });
       });
@@ -1063,10 +1088,10 @@
     var id = (location.hash || "#overview").slice(1);
     if (!TITLES[id]) id = "overview";
     var store = storeProfile();
-    var commissionPct = Math.round(COMMISSION * 100);
+    var headerRate = fees();
     mount.innerHTML =
       '<div class="dash-layout">' + sidebar(id) +
-        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · commission " + commissionPct + "% · payouts after delivery</p></div>" +
+        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · commission " + headerRate.total + "% (" + headerRate.seller + "% seller + " + headerRate.admin + "% admin) · payouts after delivery</p></div>" +
           '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">' + icon("store", 13) + ' Storefront</a><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
