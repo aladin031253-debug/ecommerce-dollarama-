@@ -1455,14 +1455,27 @@
         "<div><strong>DOLLARAMA live chat</strong><span>Ask about an order, return or account</span></div>" +
         '<button type="button" id="live-chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
       '<div class="chat-log" id="live-chat-log" aria-live="polite"></div>' +
-      '<form class="chat-form" id="live-chat-form"><label class="sr-only" for="live-chat-input">Message</label>' +
-        '<textarea id="live-chat-input" class="input" rows="2" placeholder="Write a message… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem"></textarea>' +
-        '<button class="btn btn-dark btn-sm" type="submit">Send</button></form>' +
+      '<form class="chat-form" id="live-chat-form" style="flex-wrap:wrap;align-items:flex-end">' +
+        '<label class="sr-only" for="live-chat-input">Message</label>' +
+        '<textarea id="live-chat-input" class="input" rows="2" placeholder="Write a message… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 10rem"></textarea>' +
+        '<div style="display:flex;gap:.35rem;align-items:center">' +
+          '<label class="btn btn-outline btn-sm" for="live-chat-attachment" style="cursor:pointer;margin:0">Attach</label>' +
+          '<input id="live-chat-attachment" type="file" accept="image/*" class="sr-only">' +
+          '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
+        '</div>' +
+        '<div id="live-chat-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
+      '</form>' +
       '<p class="chat-foot">Messages stay in this browser. The company can reply from the customer service inbox.</p>';
 
     document.body.appendChild(launcher);
     document.body.appendChild(panel);
 
+    function chatAttachmentHtml(message) {
+      var src = message.attachment || message.image || "";
+      if (!src) return "";
+      var name = escapeHtml(message.attachmentName || "Attachment");
+      return '<div style="margin-top:.35rem"><a href="' + escapeHtml(src) + '" target="_blank" rel="noopener" title="Open attachment"><img src="' + escapeHtml(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid rgba(0,0,0,.08);display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem;opacity:.85">' + name + "</span></div>";
+    }
     function renderChat() {
       var log = $("#live-chat-log");
       if (!log) return;
@@ -1470,7 +1483,7 @@
       log.innerHTML = '<div class="chat-msg">Hi' + (identity.name ? " " + escapeHtml(String(identity.name).split(" ")[0]) : "") + "! Ask about an order, a return or anything else. The company can reply from the customer service inbox.</div>" +
         messages.map(function (message) {
           return '<div class="chat-msg ' + (message.role === "customer" ? "me" : message.role === "system" ? "system" : "") + '">' +
-            escapeHtml(message.body) +
+            escapeHtml(message.body || "") + chatAttachmentHtml(message) +
             '<span class="chat-time">' + (message.role === "admin" ? "Support · " : "") + chatTime(message.date) + "</span></div>";
         }).join("");
       log.scrollTop = log.scrollHeight;
@@ -1500,7 +1513,40 @@
       panel.classList.remove("open");
       launcher.setAttribute("aria-expanded", "false");
     });
+    function readChatAttachment(input) {
+      var file = input && input.files && input.files[0];
+      if (!file || !/^image\//.test(file.type)) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        var reader = new FileReader();
+        reader.onerror = function () { resolve(null); };
+        reader.onload = function () {
+          var img = new Image();
+          img.onerror = function () { resolve({ src: reader.result, name: file.name }); };
+          img.onload = function () {
+            try {
+              var max = 1200, w = img.width, h = img.height;
+              if (w > max || h > max) { if (w > h) { h = Math.round(h * max / w); w = max; } else { w = Math.round(w * max / h); h = max; } }
+              var canvas = document.createElement("canvas");
+              canvas.width = w; canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              resolve({ src: canvas.toDataURL("image/jpeg", 0.72), name: file.name });
+            } catch (e) { resolve({ src: reader.result, name: file.name }); }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
     var chatInput = $("#live-chat-input");
+    var chatAttachment = $("#live-chat-attachment");
+    var chatAttachmentName = $("#live-chat-attachment-name");
+    if (chatAttachment && chatAttachmentName) {
+      chatAttachment.addEventListener("change", function () {
+        var file = chatAttachment.files && chatAttachment.files[0];
+        if (file) { chatAttachmentName.textContent = "Attachment: " + file.name; chatAttachmentName.style.display = "block"; }
+        else { chatAttachmentName.textContent = ""; chatAttachmentName.style.display = "none"; }
+      });
+    }
     if (chatInput) chatInput.addEventListener("keydown", function (event) {
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
@@ -1512,17 +1558,27 @@
       event.preventDefault();
       var input = $("#live-chat-input");
       var body = input.value.trim();
-      if (body.length < 2) return;
-      var all = chatMessages();
-      all.push({
-        id: Date.now(), thread: identity.thread, name: identity.name, email: identity.email,
-        role: "customer", body: body, date: new Date().toISOString(),
-        readByCustomer: true, readByAdmin: false
-      });
-      saveChatMessages(all);
-      input.value = "";
-      renderChat();
-      toast("Message sent to the support inbox.");
+      var hasAttachment = chatAttachment && chatAttachment.files && chatAttachment.files.length;
+      if (body.length < 2 && !hasAttachment) return;
+      var send = function (attachment) {
+        var all = chatMessages();
+        all.push({
+          id: Date.now(), thread: identity.thread, name: identity.name, email: identity.email,
+          role: "customer", body: body, attachment: attachment ? attachment.src : "", attachmentName: attachment ? attachment.name : "",
+          date: new Date().toISOString(), readByCustomer: true, readByAdmin: false
+        });
+        saveChatMessages(all);
+        input.value = "";
+        if (chatAttachment) { chatAttachment.value = ""; }
+        if (chatAttachmentName) { chatAttachmentName.textContent = ""; chatAttachmentName.style.display = "none"; }
+        renderChat();
+        toast("Message sent to the support inbox.");
+      };
+      if (hasAttachment) {
+        readChatAttachment(chatAttachment).then(send).catch(function () { send(null); });
+      } else {
+        send(null);
+      }
     });
     renderChat();
     if (chatTimer) clearInterval(chatTimer);
