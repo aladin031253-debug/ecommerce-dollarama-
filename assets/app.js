@@ -55,7 +55,11 @@
     } catch (error) { return fallback; }
   }
   function write(key, value) {
-    try { localStorage.setItem(storageKey(key), JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
+    var actualKey = storageKey(key);
+    try { localStorage.setItem(actualKey, JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
+    try {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(actualKey, value);
+    } catch (error) { /* backend sync optional */ }
   }
 
   /* ── marketplace commission & seller resale settings (global) ── */
@@ -1990,6 +1994,28 @@
     viewedProducts: viewedProducts, initDashMenus: initDashMenus
   };
   window.DRM.renderWishlist = renderWishlist;
+
+  // Supabase backend sync (localStorage cache + remote kv_store)
+  function startBackendSync() {
+    if (!(window.DRM_BACKEND && window.DRM_BACKEND.startAutoSync)) return;
+    window.DRM_BACKEND.startAutoSync({
+      intervalMs: 4000,
+      onChange: function (changedKeys) {
+        try {
+          (changedKeys || []).forEach(function (key) {
+            window.dispatchEvent(new StorageEvent("storage", { key: key, newValue: localStorage.getItem(key), storageArea: localStorage }));
+          });
+        } catch (e) {
+          try { window.dispatchEvent(new CustomEvent("drm:sync", { detail: { changed: changedKeys || [] } })); } catch (e2) {}
+        }
+        try { if (typeof updateBadges === "function") updateBadges(); } catch (e3) {}
+      }
+    }).then(function () {
+      try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
+      try { if (typeof updateBadges === "function") updateBadges(); } catch (e2) {}
+    }).catch(function () {});
+  }
+  startBackendSync();
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
