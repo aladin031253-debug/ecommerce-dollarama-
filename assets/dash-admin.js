@@ -23,6 +23,7 @@
   var APPLICATION_KEY = "dollarama-preview-seller-application";
   var TICKETS_KEY = "dollarama-preview-tickets";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
+  var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
 
   function productById(id) { return D.PRODUCTS.find(function (product) { return product.id === Number(id); }); }
@@ -44,11 +45,6 @@
   }
   function adminUsdt(cents) {
     return Number(Number(cents || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USDT";
-  }
-  function formatDateTime(value) {
-    if (!value) return "";
-    var date = new Date(value);
-    return isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
   function formatDate(value) {
     if (!value) return "—";
@@ -106,9 +102,9 @@
     write(STATE_KEY, state);
   }
   // Live data created in this browser since the admin state was last opened.
+  var initialStatusOverrides = read(GLOBAL_STATUS_KEY, {});
   state.orders = read("dollarama-preview-all-orders", []).map(function (order) {
-    var existing = state.orders.find(function (item) { return item.number === order.number; });
-    return Object.assign({}, order, { adminStatus: existing ? existing.adminStatus : order.status });
+    return Object.assign({}, order, { adminStatus: initialStatusOverrides[order.number] || order.status });
   });
   state.tickets = read(TICKETS_KEY, []).map(function (ticket) {
     return { id: ticket.id, number: ticket.number, subject: ticket.subject, customer: ticket.name, status: ticket.status, priority: "normal", date: ticket.date };
@@ -199,10 +195,55 @@
     state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Alex Admin", date: new Date().toISOString() });
     state.logs = state.logs.slice(0, 60);
   }
+  function syncGlobalOrderStatus(number, status, message) {
+    var list = read("dollarama-preview-all-orders", []);
+    write("dollarama-preview-all-orders", list.map(function (order) {
+      if (order.number !== number) return order;
+      var timeline = (order.timeline || []).slice();
+      if (!timeline.some(function (event) { return event.status === status; })) {
+        timeline.push({ status: status, message: message || ("Order marked " + status + "."), date: new Date().toISOString() });
+      }
+      return Object.assign({}, order, { status: status, timeline: timeline });
+    }));
+  }
+  function adminOrderStatus(order) {
+    var overrides = read(GLOBAL_STATUS_KEY, {});
+    return overrides[order.number] || order.adminStatus || order.status;
+  }
+  function applyOrderStatus(number, status, message) {
+    var overrides = read(GLOBAL_STATUS_KEY, {});
+    overrides[number] = status;
+    write(GLOBAL_STATUS_KEY, overrides);
+    var scoped = read(ORDER_STATUS_KEY, {});
+    scoped[number] = status;
+    write(ORDER_STATUS_KEY, scoped);
+    state.orders = state.orders.map(function (order) {
+      return order.number === number ? Object.assign({}, order, { adminStatus: status }) : order;
+    });
+    syncGlobalOrderStatus(number, status, message);
+  }
+  function adminSellers() {
+    var seen = {};
+    var list = [];
+    function add(name, email, store) {
+      var key = String(email || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      list.push({ name: name || store || key, email: key, store: store || name || key });
+    }
+    state.customers.filter(function (user) { return user.role === "seller"; }).forEach(function (user) {
+      add(user.store || user.name, user.email, user.store || user.name);
+    });
+    read("dollarama-preview-registered-users", []).filter(function (user) { return user.role === "seller"; }).forEach(function (user) {
+      add(user.store || user.name, user.email, user.store || user.name);
+    });
+    add("NovaTech Electronics", "seller@dollarama.com", "NovaTech Electronics");
+    return list;
+  }
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
-    { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
+    { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["sendorder", "Send order", "send"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
     { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["balances", "Balance adjuster", "chart"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
     { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
@@ -365,16 +406,60 @@
     }
 
     if (id === "orders") {
-      return '<div class="panel"><div class="panel-head"><h2>Order management</h2><p>Changes appear on the tracking page too.</p></div>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody>' +
+      return '<div class="panel"><div class="panel-head"><h2>Order management</h2><p>Changes appear on the tracking page and seller dashboards too.</p></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Seller</th><th>Date</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody>' +
         state.orders.map(function (order) {
+          var status = adminOrderStatus(order);
           return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + (order.items || []).reduce(function (s, i) { return s + i.qty; }, 0) + " items</span></td>" +
-            "<td>" + esc(order.customer ? order.customer.name : "Customer") + "</td><td>" + formatDate(order.date) + "</td><td>" + money(orderTotal(order)) + "</td>" +
-            "<td>" + badge(order.adminStatus || order.status) + "</td>" +
-            '<td><div class="table-actions"><select class="select select-sm" data-order-select="' + esc(order.number) + '">' + ORDER_FLOW.concat(["cancelled", "refunded"]).map(function (status) {
-              return '<option value="' + status + '"' + ((order.adminStatus || order.status) === status ? " selected" : "") + ">" + status.replace(/_/g, " ") + "</option>";
+            "<td>" + esc(order.customer ? order.customer.name : "Customer") + "</td>" +
+            "<td>" + (order.sellerEmail ? '<span class="cell-main">' + esc(order.sellerName || order.sellerEmail) + '</span><span class="cell-sub">' + esc(order.sellerEmail) + "</span>" : '<span class="muted">—</span>') + "</td>" +
+            "<td>" + formatDate(order.date) + "</td><td>" + money(orderTotal(order)) + "</td>" +
+            "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
+            '<td><div class="table-actions"><select class="select select-sm" data-order-select="' + esc(order.number) + '">' + ORDER_FLOW.concat(["cancelled", "refunded"]).map(function (option) {
+              return '<option value="' + option + '"' + (status === option ? " selected" : "") + ">" + option.replace(/_/g, " ") + "</option>";
             }).join("") + '</select><button class="btn btn-outline btn-sm" data-order-save="' + esc(order.number) + '">Save</button></div></td></tr>';
         }).join("") + "</tbody></table></div></div>";
+    }
+
+    if (id === "sendorder") {
+      var sellers = adminSellers();
+      var items = D.PRODUCTS;
+      var sentOrders = state.orders.filter(function (order) { return order.sellerEmail; });
+      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Assign any item to any seller. The seller is credited after delivery.</p></div></div>' +
+        '<form id="assign-order-form" class="form-grid">' +
+          '<div class="field"><label class="label" for="assign-seller">Seller</label><select class="select" id="assign-seller">' +
+            sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="field"><label class="label" for="assign-item">Item</label><select class="select" id="assign-item">' +
+            items.map(function (product) { return '<option value="' + product.id + '">' + esc(product.name) + " — " + money(product.price) + " (" + esc(product.store) + ")</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="field"><label class="label" for="assign-qty">Quantity</label><input class="input" id="assign-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>' +
+          '<div class="field"><label class="label" for="assign-customer">Customer name <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer" maxlength="80" placeholder="Marketplace order"></div>' +
+          '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
+          '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
+        "</form>" +
+        notice("The seller only sees the orders sent to them and how many they received. The order total minus 10% commission is credited to their available balance when the order is marked delivered.", "") +
+        "</div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Orders sent to sellers</h2><p>' + sentOrders.length + " assigned by admin</p></div><a class=\"link-arrow\" href=\"#orders\">All orders " + icon("arrow", 12) + "</a></div>" +
+          (sentOrders.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Seller</th><th>Item</th><th>Total</th><th>Seller gets</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+            sentOrders.map(function (order) {
+              var status = adminOrderStatus(order);
+              var sellerNet = Math.round(orderTotal(order) * 0.9);
+              var closed = status === "cancelled" || status === "refunded";
+              return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + formatDate(order.date) + "</span></td>" +
+                "<td>" + esc(order.sellerName || order.sellerEmail) + '<span class="cell-sub">' + esc(order.sellerEmail || "") + "</span></td>" +
+                "<td>" + (order.items || []).map(function (item) { var product = productById(item.productId); return esc((product ? product.name : item.name || "Item") + " × " + item.qty); }).join("<br>") + "</td>" +
+                "<td>" + money(orderTotal(order)) + "</td><td>" + money(sellerNet) + "</td>" +
+                "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
+                '<td><div class="table-actions">' + (status === "delivered"
+                  ? '<span class="small muted">Credited</span>'
+                  : closed
+                    ? '<span class="small muted">Closed</span>'
+                    : '<button type="button" class="btn btn-outline btn-sm" data-send-deliver="' + esc(order.number) + '">Mark delivered</button>') +
+                  '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></div></td></tr>';
+            }).join("") + "</tbody></table></div>"
+            : '<div class="empty-mini">No orders sent to sellers yet. Use the form above to send an order.</div>') +
+        "</div>";
     }
 
     if (id === "deposits") {
@@ -871,15 +956,82 @@
         var number = button.dataset.orderSave;
         var select = $("[data-order-select='" + number + "']");
         var status = select ? select.value : "processing";
-        state.orders = state.orders.map(function (order) { return order.number === number ? Object.assign({}, order, { adminStatus: status }) : order; });
-        var overrides = read(ORDER_STATUS_KEY, {});
-        overrides[number] = status;
-        write(ORDER_STATUS_KEY, overrides);
+        var target = state.orders.filter(function (order) { return order.number === number; })[0];
+        applyOrderStatus(number, status, "Status updated by admin.");
         log("Order status updated to " + status, number);
-        toast("Order " + number + " marked " + status + ".");
+        toast(status === "delivered" && target && target.sellerEmail
+          ? "Order " + number + " delivered. " + money(Math.round(orderTotal(target) * 0.9)) + " credited to " + (target.sellerName || target.sellerEmail) + "."
+          : "Order " + number + " marked " + status.replace(/_/g, " ") + ".");
         refresh();
       });
     });
+
+    if (id === "sendorder") {
+      var assignForm = $("#assign-order-form");
+      var assignTotal = $("#assign-total");
+      var updateAssignTotal = function () {
+        if (!assignTotal || !assignForm) return;
+        var product = productById($("#assign-item").value);
+        var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 1));
+        if (!product) { assignTotal.textContent = ""; return; }
+        assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(Math.round(product.price * qty * 0.9)) + " after delivery";
+      };
+      if (assignForm) {
+        $("#assign-item").addEventListener("change", updateAssignTotal);
+        $("#assign-qty").addEventListener("input", updateAssignTotal);
+        updateAssignTotal();
+        assignForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          var sellerEmail = $("#assign-seller").value;
+          var seller = adminSellers().filter(function (item) { return item.email === sellerEmail; })[0];
+          var product = productById($("#assign-item").value);
+          var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 0));
+          if (!seller) return toast("Choose a seller.");
+          if (!product) return toast("Choose an item.");
+          if (!(qty > 0)) return toast("Enter a quantity of at least 1.");
+          var total = product.price * qty;
+          var now = new Date().toISOString();
+          var number = "DRM-" + now.slice(2, 10).replace(/-/g, "") + "-" + String(Math.floor(Math.random() * 90000 + 10000));
+          var customerName = $("#assign-customer").value.trim() || "Marketplace order";
+          var note = $("#assign-note").value.trim();
+          var order = {
+            id: Date.now(), number: number, date: now.slice(0, 10),
+            status: "processing", paymentStatus: "paid", paymentMethod: "admin",
+            items: [{ productId: product.id, name: product.name, qty: qty, price: product.price }],
+            subtotal: total, discount: 0, shipping: 0, tax: 0, total: total,
+            customer: { name: customerName, email: "" },
+            sellerEmail: seller.email, sellerName: seller.store, assignedByAdmin: true,
+            notes: note,
+            timeline: [
+              { status: "placed", message: "Order created by admin.", date: now },
+              { status: "processing", message: "Order sent to " + seller.store + " by admin.", date: now }
+            ]
+          };
+          var globalOrders = read("dollarama-preview-all-orders", []);
+          globalOrders.unshift(order);
+          write("dollarama-preview-all-orders", globalOrders);
+          state.orders.unshift(Object.assign({}, order, { adminStatus: "processing" }));
+          var overrides = read(GLOBAL_STATUS_KEY, {});
+          overrides[number] = "processing";
+          write(GLOBAL_STATUS_KEY, overrides);
+          log("Order sent to seller", number + " → " + seller.email);
+          toast("Order " + number + " sent to " + seller.store + ". Seller is credited after delivery.");
+          refresh();
+        });
+      }
+      $$("[data-send-deliver]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var number = button.dataset.sendDeliver;
+          var target = state.orders.filter(function (order) { return order.number === number; })[0];
+          applyOrderStatus(number, "delivered", "Delivered by admin.");
+          log("Order delivered", number);
+          toast(target && target.sellerEmail
+            ? "Order " + number + " delivered. " + money(Math.round(orderTotal(target) * 0.9)) + " credited to " + (target.sellerName || target.sellerEmail) + "."
+            : "Order " + number + " marked delivered.");
+          refresh();
+        });
+      });
+    }
 
     if (id === "deposits") {
       $$("[data-deposit]").forEach(function (button) {

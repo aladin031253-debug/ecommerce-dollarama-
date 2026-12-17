@@ -21,6 +21,7 @@
   var MESSAGE_KEY = "dollarama-preview-seller-messages";
   var RETURN_KEY = "dollarama-preview-returns";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
+  var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var DEPOSIT_REQUESTS_KEY = "dollarama-preview-deposit-requests";
   var NETWORKS_KEY = "dollarama-preview-crypto-networks";
   var SPEND_KEY = "dollarama-preview-seller-spending";
@@ -40,7 +41,23 @@
     });
   }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
-  function orderStatus(order) { return statusOverrides()[order.number] || order.status; }
+  function globalStatusOverrides() { return read(GLOBAL_STATUS_KEY, {}); }
+  function orderStatus(order) {
+    var global = globalStatusOverrides()[order.number];
+    if (global) return global;
+    return statusOverrides()[order.number] || order.status;
+  }
+  function syncGlobalOrderStatus(number, status, message) {
+    var list = read("dollarama-preview-all-orders", []);
+    write("dollarama-preview-all-orders", list.map(function (order) {
+      if (order.number !== number) return order;
+      var timeline = (order.timeline || []).slice();
+      if (!timeline.some(function (event) { return event.status === status; })) {
+        timeline.push({ status: status, message: message || ("Order marked " + status + "."), date: new Date().toISOString() });
+      }
+      return Object.assign({}, order, { status: status, timeline: timeline });
+    }));
+  }
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
     return (order.items || []).reduce(function (sum, item) {
@@ -61,18 +78,32 @@
   }
   function saveCatalog(list) { write(CATALOG_KEY, list); }
   function catalogIds() { return catalog().map(function (product) { return product.id; }); }
+  function isAssignedToMe(order) {
+    var email = sellerEmail();
+    return !!email && String(order.sellerEmail || "").toLowerCase() === email;
+  }
   function sellerOrders() {
     var ids = catalogIds();
     return allOrders().filter(function (order) {
+      if (isAssignedToMe(order)) return true;
       return (order.items || []).some(function (item) { return ids.indexOf(item.productId) !== -1; });
     });
   }
   function sellerOrderTotal(order) {
     var ids = catalogIds();
+    var assigned = isAssignedToMe(order);
     return (order.items || []).reduce(function (sum, item) {
-      if (ids.indexOf(item.productId) === -1) return sum;
+      if (!assigned && ids.indexOf(item.productId) === -1) return sum;
       var product = productById(item.productId);
-      return sum + (product ? product.price * item.qty : 0);
+      var price = product ? product.price : Number(item.price || 0);
+      return sum + price * item.qty;
+    }, 0);
+  }
+  function sellerUnits(order) {
+    var ids = catalogIds();
+    var assigned = isAssignedToMe(order);
+    return (order.items || []).reduce(function (sum, item) {
+      return (assigned || ids.indexOf(item.productId) !== -1) ? sum + item.qty : sum;
     }, 0);
   }
   function payouts() {
@@ -227,11 +258,8 @@
     });
   }
   function unitsSold(orders) {
-    var ids = catalogIds();
     return (orders || paidSellerOrders()).reduce(function (sum, order) {
-      return sum + (order.items || []).reduce(function (inner, item) {
-        return ids.indexOf(item.productId) !== -1 ? inner + item.qty : inner;
-      }, 0);
+      return sum + sellerUnits(order);
     }, 0);
   }
   function unitsSoldFor(productId) {
@@ -296,7 +324,7 @@
   }
 
   function ordersTable(orders) {
-    if (!orders.length) return '<div class="empty-mini">No orders include your products yet.</div>';
+    if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       orders.map(function (order) {
         var status = orderStatus(order);
@@ -305,8 +333,8 @@
             status === "packed" ? "shipped" : status === "shipped" || status === "out_for_delivery" ? "delivered" : "";
         return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
           "<td>" + formatDate(order.date) + "</td>" +
-          "<td>" + (order.items || []).filter(function (item) { return catalogIds().indexOf(item.productId) !== -1; }).reduce(function (sum, item) { return sum + item.qty; }, 0) + "</td>" +
-          "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " ")) + "</td>" +
+          "<td>" + sellerUnits(order) + "</td>" +
+          "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
           '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>' +
           (next ? '<button type="button" class="btn btn-outline btn-sm" data-order-next="' + esc(order.number) + '" data-next-status="' + next + '">Mark ' + next + "</button>" : "") +
           "</div></td></tr>";
@@ -359,7 +387,7 @@
         [["Revenue (sold items)", money(stats.deliveredNet), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Revenue is the profit from delivered sales after the 10% commission. Orders placed counts every order that includes your products; units sold count once an order is delivered. Invested is the total spent buying inventory.</p>' +
+        '<p class="small muted" style="margin-top:.35rem">Revenue is the profit from delivered sales after the 10% commission. Orders placed counts every order sent to you or that includes your products; units sold count once an order is delivered. Invested is the total spent buying inventory.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
@@ -374,8 +402,19 @@
     }
 
     if (id === "orders") {
-      return '<div class="panel"><div class="panel-head"><h2>Orders with your products</h2><p>Update fulfilment as you pack and ship.</p></div>' + ordersTable(sellerOrders()) + "</div>" +
-        notice("Customers are notified in the full app when you change a status. Here the status is saved locally and appears on the tracking page.", "");
+      var received = sellerOrders();
+      var deliveredCount = received.filter(function (order) { return orderStatus(order) === "delivered"; }).length;
+      var inProgress = received.filter(function (order) {
+        var status = orderStatus(order);
+        return status !== "delivered" && status !== "cancelled" && status !== "refunded";
+      }).length;
+      return '<div class="panel"><div class="panel-head"><div><h2>Orders received</h2><p>Only orders sent to you or that include your products · ' + received.length + " total</p></div></div>" +
+        '<div class="stat-grid" style="margin-bottom:.7rem">' +
+          [["Orders received", received.length, "package"], ["In progress", inProgress, "clock"], ["Delivered", deliveredCount, "check-circle"]].map(function (stat) {
+            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+          }).join("") + "</div>" +
+        ordersTable(received) + "</div>" +
+        notice("The admin can send you orders for any item. When an order is marked delivered, your share (after 10% commission) is credited to your available balance. Update fulfilment as you pack and ship.", "");
     }
 
     if (id === "products") {
@@ -639,10 +678,16 @@
   function wire(id) {
     $$("[data-order-next]").forEach(function (button) {
       button.addEventListener("click", function () {
+        var number = button.dataset.orderNext;
+        var next = button.dataset.nextStatus;
         var overrides = statusOverrides();
-        overrides[button.dataset.orderNext] = button.dataset.nextStatus;
+        overrides[number] = next;
         write(ORDER_STATUS_KEY, overrides);
-        toast("Order marked " + button.dataset.nextStatus + ".");
+        var global = globalStatusOverrides();
+        global[number] = next;
+        write(GLOBAL_STATUS_KEY, global);
+        syncGlobalOrderStatus(number, next, "Updated from the seller dashboard.");
+        toast(next === "delivered" ? "Order marked delivered. Your share is now credited to Available now." : "Order marked " + next + ".");
         renderPanel("orders");
       });
     });

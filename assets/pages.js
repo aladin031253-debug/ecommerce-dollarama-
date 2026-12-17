@@ -31,7 +31,14 @@
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function localOrders() { return read(ORDERS_KEY, []); }
-  function allOrders() { return localOrders().concat(window.DEMO_ORDERS || []); }
+  function allOrders() {
+    var seen = {};
+    return localOrders().concat(window.DEMO_ORDERS || [], read("dollarama-preview-all-orders", [])).filter(function (order) {
+      if (!order || seen[order.number]) return false;
+      seen[order.number] = true;
+      return true;
+    });
+  }
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
     return (order.items || []).reduce(function (sum, item) {
@@ -739,10 +746,11 @@
         return;
       }
       var overrides = read("dollarama-preview-order-status", {});
-      var status = overrides[order.number] || order.status;
+      var globalOverrides = read("dollarama-preview-order-status-global", {});
+      var status = globalOverrides[order.number] || overrides[order.number] || order.status;
       var timeline = (order.timeline || []).slice();
-      if (overrides[order.number] && !timeline.some(function (event) { return event.status === overrides[order.number]; })) {
-        timeline.push({ status: overrides[order.number], message: "Updated by the seller dashboard preview.", date: new Date().toISOString() });
+      if (status && !timeline.some(function (event) { return event.status === status; })) {
+        timeline.push({ status: status, message: "Status updated.", date: new Date().toISOString() });
       }
       var progress = orderProgress({ timeline: timeline });
       var tracking = "DRM" + order.number.replace(/\D/g, "").slice(-10) + "US";
