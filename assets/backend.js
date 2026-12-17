@@ -161,6 +161,40 @@
     });
   }
 
+  function localPreviewKeys() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf("dollarama-preview-") === 0) out.push(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  async function pushLocalMissing(remoteKeys) {
+    await init();
+    if (!client) return;
+    var remote = {};
+    (remoteKeys || []).forEach(function (k) { remote[String(k)] = true; });
+    var rows = [];
+    localPreviewKeys().forEach(function (k) {
+      if (remote[k]) return;
+      try {
+        var raw = localStorage.getItem(k);
+        if (raw === null) return;
+        rows.push({ key: k, value: JSON.parse(raw), updated_at: new Date().toISOString() });
+      } catch (e) {}
+    });
+    if (!rows.length) return;
+    try {
+      var res = await client.from("kv_store").upsert(rows, { onConflict: "key", ignoreDuplicates: true });
+      if (res.error) throw res.error;
+    } catch (err) {
+      log("Initial local upload failed", err);
+    }
+  }
+
   async function startAutoSync(options) {
     await init();
     if (!client) return;
@@ -169,8 +203,19 @@
     var onChange = typeof opts.onChange === "function" ? opts.onChange : null;
     var intervalMs = Number(opts.intervalMs || 4000);
 
+    // Pull remote first (remote wins), then upload local-only keys so old device data gets migrated.
+    var remoteRows = [];
+    try {
+      var q = client.from("kv_store").select("key");
+      if (Array.isArray(keys) && keys.length) q = q.in("key", keys);
+      var remoteRes = await q;
+      if (!remoteRes.error && Array.isArray(remoteRes.data)) remoteRows = remoteRes.data.map(function (r) { return r.key; });
+    } catch (e) {}
+
     var first = await pullKeys(keys);
     if (first.changed.length && onChange) onChange(first.changed);
+
+    await pushLocalMissing(remoteRows);
 
     subscribe(function (changed) { if (onChange) onChange(changed); });
 
