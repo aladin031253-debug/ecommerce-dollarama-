@@ -657,6 +657,11 @@
     if (id === "messages") {
       var thread = read(MESSAGE_KEY, []);
       var seeded = (window.MESSAGES || []).filter(function (message) { return message.storeSlug === "novatech-electronics"; });
+      function linkifyEscaped(escaped) {
+        return String(escaped || "").replace(/(https?:\/\/[^\s<]+)/g, function (url) {
+          return '<a href="' + url + '" target="_blank" rel="noopener" style="text-decoration:underline;word-break:break-all">' + url + '</a>';
+        });
+      }
       function renderMsgAttachment(message) {
         var src = message.attachment || message.image || "";
         if (!src) return "";
@@ -666,7 +671,7 @@
       return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Preview thread with Jordan Blake.</p></div>' +
         '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:999px;font-weight:800;font-size:.65rem">JB</span><div><strong>Jordan Blake</strong><span>customer@dollarama.com</span></div></div>' +
         '<div class="chat-log" style="min-height:18rem">' + seeded.concat(thread).map(function (message) {
-          return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + esc(message.body || "") + renderMsgAttachment(message) + "</div>";
+          return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + linkifyEscaped(esc(message.body || "")) + renderMsgAttachment(message) + "</div>";
         }).join("") + "</div>" +
         '<form class="chat-form" id="seller-message-form" style="flex-wrap:wrap;align-items:flex-end">' +
           '<label class="sr-only" for="seller-message-input">Reply</label>' +

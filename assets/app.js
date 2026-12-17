@@ -1470,6 +1470,11 @@
     document.body.appendChild(launcher);
     document.body.appendChild(panel);
 
+    function linkifyEscaped(escaped) {
+      return String(escaped || "").replace(/(https?:\/\/[^\s<]+)/g, function (url) {
+        return '<a href="' + url + '" target="_blank" rel="noopener" style="text-decoration:underline;word-break:break-all">' + url + '</a>';
+      });
+    }
     function chatAttachmentHtml(message) {
       var src = message.attachment || message.image || "";
       if (!src) return "";
@@ -1483,7 +1488,7 @@
       log.innerHTML = '<div class="chat-msg">Hi' + (identity.name ? " " + escapeHtml(String(identity.name).split(" ")[0]) : "") + "! Ask about an order, a return or anything else. The company can reply from the customer service inbox.</div>" +
         messages.map(function (message) {
           return '<div class="chat-msg ' + (message.role === "customer" ? "me" : message.role === "system" ? "system" : "") + '">' +
-            escapeHtml(message.body || "") + chatAttachmentHtml(message) +
+            linkifyEscaped(escapeHtml(message.body || "")) + chatAttachmentHtml(message) +
             '<span class="chat-time">' + (message.role === "admin" ? "Support · " : "") + chatTime(message.date) + "</span></div>";
         }).join("");
       log.scrollTop = log.scrollHeight;

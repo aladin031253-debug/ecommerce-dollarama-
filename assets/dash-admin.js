@@ -818,15 +818,17 @@
             '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><div><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div></div>" +
               '<div class="chat-log" id="admin-chat-log" style="min-height:24rem">' + conversation.map(function (message) {
                 var attach = (message.attachment || message.image) ? '<div style="margin-top:.35rem"><a href="' + esc(message.attachment || message.image) + '" data-open-image="' + esc(message.attachment || message.image) + '" title="Open attachment"><img src="' + esc(message.attachment || message.image) + '" alt="' + esc(message.attachmentName || "Attachment") + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem">' + esc(message.attachmentName || "Attachment") + '</span></div>' : '';
-                return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + esc(message.body || "") + attach +
+                var bodyHtml = String(esc(message.body || "")).replace(/(https?:\/\/[^\s<]+)/g, function (url) { return '<a href="' + url + '" target="_blank" rel="noopener" style="text-decoration:underline;word-break:break-all">' + url + '</a>'; });
+                return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + bodyHtml + attach +
                   '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + "</span></div>";
               }).join("") + "</div>" +
               '<form class="chat-form" id="admin-chat-form" style="flex-wrap:wrap;align-items:flex-end">' +
                 '<label class="sr-only" for="admin-chat-input">Reply</label>' +
                 '<textarea id="admin-chat-input" class="input" rows="2" placeholder="Reply as DOLLARAMA support… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
-                '<div style="display:flex;gap:.35rem;align-items:center">' +
+                '<div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap">' +
                   '<label class="btn btn-outline btn-sm" for="admin-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
                   '<input id="admin-chat-attachment" type="file" accept="image/*" class="sr-only">' +
+                  '<button type="button" class="btn btn-outline btn-sm" id="admin-chat-send-seller-form">Send seller application</button>' +
                   '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
                 '</div>' +
                 '<div id="admin-chat-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
@@ -1612,6 +1614,23 @@
           else { adminChatAttachmentName.textContent = ""; adminChatAttachmentName.style.display = "none"; }
         });
       }
+      var adminSendSellerFormBtn = $("#admin-chat-send-seller-form");
+      if (adminSendSellerFormBtn) adminSendSellerFormBtn.addEventListener("click", function () {
+        if (!activeChatThread) return toast("Select a conversation first.");
+        var all = read(LIVE_CHAT_KEY, []);
+        var first = all.find(function (message) { return message.thread === activeChatThread; });
+        var link = new URL("seller-apply.html", location.href).href;
+        all.push({
+          id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
+          email: first ? first.email : "", role: "admin",
+          body: "Hello! Here is the seller application form:\n" + link + "\n\nPlease complete the form and submit it. Our team will review your application.",
+          attachment: "", attachmentName: "",
+          date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
+        });
+        write(LIVE_CHAT_KEY, all);
+        toast("Seller application form sent.");
+        renderPanel("livechat");
+      });
       if (adminChatInput) adminChatInput.addEventListener("keydown", function (event) {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
