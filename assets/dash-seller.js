@@ -659,12 +659,27 @@
     if (id === "messages") {
       var thread = read(MESSAGE_KEY, []);
       var seeded = (window.MESSAGES || []).filter(function (message) { return message.storeSlug === "novatech-electronics"; });
+      function renderMsgAttachment(message) {
+        var src = message.attachment || message.image || "";
+        if (!src) return "";
+        var name = esc(message.attachmentName || "Attachment");
+        return '<div style="margin-top:.35rem"><a href="' + esc(src) + '" target="_blank" rel="noopener" title="Open attachment"><img src="' + esc(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="small muted" style="display:block;margin-top:.15rem">' + name + '</span></div>';
+      }
       return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Preview thread with Jordan Blake.</p></div>' +
         '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:999px;font-weight:800;font-size:.65rem">JB</span><div><strong>Jordan Blake</strong><span>customer@dollarama.com</span></div></div>' +
-        '<div class="chat-log">' + seeded.concat(thread).map(function (message) {
-          return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + esc(message.body) + "</div>";
+        '<div class="chat-log" style="min-height:18rem">' + seeded.concat(thread).map(function (message) {
+          return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + esc(message.body || "") + renderMsgAttachment(message) + "</div>";
         }).join("") + "</div>" +
-        '<form class="chat-form" id="seller-message-form"><label class="sr-only" for="seller-message-input">Reply</label><input id="seller-message-input" placeholder="Reply to the customer…"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>' +
+        '<form class="chat-form" id="seller-message-form" style="flex-wrap:wrap;align-items:flex-end">' +
+          '<label class="sr-only" for="seller-message-input">Reply</label>' +
+          '<textarea id="seller-message-input" class="input" rows="2" placeholder="Reply to the customer… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
+          '<div style="display:flex;gap:.35rem;align-items:center">' +
+            '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0">Attach</label>' +
+            '<input id="seller-message-attachment" type="file" accept="image/*" class="sr-only">' +
+            '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
+          '</div>' +
+          '<div id="seller-message-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
+        '</form></div></div>' +
         notice("Never ask customers for payment details or passwords.", "");
     }
 
@@ -1172,15 +1187,49 @@
 
     if (id === "messages") {
       var messageForm = $("#seller-message-form");
+      var messageInput = $("#seller-message-input");
+      var messageAttachment = $("#seller-message-attachment");
+      var messageAttachmentName = $("#seller-message-attachment-name");
+      if (messageAttachment && messageAttachmentName) {
+        messageAttachment.addEventListener("change", function () {
+          var file = messageAttachment.files && messageAttachment.files[0];
+          if (file) {
+            messageAttachmentName.textContent = "Attachment: " + file.name;
+            messageAttachmentName.style.display = "block";
+          } else {
+            messageAttachmentName.textContent = "";
+            messageAttachmentName.style.display = "none";
+          }
+        });
+      }
+      if (messageInput) messageInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          if (messageForm) messageForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        }
+      });
       if (messageForm) messageForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var text = $("#seller-message-input").value.trim();
-        if (text.length < 2) return;
-        var thread = read(MESSAGE_KEY, []);
-        thread.push({ role: "seller", body: text });
-        write(MESSAGE_KEY, thread);
-        toast("Reply saved in this browser.");
-        renderPanel("messages");
+        var hasAttachment = messageAttachment && messageAttachment.files && messageAttachment.files.length;
+        if (text.length < 2 && !hasAttachment) return toast("Write a message or attach a file.");
+        var sendMessage = function (attachment, attachmentName) {
+          var thread = read(MESSAGE_KEY, []);
+          thread.push({ role: "seller", body: text, attachment: attachment || "", attachmentName: attachmentName || "", date: new Date().toISOString() });
+          write(MESSAGE_KEY, thread);
+          toast("Reply saved in this browser.");
+          renderPanel("messages");
+        };
+        if (hasAttachment) {
+          readProofFiles(messageAttachment).then(function (images) {
+            var file = messageAttachment.files[0];
+            sendMessage(images[0] || "", file ? file.name : "Attachment");
+          }).catch(function () {
+            sendMessage("", "");
+          });
+        } else {
+          sendMessage("", "");
+        }
       });
     }
 

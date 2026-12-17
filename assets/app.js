@@ -1456,7 +1456,7 @@
         '<button type="button" id="live-chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
       '<div class="chat-log" id="live-chat-log" aria-live="polite"></div>' +
       '<form class="chat-form" id="live-chat-form"><label class="sr-only" for="live-chat-input">Message</label>' +
-        '<input id="live-chat-input" placeholder="Write a message…" autocomplete="off">' +
+        '<textarea id="live-chat-input" class="input" rows="2" placeholder="Write a message… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem"></textarea>' +
         '<button class="btn btn-dark btn-sm" type="submit">Send</button></form>' +
       '<p class="chat-foot">Messages stay in this browser. The company can reply from the customer service inbox.</p>';
 
@@ -1499,6 +1499,14 @@
     $("#live-chat-close").addEventListener("click", function () {
       panel.classList.remove("open");
       launcher.setAttribute("aria-expanded", "false");
+    });
+    var chatInput = $("#live-chat-input");
+    if (chatInput) chatInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        var form = $("#live-chat-form");
+        if (form) form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
     });
     $("#live-chat-form").addEventListener("submit", function (event) {
       event.preventDefault();
@@ -1628,7 +1636,11 @@
     renderHeader();
     renderFooter();
     var homeSellerCta = document.getElementById("home-seller-cta");
-    if (homeSellerCta) homeSellerCta.style.display = currentUser() ? "" : "none";
+    if (homeSellerCta) {
+      var cu = currentUser();
+      var role = currentRole();
+      homeSellerCta.style.display = (cu && role !== "seller" && role !== "admin") ? "" : "none";
+    }
     var bootPage = document.body.dataset.page;
     if (bootPage !== "admin" && bootPage !== "seller-dashboard") mountLiveChat();
 

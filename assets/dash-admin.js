@@ -816,12 +816,12 @@
                 (entry.unread ? '<span class="badge badge-yellow">' + entry.unread + "</span>" : "") + "</button>";
             }).join("") + "</div>" +
             '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><div><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div></div>" +
-              '<div class="chat-log" id="admin-chat-log" style="min-height:16rem">' + conversation.map(function (message) {
+              '<div class="chat-log" id="admin-chat-log" style="min-height:24rem">' + conversation.map(function (message) {
                 return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + esc(message.body) +
                   '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + "</span></div>";
               }).join("") + "</div>" +
               '<form class="chat-form" id="admin-chat-form"><label class="sr-only" for="admin-chat-input">Reply</label>' +
-                '<input id="admin-chat-input" placeholder="Reply as DOLLARAMA support…" autocomplete="off">' +
+                '<textarea id="admin-chat-input" class="input" rows="2" placeholder="Reply as DOLLARAMA support… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem"></textarea>' +
                 '<button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>'
           : '<div class="empty-mini">No live chat messages yet. When a customer uses the Live chat button, their conversation appears here.</div>') +
       "</div>";
@@ -1570,6 +1570,13 @@
       var chatRefresh = $("#chat-refresh");
       if (chatRefresh) chatRefresh.addEventListener("click", function () { renderPanel("livechat"); });
       var adminChatForm = $("#admin-chat-form");
+      var adminChatInput = $("#admin-chat-input");
+      if (adminChatInput) adminChatInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          if (adminChatForm) adminChatForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        }
+      });
       if (adminChatForm) adminChatForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var input = $("#admin-chat-input");
