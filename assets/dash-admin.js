@@ -1286,7 +1286,7 @@
         '<div id="admin-panel"></div></div></div>' + adminBottomNav(id);
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
-    $(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
+    $$(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
       a.addEventListener("click", function (event) {
         event.preventDefault();
         var next = a.getAttribute("data-admin-bottom");
@@ -1316,7 +1316,7 @@
       if (!TITLES[next]) next = "overview";
       var heading = $(".dash-head h1");
       if (heading) heading.textContent = TITLES[next];
-      $(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
+      $$(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
         a.classList.toggle("active", a.getAttribute("data-admin-bottom") === next);
       });
       renderPanel(next);
