@@ -425,7 +425,7 @@ window.DEMO_ORDERS = [
 window.SAMPLE_USERS = [
   { id: 2, name: "Jordan Blake", email: "customer@dollarama.com", role: "customer", status: "active", joined: "2026-03-14", orders: 5, spent: 41200 },
   { id: 3, name: "NovaTech Electronics", email: "seller@dollarama.com", role: "seller", status: "active", joined: "2026-02-02", orders: 18, spent: 0 },
-  { id: 4, name: "Alex Admin", email: "admin@dollarama.com", role: "admin", status: "active", joined: "2026-01-05", orders: 0, spent: 0 },
+  { id: 4, name: "Alex Company", email: "admin@dollarama.com", role: "admin", status: "active", joined: "2026-01-05", orders: 0, spent: 0 },
   { id: 5, name: "Maya Rivera", email: "maya.r@example.com", role: "customer", status: "active", joined: "2026-06-21", orders: 8, spent: 93400 },
   { id: 6, name: "Daniel Kim", email: "daniel.k@example.com", role: "customer", status: "active", joined: "2026-07-09", orders: 3, spent: 27600 },
   { id: 7, name: "Priya Shah", email: "priya.s@example.com", role: "customer", status: "suspended", joined: "2025-12-30", orders: 12, spent: 158900 },
@@ -457,18 +457,18 @@ window.MESSAGES = [
 window.FAQ_GROUPS = [
   { category: "General Questions", items: [
     ["What is DOLLARAMA?", "DOLLARAMA is a multi-vendor marketplace: independent sellers list products, and you buy from several stores in one checkout. Each item is shipped by its seller."],
-    ["Is this the real app?", "This page is the static HTML preview of the storefront. The full marketplace adds accounts, checkout, orders and seller/admin dashboards on a server."],
+    ["Is this the real app?", "Yes. DOLLARAMA is a multi-vendor marketplace with accounts, checkout, orders and seller and company dashboards."],
     ["Do you have a mobile app?", "The site is fully responsive and works in a mobile browser. You can add it to your home screen for quicker access."]
   ]},
   { category: "Orders", items: [
-    ["How do I place an order?", "Add items to the cart, open checkout, confirm your address, delivery speed and payment method, review everything, then place the order. In this preview, checkout creates a demo order saved in your browser."],
+    ["How do I place an order?", "Add items to the cart, open checkout, confirm your address, delivery speed and payment method, review everything, then place the order. You'll get a confirmation with your order number and tracking details right after checkout."],
     ["Can I order from multiple sellers at once?", "Yes. Checkout is one payment, but each seller ships their own items, so parcels and tracking can be separate."],
     ["Can I cancel an order?", "While an order is Placed or Processing you can cancel it from your account. After packing, contact support about a return instead."],
     ["Where is my order history?", "Account → Orders shows every order with its status. Pending, completed and cancelled orders are filtered views of the same list."]
   ]},
   { category: "Payments", items: [
     ["Which payment methods are accepted?", "Cards, PayPal and cash on delivery where the seller enables it. Real deployments should route payments through a PCI-compliant gateway such as Stripe."],
-    ["Is it safe to pay by card?", "Card numbers are never stored. This preview validates the fields locally and keeps only the brand and last four digits for a demo order."],
+    ["Is it safe to pay by card?", "Card numbers are never stored. DOLLARAMA keeps only the card brand and last four digits with your order."],
     ["Why was my payment declined?", "Common causes are a wrong billing address, a card limit or a bank block. Try another method or contact your bank."],
     ["When am I charged?", "At order placement. Refunds for cancelled or returned items go back to the original payment method."]
   ]},
@@ -486,23 +486,23 @@ window.FAQ_GROUPS = [
   ]},
   { category: "Customer Accounts", items: [
     ["Do I need an account to order?", "You can browse without one, but an account is needed to check out, track orders, keep a wishlist and manage returns."],
-    ["How do I reset my password?", "Use Forgot password on the sign-in page. In this preview the reset link is shown on screen rather than emailed."],
-    ["How do I delete my account?", "Account → Settings → Delete account. In this preview that clears the data saved in this browser."]
+    ["How do I reset my password?", "Use Forgot password on the sign-in page and follow the link to choose a new password."],
+    ["How do I delete my account?", "Account → Settings → Delete account. This clears your account and the data saved in this browser."]
   ]},
   { category: "Sellers", items: [
     ["How do I become a seller?", "Click Become a seller, submit your business details and verification documents, and wait for review. Approved sellers get dashboard access."],
-    ["How much does DOLLARAMA take?", "The demo default is a 10% seller commission plus a 5% admin commission (15% total per sale), so the seller receives 85% of a delivered order. Sellers can also buy any item listed in the store at 15% off retail to resell. There are no listing fees."],
+    ["How much does DOLLARAMA take?", "DOLLARAMA charges a 10% seller commission plus a 5% company commission (15% total per sale), so the seller receives 85% of a delivered order. Sellers can also buy any item listed in the store at 15% off retail to resell. There are no listing fees."],
     ["When do sellers get paid?", "Earnings become available after delivery. Sellers request a payout from the dashboard and finance reviews it."]
   ]},
   { category: "Product Information", items: [
-    ["Are the product photos accurate?", "Listings are required to use real photos. In this preview product artwork is generated from the product's emoji and colour, not a camera photo."],
+    ["Are the product photos accurate?", "Listings are required to use real photos. Product artwork is generated from the product's emoji and colour."],
     ["How do I compare products?", "Use the filters on the shop page (category, brand, price, availability) and the sort menu, then open products in new tabs to compare."],
     ["What do the ratings mean?", "The average of published reviews from verified buyers, from 1 to 5 stars. Hidden or reported reviews are excluded."]
   ]},
   { category: "Security and Privacy", items: [
     ["How is my data protected?", "Passwords are hashed, sessions are signed HttpOnly cookies, and every dashboard re-checks the user's role on the server. See the privacy policy for details."],
     ["Do you sell my data?", "No. The privacy policy explains what is collected, why, and how to ask for a copy or deletion."],
-    ["What should I do if I see a suspicious listing?", "Use Report on the product or review. Reports appear in the admin queue for moderation."]
+    ["What should I do if I see a suspicious listing?", "Use Report on the product or review. Reports go to the company for moderation."]
   ]}
 ];
 
@@ -544,7 +544,7 @@ window.LEGAL_DOCS = {
     sections: [
       ["What cookies are", "Small files or browser storage entries that let a site remember you between pages and visits."],
       ["Essential", "Session cookies keep you signed in; cart and wishlist entries remember your selections; security cookies protect forms from abuse. These are required for the site to work."],
-      ["Preferences", "Remember your currency, country and recently viewed products. In this static preview these are stored in localStorage on your device."],
+      ["Preferences", "Remember your currency, country and recently viewed products. These preferences are stored in your browser on your device."],
       ["Analytics and marketing", "If enabled, these help understand which pages are useful and measure campaigns. They are optional and require consent where the law requires it."],
       ["Managing cookies", "You can clear cookies and site data in your browser settings. Clearing them signs you out and empties your cart and wishlist."]
     ]
@@ -593,7 +593,7 @@ window.LEGAL_DOCS = {
     notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
       ["Your store", "You are responsible for your listings, pricing, stock, product safety, taxes and the accuracy of your business information. Verification documents must be genuine."],
-      ["Commission", "DOLLARAMA charges commission per sale (the demo default is 10% seller commission plus 5% admin commission, 15% total, so the seller receives 85%). There are no listing fees. Sellers can buy any item listed in the store at 15% off retail to resell it. Commission is reversed when an order is cancelled or refunded."],
+      ["Commission", "DOLLARAMA charges commission per sale (10% seller commission plus 5% company commission, 15% total, so the seller receives 85%). There are no listing fees. Sellers can buy any item listed in the store at 15% off retail to resell it. Commission is reversed when an order is cancelled or refunded."],
       ["Fulfilment", "Ship within 1–2 business days, pack securely, use tracked delivery and keep stock counts accurate. Late or cancelled orders affect your ranking."],
       ["Payouts", "Earnings become available after delivery and can be requested from the dashboard. Finance reviews requests; bank transfers can take 3–5 business days."],
       ["Listings and conduct", "No counterfeit, unsafe, stolen or prohibited goods. No manipulating reviews, prices or stock. Respond to customer questions honestly."],
@@ -616,14 +616,13 @@ window.LEGAL_DOCS = {
   "payment-policy": {
     title: "Payment Policy", updated: "December 2026",
     intro: "How payments, authorisations and refunds are handled.",
-    notice: "Policy template — have a qualified lawyer review it before launch. This build runs payments in demo mode.",
+    notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
       ["Methods", "Cards, PayPal and cash on delivery where enabled. Availability is shown at checkout for your country."],
       ["Security", "Card data is handled by the payment provider. DOLLARAMA stores only a reference, the card brand and the last four digits. Never send card details by chat or email."],
       ["Authorisation and capture", "The total is authorised when you place the order and captured when the order is accepted. If an item is unavailable, only the adjusted amount is captured."],
       ["Refunds", "Refunds go to the original payment method. Processing takes 3–10 business days depending on your bank."],
-      ["Failed payments", "Orders with a failed payment are not fulfilled. You can retry with another method from the order page."],
-      ["Demo mode", "This preview does not charge money. Card fields are validated for format only and are not stored."]
+      ["Failed payments", "Orders with a failed payment are not fulfilled. You can retry with another method from the order page."]
     ]
   },
   "accessibility-statement": {
@@ -633,7 +632,7 @@ window.LEGAL_DOCS = {
     sections: [
       ["Target", "We aim to meet WCAG 2.2 level AA across the storefront and dashboards, including keyboard access, visible focus, readable contrast, form labels and reduced-motion support."],
       ["What is implemented", "Semantic landmarks, skip-to-content links, labelled controls, alt text for product artwork, ARIA states for toggles and dialogs, and layouts that reflow on small screens."],
-      ["Known limitations", "Generated product artwork is decorative in this preview, and some dashboard charts are text summaries rather than accessible graphics. Continuous auditing is needed."],
+      ["Known limitations", "Some product artwork is decorative, and some dashboard charts are text summaries rather than accessible graphics. Continuous auditing is needed."],
       ["Assistive technology", "The site is tested with keyboard navigation and typical screen-reader structures. Specific browser/reader combinations may still reveal issues."],
       ["Feedback", "If something blocks you, contact support with the page and a description. We can provide help and will log the issue for fixing."]
     ]
@@ -647,7 +646,7 @@ window.COMPANY_PAGES = {
     sections: [
       ["What we do", "DOLLARAMA connects independent sellers with customers who want good products without the mega-store sameness. Every seller is reviewed before their store goes live, and every order is covered by one support team."],
       ["What we believe", "Honest prices, real stock counts, clear return rules and human support. If a product isn't right, the path back should be obvious."],
-      ["The demo", "This site is a front-end preview of the marketplace. The full application adds accounts, orders, payments and seller/admin dashboards backed by a database."]
+      ["Our platform", "DOLLARAMA brings independent sellers and shoppers together in one marketplace, with accounts, orders, secure payments and seller and company dashboards."]
     ]
   },
   "our-story": {
@@ -655,8 +654,8 @@ window.COMPANY_PAGES = {
     intro: "It started with a simple annoyance: finding a good small shop, then losing it in a sea of identical listings.",
     sections: [
       ["The idea", "We wanted one place where independent stores keep their identity, and shoppers can still use one cart, one checkout and one support team."],
-      ["How we got here", "DOLLARAMA began as a design system and a demo catalogue, then grew into a full marketplace with seller onboarding, order tracking and moderation."],
-      ["Where we're going", "More categories, better seller tools, and buyer protection that is easy to understand. This preview shows the direction."]
+      ["How we got here", "DOLLARAMA began with a small catalogue and a big idea, then grew into a full marketplace with seller onboarding, order tracking and moderation."],
+      ["Where we're going", "More categories, better seller tools, and buyer protection that is easy to understand."]
     ]
   },
   "careers": {
@@ -664,7 +663,7 @@ window.COMPANY_PAGES = {
     intro: "We're a small team that cares about good commerce software and the people using it.",
     sections: [
       ["How we work", "Remote-friendly, written-first, and focused on shipping useful things. Design and engineering work together on the same prototypes."],
-      ["Open roles", "There are no open roles in this demo. In a real deployment, listings would appear here with location, team and a contact."],
+      ["Open roles", "There are no open roles right now. When we're hiring, listings will appear here with location, team and a contact."],
       ["Speculative applications", "Send a short note about what you'd like to work on and a link to something you've made to careers@dollarama.example."]
     ]
   },

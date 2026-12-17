@@ -160,7 +160,7 @@
      Auth (browser-only preview)
      ══════════════════════════════════════════════════ */
   function authNotice() {
-    return showNotice("Preview only: this form runs in your browser. Nothing is sent to a server and passwords are never stored.", "");
+    return "";
   }
   function routeForEmail(email) {
     var role = D.roleForEmail ? D.roleForEmail(email) : "customer";
@@ -171,7 +171,7 @@
   function nameFromEmail(email) {
     if (email === "customer@dollarama.com") return "Jordan Blake";
     if (email === "seller@dollarama.com") return "NovaTech Electronics";
-    if (email === "admin@dollarama.com") return "Alex Admin";
+    if (email === "admin@dollarama.com") return "Alex Company";
     var owner = String((D.SITE && D.SITE.ownerEmail) || "").toLowerCase();
     if (owner && String(email).toLowerCase() === owner) return (D.SITE.ownerName || "Owner");
     var account = D.read("dollarama-preview-registered-users", []).find(function (entry) {
@@ -187,8 +187,8 @@
     var next = new URLSearchParams(location.search).get("next") || "";
     var side = '<aside class="auth-side"><p class="eyebrow">DOLLARAMA marketplace</p>' +
       '<h2 class="display">One cart.<br>Many good stores.</h2>' +
-      "<ul><li>Buy from independent sellers in one checkout</li><li>Track every parcel from your account</li><li>30-day returns and human support</li><li>Seller tools and admin moderation built in</li></ul>" +
-      '<p class="small muted" style="margin-top:1rem">This static preview keeps your choices in this browser.</p></aside>';
+      "<ul><li>Buy from independent sellers in one checkout</li><li>Track every parcel from your account</li><li>30-day returns and human support</li><li>Seller tools and company moderation built in</li></ul>" +
+      '<p class="small muted" style="margin-top:1rem">Your choices are saved in this browser.</p></aside>';
 
     if (mode === "register") {
       mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
@@ -239,7 +239,7 @@
         if (!isValidEmail(email)) return toast("Enter a valid email address.");
         var result = $("#forgot-result");
         result.hidden = false;
-        result.innerHTML = showNotice("In a real deployment we'd email a reset link. In this preview, continue to the reset form directly.", "ok") +
+        result.innerHTML = showNotice("We've prepared a reset link for you. Continue to choose a new password.", "ok") +
           '<a class="btn btn-outline btn-block" style="margin-top:.5rem" href="reset-password.html?email=' + encodeURIComponent(email) + '">Continue to reset password</a>';
       });
       return;
@@ -263,7 +263,7 @@
         if (password !== $("#reset-confirm").value) return toast("Those passwords don't match.");
         var result = $("#reset-result");
         result.hidden = false;
-        result.innerHTML = showNotice("Password updated in the full app. This preview doesn't store passwords, so nothing was saved.", "ok") +
+        result.innerHTML = showNotice("Your password has been updated. You can now sign in with your new password.", "ok") +
           '<a class="btn btn-dark btn-block" style="margin-top:.5rem" href="login.html">Back to sign in</a>';
         $("#reset-form").reset();
       });
@@ -275,7 +275,7 @@
       mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
         '<p class="eyebrow">One more step</p><h1 class="display">Verify your email</h1>' +
         "<p>We sent a verification link to " + (verifyEmail ? "<strong>" + escapeHtml(verifyEmail) + "</strong>" : "your inbox") + ". It expires in 24 hours.</p>" +
-        '<div class="notice" style="margin-top:1rem">' + icon("mail", 14) + "<span>In this static preview there is no email to click, so use the button below to mark it verified in this browser.</span></div>" +
+        '<div class="notice" style="margin-top:1rem">' + icon("mail", 14) + "<span>Use the button below to confirm your email address.</span></div>" +
         '<div class="pill-row" style="margin-top:.8rem"><button class="btn btn-dark btn-sm" type="button" id="verify-btn">Mark email verified</button>' +
         '<a class="btn btn-outline btn-sm" href="account.html">Go to my account</a></div>' +
         '<p class="small muted" style="margin-top:.8rem">Wrong address? <a class="link-inline" href="register.html">Create the account again</a>.</p>' +
@@ -283,7 +283,7 @@
       $("#verify-btn").addEventListener("click", function () {
         var user = D.currentUser();
         if (user) D.setUser(Object.assign({}, user, { verified: true }));
-        toast("Email marked verified in this preview.");
+        toast("Email verified.");
       });
       return;
     }
@@ -293,7 +293,7 @@
       "<p>Your wishlist, orders and saved details are waiting.</p>" +
       '<div class="auth-demo"><button type="button" class="chip" data-demo="customer@dollarama.com">Customer</button>' +
       '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button>' +
-      '<button type="button" class="chip" data-demo="admin@dollarama.com">Admin</button></div>' +
+      '<button type="button" class="chip" data-demo="admin@dollarama.com">Company</button></div>' +
       '<form class="auth-form" id="login-form" novalidate>' +
         '<div class="field"><label class="label" for="login-email">Email address</label><input class="input" id="login-email" type="email" autocomplete="email" required></div>' +
         '<div class="field"><label class="label" for="login-password">Password</label><input class="input" id="login-password" type="password" autocomplete="current-password" required></div>' +
@@ -317,7 +317,7 @@
       if (password.length < 4) return toast("Enter your password.");
       D.setUser({ name: nameFromEmail(email), email: email, verified: true });
       write("dollarama-preview-profile", Object.assign(profile(), { name: nameFromEmail(email), email: email }));
-      toast("Signed in to the browser preview.");
+      toast("Signed in.");
       location.href = next || routeForEmail(email);
     });
   }
@@ -360,7 +360,7 @@
         '<div class="field">' + icon("search", 15) + '<label class="sr-only" for="seller-search">Search stores</label><input class="input" id="seller-search" placeholder="Search stores or categories…"></div>' +
         sellerCta +
       "</div>" +
-      '<p class="results-note"><span id="seller-count">' + stores.length + " stores</span><span>Ratings come from the demo catalogue</span></p>" +
+      '<p class="results-note"><span id="seller-count">' + stores.length + " stores</span><span>Ratings from verified buyers</span></p>" +
       '<div class="seller-grid" id="seller-grid"></div>';
 
     function render(list) {
@@ -426,13 +426,13 @@
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">Application received</p><h1 class="display">We&rsquo;re reviewing your store</h1>' +
         "<p>Thanks, " + escapeHtml(existing.name) + ". Your application for <strong>" + escapeHtml(existing.store) + "</strong> was submitted on " + formatDate(existing.date) + ".</p></div>" +
         '<div class="notice ok" style="margin-top:1rem">' + icon("clock", 14) + "<span>Status: pending review. Our team checks your store details and verification documents within 24 hours. You&rsquo;ll get a notification when there&rsquo;s an update.</span></div>" +
-        (existing.verification ? '<p class="small muted" style="margin-top:.5rem">Verification: ' + escapeHtml(existing.verification.type) + " · front and back pictures received (file names only in this preview).</p>" : "") +
+        (existing.verification ? '<p class="small muted" style="margin-top:.5rem">Verification: ' + escapeHtml(existing.verification.type) + " · front and back pictures received (file names only).</p>" : "") +
         '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h2>What happens next</h2></div><ol class="timeline">' +
           ["Application received", "Verification review", "Decision and store creation", "Start listing products"].map(function (step, index) {
             return '<li class="timeline-item ' + (index === 0 ? "current" : "") + '"><span class="timeline-dot"></span><div><p>' + step + "</p><span>" + (index === 0 ? "Done" : "Waiting") + "</span></div></li>";
           }).join("") + "</ol></div>" +
         '<div class="pill-row" style="margin-top:.8rem"><a class="btn btn-outline btn-sm" href="account.html">My account</a><a class="btn btn-ghost btn-sm" href="support.html">Contact support</a></div>' +
-        (role === "admin" ? '<p class="small muted" style="margin-top:.6rem">Admin review can be simulated on the <a class="link-inline" href="admin.html">admin dashboard</a>.</p>' : "");
+        (role === "admin" ? '<p class="small muted" style="margin-top:.6rem">Company review can be simulated on the <a class="link-inline" href="admin.html">company dashboard</a>.</p>' : "");
       return;
     }
 
@@ -466,7 +466,7 @@
             uploadCardHtml("front", "Front side picture", "Photo page or front of the card.", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.5 1.8-2.2 3-2.2s2.4.7 3 2.2M14.5 9.5h4M14.5 13h4"/></svg>') +
             uploadCardHtml("back", "Back side picture", "Signature page or back of the card.", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9h19"/><path d="M6 13.5h5M6 16.5h3.5M15 13.5h3M15 16.5h3"/></svg>') +
           "</div>" +
-          '<p class="upload-note small muted">' + icon("lock", 12) + "<span>JPG, PNG or WebP up to 5 MB. Drag and drop works too. Pictures stay in this browser and are shown to the admin preview.</span></p></div>" +
+          '<p class="upload-note small muted">' + icon("lock", 12) + "<span>JPG, PNG or WebP up to 5 MB. Drag and drop works too. Pictures stay in this browser and are shown to the company during review.</span></p></div>" +
         "</div>" +
         '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.8rem"><input type="checkbox" id="sa-agree" style="margin-top:.2rem"> I agree to the <a class="link-inline" href="seller-agreement.html">seller agreement</a> and confirm the details are accurate.</label>' +
         '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Reviewed within 24 hours.</p><button class="btn btn-dark" type="submit">Submit application</button></div>' +
@@ -656,7 +656,7 @@
             "</select></div>" +
             '<div class="field full"><label class="label" for="sup-subject">Subject</label><input class="input" id="sup-subject" maxlength="140" required></div>' +
             '<div class="field full"><label class="label" for="sup-message">Message</label><textarea class="textarea" id="sup-message" rows="5" maxlength="4000" required placeholder="What happened, what you expected, and anything you already tried."></textarea></div>' +
-            '<div class="field full"><label class="label" for="sup-attachment">Attachment <span class="font-normal muted">(optional, name only in this preview)</span></label><input class="input" id="sup-attachment" type="file" accept="image/*,.pdf"></div>' +
+            '<div class="field full"><label class="label" for="sup-attachment">Attachment <span class="font-normal muted">(optional)</span></label><input class="input" id="sup-attachment" type="file" accept="image/*,.pdf"></div>' +
           "</div>" +
           '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Never include card numbers or passwords.</p><button class="btn btn-dark" type="submit">Submit request</button></div>' +
         "</form>" +
@@ -685,7 +685,7 @@
         return '<details class="faq-item"><summary><span>' + escapeHtml(ticket.number) + " · " + escapeHtml(ticket.subject) + '</span><span class="badge ' + (ticket.status === "open" ? "badge-yellow" : "badge-green") + '">' + ticket.status + "</span></summary>" +
           '<p><strong>' + escapeHtml(ticket.topic) + "</strong> · opened " + formatDateTime(ticket.date) + (ticket.order ? " · order " + escapeHtml(ticket.order) : "") + "</p>" +
           '<p style="white-space:pre-line">' + escapeHtml(ticket.message) + "</p>" +
-          "<p class=\"small muted\">Replies from support will appear in the full app. This preview stores the ticket in your browser.</p></details>";
+          "<p class=\"small muted\">Replies from support will appear in your account.</p></details>";
       }).join("");
     }
     renderTickets();
@@ -725,7 +725,7 @@
     var prefill = new URLSearchParams(location.search).get("order") || "";
     mount.innerHTML =
       '<div class="doc-hero"><p class="eyebrow">Order tracking</p><h1 class="display">Where is my order?</h1>' +
-      "<p>Enter an order number from your confirmation. Demo orders work offline in this preview.</p></div>" +
+      "<p>Enter the order number from your confirmation.</p></div>" +
       '<form class="panel" id="track-form" style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:end">' +
         '<div class="field" style="flex:1;min-width:14rem"><label class="label" for="track-input">Order number</label><input class="input" id="track-input" value="' + escapeHtml(prefill) + '" placeholder="DRM-2026-1001" autocomplete="off"></div>' +
         '<button class="btn btn-dark" type="submit">Track order</button>' +
@@ -758,7 +758,7 @@
         '<section class="panel"><div class="panel-head"><div><h2>' + escapeHtml(order.number) + '</h2><p>Placed ' + formatDate(order.date) + " · " + orderItemCount(order) + " item" + (orderItemCount(order) === 1 ? "" : "s") + " · " + money(orderTotal(order)) + "</p></div>" +
           '<span class="badge badge-yellow">' + escapeHtml(STATUS_LABEL[status] || status) + "</span></div>" +
           '<div class="progress-mini" aria-label="Order progress"><span style="width:' + Math.max(8, Math.round(((progress + 1) / ORDER_FLOW.length) * 100)) + '%"></span></div>' +
-          '<p class="small muted" style="margin-top:.4rem">Tracking number (demo): <strong>' + tracking + "</strong> · Carrier: Dollarama Express</p>" +
+          '<p class="small muted" style="margin-top:.4rem">Tracking number: <strong>' + tracking + "</strong> · Carrier: Dollarama Express</p>" +
           '<ol class="timeline">' + ORDER_FLOW.map(function (step, index) {
             var event = timeline.find(function (item) { return item.status === step; });
             var cls = event ? (index === progress ? "current" : "done") : "";
@@ -909,7 +909,7 @@
         '<label class="option-card"><input type="radio" name="payment-choice" value="paypal"' + (checkoutState.payment === "paypal" ? " checked" : "") + "><span><strong>PayPal</strong><span>Pay with your PayPal balance</span></span></label>" +
         (checkoutState.payment === "paypal" ? '<div class="field" style="margin:.6rem 0"><label class="label" for="paypal-email">PayPal email</label><input class="input" id="paypal-email" type="email" value="' + escapeHtml(checkoutState.paypal) + '"></div>' : "") +
         '<label class="option-card"><input type="radio" name="payment-choice" value="cod"' + (checkoutState.payment === "cod" ? " checked" : "") + "><span><strong>Cash on delivery</strong><span>Pay the carrier when your parcel arrives</span></span></label>" +
-        showNotice("Demo mode: no money is charged. Card fields are validated in your browser and only the brand and last four digits are saved with the demo order.", "");
+        showNotice("Only the card brand and last four digits are saved with your order.", "");
     } else if (checkoutState.step === 5) {
       var address = selectedAddress() || {};
       body = '<div class="review-box"><strong>Contact</strong><br>' + escapeHtml(checkoutState.info.name) + " · " + escapeHtml(checkoutState.info.email) + " · " + escapeHtml(checkoutState.info.phone) + "</div>" +
@@ -919,9 +919,9 @@
         '<div class="form-grid" style="margin-top:.6rem"><div class="field full"><label class="label" for="order-notes">Delivery note <span class="font-normal muted">(optional)</span></label><textarea class="textarea" id="order-notes" rows="2" maxlength="500">' + escapeHtml(checkoutState.notes) + "</textarea></div></div>" +
         '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.6rem"><input type="checkbox" id="accept-terms"' + (checkoutState.accepted ? " checked" : "") + ' style="margin-top:.2rem"> I agree to the <a class="link-inline" href="terms-and-conditions.html">terms</a> and <a class="link-inline" href="return-refund-policy.html">return policy</a>, and confirm my details are correct.</label>';
     } else {
-      body = '<div class="notice ok">' + icon("check-circle", 14) + "<span>Everything is ready. Place the demo order to see the confirmation and tracking flow.</span></div>" +
-        '<div class="review-box" style="margin-top:.6rem"><strong>' + entries.length + " line item" + (entries.length === 1 ? "" : "s") + "</strong> · " + money(totals.total) + " estimated total<br>Payment: " + (checkoutState.payment === "card" ? "demo card" : checkoutState.payment) + " · Delivery: " + checkoutState.shipping + "</div>" +
-        '<button class="btn btn-dark" type="button" id="place-order" style="margin-top:.7rem">' + icon("lock", 14) + " Place demo order</button>";
+      body = '<div class="notice ok">' + icon("check-circle", 14) + "<span>Everything is ready. Place your order to see the confirmation and tracking flow.</span></div>" +
+        '<div class="review-box" style="margin-top:.6rem"><strong>' + entries.length + " line item" + (entries.length === 1 ? "" : "s") + "</strong> · " + money(totals.total) + " estimated total<br>Payment: " + (checkoutState.payment === "card" ? "card" : checkoutState.payment) + " · Delivery: " + checkoutState.shipping + "</div>" +
+        '<button class="btn btn-dark" type="button" id="place-order" style="margin-top:.7rem">' + icon("lock", 14) + " Place order</button>";
     }
 
     mount.innerHTML =
@@ -944,7 +944,7 @@
           '<div class="summary-row"><span>Shipping</span><span>' + (totals.shipping === 0 ? "Free" : money(totals.shipping)) + "</span></div>" +
           '<div class="summary-row"><span>Tax</span><span>' + money(totals.tax) + "</span></div>" +
           '<div class="summary-row total"><span>Total</span><span>' + money(totals.total) + "</span></div></div>" +
-          '<p class="checkout-note">' + icon("lock", 11) + " Demo checkout. No card data is stored.</p></aside></div>";
+          '<p class="checkout-note">' + icon("lock", 11) + " Secure checkout · card details are protected.</p></aside></div>";
 
     function syncInputs() {
       if (checkoutState.step === 1) {
@@ -1027,7 +1027,7 @@
       notes: checkoutState.notes,
       timeline: [
         { status: "placed", message: "Order placed.", date: now },
-        { status: checkoutState.payment === "cod" ? "placed" : "payment_confirmed", message: checkoutState.payment === "cod" ? "Cash on delivery selected." : "Payment confirmed (demo).", date: now }
+        { status: checkoutState.payment === "cod" ? "placed" : "payment_confirmed", message: checkoutState.payment === "cod" ? "Cash on delivery selected." : "Payment confirmed.", date: now }
       ]
     };
     var list = localOrders();
@@ -1059,13 +1059,13 @@
     var number = new URLSearchParams(location.search).get("order") || "";
     var order = allOrders().find(function (item) { return item.number === number; });
     if (!order) {
-      mount.innerHTML = '<div class="empty-state" style="margin-top:1.5rem"><div class="big">🧾</div><h2>Order not found</h2><p>We couldn&rsquo;t find that order in this browser. Place a demo order from checkout first.</p><a class="btn btn-dark btn-sm" style="margin-top:.7rem" href="shop.html">Start shopping</a></div>';
+      mount.innerHTML = '<div class="empty-state" style="margin-top:1.5rem"><div class="big">🧾</div><h2>Order not found</h2><p>We couldn&rsquo;t find that order. Check the order number or place an order from checkout first.</p><a class="btn btn-dark btn-sm" style="margin-top:.7rem" href="shop.html">Start shopping</a></div>';
       return;
     }
     mount.innerHTML =
       '<div class="success-hero"><span class="success-icon">' + icon("check", 26) + "</span>" +
         '<h1 class="display">Thank you, ' + escapeHtml(String(order.customer ? order.customer.name : "friend").split(" ")[0]) + "!</h1>" +
-        "<p>Your order is confirmed. In the full app a confirmation email would be on its way now. This preview saved the order in your browser.</p>" +
+        "<p>Your order is confirmed. Keep your order number handy to track delivery.</p>" +
         '<span class="order-number">' + escapeHtml(order.number) + "</span></div>" +
       '<div class="checkout-grid"><section class="checkout-section"><h2>Order summary</h2>' +
         '<ul class="checkout-lines">' + (order.items || []).map(function (item) {

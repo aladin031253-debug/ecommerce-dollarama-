@@ -198,7 +198,7 @@
   write(STATE_KEY, state);
   function save() { write(STATE_KEY, state); }
   function log(action, entity) {
-    state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Alex Admin", date: new Date().toISOString() });
+    state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Alex Company", date: new Date().toISOString() });
     state.logs = state.logs.slice(0, 60);
   }
   function syncGlobalOrderStatus(number, status, message) {
@@ -268,7 +268,7 @@
       if (!numbers[order.number]) return order;
       var timeline = (order.timeline || []).slice();
       if (!timeline.some(function (event) { return event.status === "delivered"; })) {
-        timeline.push({ status: "delivered", message: "Delivered by admin.", date: now });
+        timeline.push({ status: "delivered", message: "Delivered by the company.", date: now });
       }
       return Object.assign({}, order, { status: "delivered", timeline: timeline });
     }));
@@ -311,8 +311,8 @@
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     var pendingPayouts = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
-    return '<aside class="dash-side" aria-label="Admin">' +
-      '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">AA</span><div><p style="color:var(--cream)">Alex Admin</p><span style="color:rgba(255,253,245,.6)">Administrator</span></div></div>' +
+    return '<aside class="dash-side" aria-label="Company">' +
+      '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">AC</span><div><p style="color:var(--cream)">Alex Company</p><span style="color:rgba(255,253,245,.6)">Company</span></div></div>' +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
           var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : item[0] === "payouts" ? pendingPayouts : 0;
@@ -334,7 +334,7 @@
         "<td>" + formatDate(order.date) + "</td><td>" + money(orderTotal(order)) + "</td><td>" + badge(order.adminStatus || order.status) + "</td>" +
         '<td><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></td></tr>';
     }).join("");
-    return rows || emptyRow(5, "No orders yet. Orders placed in the preview appear here.");
+    return rows || emptyRow(5, "No orders yet.");
   }
 
   function panel(id) {
@@ -352,7 +352,7 @@
         ["Orders", state.orders.length, "package"],
         ["Gross revenue", money(revenue), "chart"],
         ["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
-        ["Admin commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
+        ["Company commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
         ["Withdraw requests", pendingWithdrawals.length, "wallet"],
         ["Pending applications", state.applications.filter(function (a) { return a.status === "pending"; }).length, "clock"],
         ["Refund requests", state.refunds.filter(function (r) { return r.status === "requested"; }).length, "refresh"],
@@ -379,7 +379,7 @@
           '<a class="chip" href="#deposits">' + icon("wallet", 12) + ' Deposit requests</a>' +
           '<a class="chip" href="#crypto">' + icon("card", 12) + ' Crypto addresses</a>' +
         "</div>" +
-        notice("Preview admin dashboard: every action is saved in this browser and does not change the public HTML pages.", "");
+        notice("Every action is saved in this browser.", "");
     }
 
     if (id === "customers") {
@@ -391,7 +391,7 @@
       return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts registered in this browser</p></div>" +
         (D.currentRole() === "admin" && D.currentUser() ? '<button type="button" class="btn btn-outline btn-sm" id="keep-only-me">Keep only my account</button>' : "") + "</div>" +
         '<div class="stat-grid" style="margin-bottom:.7rem">' +
-          [["Customers", customerCount, "users"], ["Sellers", sellerCount, "store"], ["Admins", adminCount, "shield"], ["Suspended", suspendedCount, "ban"]].map(function (stat) {
+          [["Customers", customerCount, "users"], ["Sellers", sellerCount, "store"], ["Company", adminCount, "shield"], ["Suspended", suspendedCount, "ban"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         '<div class="field" style="max-width:24rem">' + icon("search", 14) + '<label class="sr-only" for="admin-user-search">Search users</label><input class="input" id="admin-user-search" placeholder="Search name, email or store…" style="padding-left:2.2rem"></div>' +
@@ -399,7 +399,7 @@
           '<button type="button" class="chip" data-user-role="all" aria-pressed="true">All roles</button>' +
           '<button type="button" class="chip" data-user-role="customer" aria-pressed="false">Customers</button>' +
           '<button type="button" class="chip" data-user-role="seller" aria-pressed="false">Sellers</button>' +
-          '<button type="button" class="chip" data-user-role="admin" aria-pressed="false">Admins</button>' +
+          '<button type="button" class="chip" data-user-role="admin" aria-pressed="false">Company</button>' +
           '<button type="button" class="chip" data-user-status="suspended" aria-pressed="false">Suspended only</button>' +
           '<span class="small muted" id="admin-user-shown" style="margin-left:auto"></span>' +
         "</div>" +
@@ -408,18 +408,18 @@
           var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
           return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "")).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
             '<td><span class="cell-main">' + esc(user.name) + (user.owner ? ' <span class="badge badge-dark">Owner</span>' : "") + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
-            "<td>" + badge(user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
+            "<td>" + badge(user.role === "admin" ? "company" : user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
               (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
             "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
             "<td>" + badge(user.status, user.status === "active" ? "badge-green" : "badge-yellow") + "</td>" +
             "<td>" + formatDate(user.joined) + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-user-view="' + user.id + '">View</button>' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-user-admin="' + user.id + '">' + (user.role === "admin" ? "Remove admin" : "Make admin") + "</button>" +
+              '<button type="button" class="btn btn-ghost btn-sm" data-user-admin="' + user.id + '">' + (user.role === "admin" ? "Remove company access" : "Grant company access") + "</button>" +
               '<button type="button" class="btn btn-ghost btn-sm" data-user="' + user.id + '">' + (user.status === "active" ? "Suspend" : "Activate") + "</button>" +
               '<button type="button" class="btn btn-ghost btn-sm" style="color:var(--red)" data-user-delete="' + user.id + '" aria-label="Delete ' + esc(user.name) + '">Delete</button></div></td></tr>';
         }).join("") + "</tbody></table></div>" +
         '<dialog id="user-dialog" class="preview-dialog"><div class="dialog-body" id="user-dialog-body"></div></dialog>' +
-        notice("Registered accounts from the register page appear here automatically, and approved seller applications are shown as sellers. Suspending only changes this preview state.", "") + "</div>";
+        notice("Registered accounts from the register page appear here automatically, and approved seller applications are shown as sellers.", "") + "</div>";
     }
 
     if (id === "sellers") {
@@ -492,9 +492,9 @@
           '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
           '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
         "</form>" +
-        notice("The seller only sees the orders sent to them and how many they received. When delivered, the order total minus seller commission (" + fee.seller + "%) and admin commission (" + fee.admin + "%) is credited to their available balance (" + fee.net + "% of the order total).", "") +
+        notice("The seller only sees the orders sent to them and how many they received. When delivered, the order total minus seller commission (" + fee.seller + "%) and company commission (" + fee.admin + "%) is credited to their available balance (" + fee.net + "% of the order total).", "") +
         "</div>" +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Orders sent to sellers</h2><p>' + sentOrders.length + " assigned by admin</p></div><a class=\"link-arrow\" href=\"#orders\">All orders " + icon("arrow", 12) + "</a></div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Orders sent to sellers</h2><p>' + sentOrders.length + " assigned by the company</p></div><a class=\"link-arrow\" href=\"#orders\">All orders " + icon("arrow", 12) + "</a></div>" +
           (sentOrders.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Seller</th><th>Item</th><th>Total</th><th>Seller gets</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
             sentOrders.map(function (order) {
               var status = adminOrderStatus(order);
@@ -535,12 +535,12 @@
         ["Credit due on delivery", money(pendingCredit), "wallet"]
       ]) +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Mark all orders delivered</h2><p>Deliver every order in one click and release seller earnings.</p></div></div>' +
-          '<p class="small muted">This sets every order in the admin list to delivered and adds the delivered step to customer tracking. Orders sent to a seller are credited automatically.</p>' +
+          '<p class="small muted">This sets every order in the order list to delivered and adds the delivered step to customer tracking. Orders sent to a seller are credited automatically.</p>' +
           '<div class="pill-row" style="margin-top:.55rem"><button type="button" class="btn btn-dark btn-sm" id="admin-deliver-all"' + (awaitingOrders.length ? "" : " disabled") + '>' + (awaitingOrders.length
             ? icon("check-circle", 13) + " Mark all " + totalOrders + " order" + (totalOrders === 1 ? "" : "s") + " delivered"
             : icon("check", 13) + " All orders delivered") + "</button>" +
             (awaitingOrders.length
-              ? '<span class="small muted">' + awaitingOrders.length + " awaiting · " + money(pendingCredit) + " will be credited for admin-sent orders after commission (" + fee.net + "% of each order).</span>"
+              ? '<span class="small muted">' + awaitingOrders.length + " awaiting · " + money(pendingCredit) + " will be credited for company-sent orders after commission (" + fee.net + "% of each order).</span>"
               : '<span class="small muted">' + (totalOrders ? "Every order is already delivered." : "No orders yet.") + "</span>") +
           "</div>" +
           (deliveredOrders ? '<p class="small muted" style="margin-top:.5rem">Credited on delivered orders so far: <strong>' + money(creditedTotal) + "</strong></p>" : "") +
@@ -548,18 +548,18 @@
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Commission &amp; seller resale</h2><p>Applies to every order and seller purchase in this browser.</p></div></div>' +
           '<div class="stat-grid" style="margin-bottom:.7rem">' +
             [["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
-             ["Admin commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
+             ["Company commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
              ["Seller receives (" + fee.net + "%)", money(Math.round(revenue * fee.net / 100)), "wallet"],
              ["Seller resale cost", resalePayPct + "% of retail", "tag"]].map(function (stat) {
               return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
             }).join("") + "</div>" +
           '<form id="commission-form" class="form-grid">' +
             '<div class="field"><label class="label" for="commission-seller">Seller commission (%)</label><input class="input" id="commission-seller" inputmode="decimal" value="' + fee.seller + '"></div>' +
-            '<div class="field"><label class="label" for="commission-admin">Admin commission (%)</label><input class="input" id="commission-admin" inputmode="decimal" value="' + fee.admin + '"></div>' +
+            '<div class="field"><label class="label" for="commission-admin">Company commission (%)</label><input class="input" id="commission-admin" inputmode="decimal" value="' + fee.admin + '"></div>' +
             '<div class="field"><label class="label" for="commission-resale">Seller resale discount (%)</label><input class="input" id="commission-resale" inputmode="decimal" value="' + fee.resaleDiscount + '"></div>' +
             '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save commission settings</button> <span class="small muted">Seller receives ' + fee.net + "% of each delivered order; seller cost is " + resalePayPct + "% of retail.</span></div>" +
           "</form>" +
-          notice("On every delivered order the seller receives the order total minus seller commission (" + fee.seller + "%) and admin commission (" + fee.admin + "%) = " + fee.net + "%. Only sellers get " + fee.resaleDiscount + "% off every item listed in the store to resell it (seller cost " + resalePayPct + "% of retail).", "") +
+          notice("On every delivered order the seller receives the order total minus seller commission (" + fee.seller + "%) and company commission (" + fee.admin + "%) = " + fee.net + "%. Only sellers get " + fee.resaleDiscount + "% off every item listed in the store to resell it (seller cost " + resalePayPct + "% of retail).", "") +
         "</div>";
     }
 
@@ -614,7 +614,7 @@
           var value = Number(adjustment.amount);
           return "<tr><td>" + formatDate(adjustment.date) + '</td><td><span class="cell-main">' + esc(adjustment.name || adjustment.email) + '</span><span class="cell-sub">' + esc(adjustment.email) + "</span></td>" +
             '<td style="font-weight:700;color:' + (value < 0 ? "var(--red)" : "var(--green)") + '">' + (value < 0 ? "−" : "+") + money(Math.abs(value)) + "</td>" +
-            "<td>" + esc(adjustment.note || "—") + "</td><td>" + esc(adjustment.admin || "Admin") + '</td>' +
+            "<td>" + esc(adjustment.note || "—") + "</td><td>" + esc(adjustment.admin || "Company") + '</td>' +
             '<td><button class="btn btn-ghost btn-sm" data-adjust-reverse="' + adjustment.id + '">Reverse</button></td></tr>';
         }).join("") : '<tr><td colspan="6" class="muted" style="text-align:center">No manual adjustments yet.</td></tr>') +
         "</tbody></table></div></div>";
@@ -782,26 +782,26 @@
 
     if (id === "settings") {
       var customPassword = validPasswordHash(read(PASSWORD_KEY, ""));
-      return '<div class="panel"><div class="panel-head"><h2>Marketplace settings</h2><p>Preview values, saved locally.</p></div>' +
+      return '<div class="panel"><div class="panel-head"><h2>Marketplace settings</h2><p>Saved for this browser.</p></div>' +
         '<form id="admin-settings-form" class="form-grid">' +
           '<div class="field"><label class="label" for="admin-site-name">Site name</label><input class="input" id="admin-site-name" value="' + esc(state.settings.site_name) + '"></div>' +
           '<div class="field"><label class="label" for="admin-tagline">Tagline</label><input class="input" id="admin-tagline" value="' + esc(state.settings.tagline) + '"></div>' +
           '<div class="field"><label class="label" for="admin-support-email">Support email</label><input class="input" id="admin-support-email" type="email" value="' + esc(state.settings.support_email) + '"></div>' +
-          '<div class="field full"><p class="label">Commission &amp; seller resale</p><p class="small muted" style="margin:0">Seller commission ' + fee.seller + "% + admin commission " + fee.admin + "% (seller receives " + fee.net + "%); sellers get " + fee.resaleDiscount + "% off every store item to resell. <a class=\"link-inline\" href=\"#deliverall\">Change in Deliver all &amp; fees</a></p></div>" +
+          '<div class="field full"><p class="label">Commission &amp; seller resale</p><p class="small muted" style="margin:0">Seller commission ' + fee.seller + "% + company commission " + fee.admin + "% (seller receives " + fee.net + "%); sellers get " + fee.resaleDiscount + "% off every store item to resell. <a class=\"link-inline\" href=\"#deliverall\">Change in Deliver all &amp; fees</a></p></div>" +
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save settings</button></div>' +
-        "</form>" + notice("The static pages read their copy from assets/data.js, so these settings are stored for the admin preview only.", "") +
-        '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every admin change, role override and audit entry, then reload from zero.</p>' +
-        '<button type="button" class="btn btn-outline btn-sm" id="admin-reset" style="margin-top:.4rem">' + icon("refresh", 13) + " Reset admin preview data</button></div></div>" +
-        '<div class="panel"><div class="panel-head"><div><h2>Change admin password</h2><p>Used on the admin lock screen when someone does not have an admin account.</p></div>' +
+        "</form>" + notice("These settings are saved for the company dashboard.", "") +
+        '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every company change, role override and audit entry, then reload from zero.</p>' +
+        '<button type="button" class="btn btn-outline btn-sm" id="admin-reset" style="margin-top:.4rem">' + icon("refresh", 13) + " Reset company dashboard data</button></div></div>" +
+        '<div class="panel"><div class="panel-head"><div><h2>Change company password</h2><p>Used on the company lock screen when someone does not have a company account.</p></div>' +
           badge(customPassword ? "Custom password set" : "Default password in use", customPassword ? "badge-green" : "badge-yellow") + "</div>" +
           '<form id="admin-password-form" class="form-grid">' +
-            '<div class="field full"><label class="label" for="admin-current-password">Current admin password</label><input class="input" id="admin-current-password" type="password" autocomplete="current-password" required></div>' +
+            '<div class="field full"><label class="label" for="admin-current-password">Current company password</label><input class="input" id="admin-current-password" type="password" autocomplete="current-password" required></div>' +
             '<div class="field"><label class="label" for="admin-new-password">New password</label><input class="input" id="admin-new-password" type="password" autocomplete="new-password" minlength="8" required></div>' +
             '<div class="field"><label class="label" for="admin-confirm-password">Confirm new password</label><input class="input" id="admin-confirm-password" type="password" autocomplete="new-password" minlength="8" required></div>' +
             '<p class="small" id="admin-password-msg" role="status" hidden></p>' +
-            '<div class="full"><button class="btn btn-dark btn-sm" type="submit">' + icon("lock", 13) + ' Update admin password</button> <span class="small muted">At least 8 characters. Saved as a SHA-256 hash in this browser only.</span></div>' +
+            '<div class="full"><button class="btn btn-dark btn-sm" type="submit">' + icon("lock", 13) + ' Update company password</button> <span class="small muted">At least 8 characters. Saved as a SHA-256 hash in this browser only.</span></div>' +
           "</form>" +
-          notice("This updates the admin password for this browser. Accounts with admin access still bypass the lock screen, and the new password is required the next time the lock screen is shown.", "") +
+          notice("This updates the company password for this browser. Accounts with company access still bypass the lock screen, and the new password is required the next time the lock screen is shown.", "") +
         "</div>";
     }
 
@@ -939,7 +939,7 @@
             D.setUser(Object.assign({}, session, { role: nextRole }));
           }
           log("User role changed to " + nextRole, email);
-          toast(account.name + " is now " + (nextRole === "admin" ? "an admin" : nextRole) + ".");
+          toast(account.name + " is now " + (nextRole === "admin" ? "a company account" : nextRole) + ".");
           save();
           renderPanel("customers");
         });
@@ -949,7 +949,7 @@
           var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userDelete); });
           if (!account) return;
           var email = String(account.email).toLowerCase();
-          if (!window.confirm("Delete " + account.name + " (" + account.email + ")?\n\nThis removes the account, its saved preview data and its role. It cannot be undone.")) return;
+          if (!window.confirm("Delete " + account.name + " (" + account.email + ")?\n\nThis removes the account, its saved data and its role. It cannot be undone.")) return;
           state.customers = state.customers.filter(function (item) { return item.id !== account.id; });
           write("dollarama-preview-registered-users", read("dollarama-preview-registered-users", []).filter(function (entry) {
             return String(entry.email).toLowerCase() !== email;
@@ -1045,7 +1045,7 @@
         }
         var local = read(APPLICATION_KEY, null);
         if (local && status === "approved") { local.status = "approved"; write(APPLICATION_KEY, local); }
-        if (local && status === "rejected") { local.status = "rejected"; local.note = "Rejected in the admin preview."; write(APPLICATION_KEY, local); }
+        if (local && status === "rejected") { local.status = "rejected"; local.note = "Rejected after company review."; write(APPLICATION_KEY, local); }
         log("Seller application " + status, "application #" + button.dataset.application);
         toast("Application " + status + ".");
         refresh();
@@ -1070,7 +1070,7 @@
         var select = $("[data-order-select='" + number + "']");
         var status = select ? select.value : "processing";
         var target = state.orders.filter(function (order) { return order.number === number; })[0];
-        applyOrderStatus(number, status, "Status updated by admin.");
+        applyOrderStatus(number, status, "Status updated by the company.");
         log("Order status updated to " + status, number);
         toast(status === "delivered" && target && target.sellerEmail
           ? "Order " + number + " delivered. " + money(sellerNetCents(orderTotal(target))) + " credited to " + (target.sellerName || target.sellerEmail) + "."
@@ -1088,7 +1088,7 @@
         var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 1));
         if (!product) { assignTotal.textContent = ""; return; }
         var assignFee = feeSummary();
-        assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(sellerNetCents(product.price * qty)) + " after delivery (" + assignFee.seller + "% seller + " + assignFee.admin + "% admin commission)";
+        assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(sellerNetCents(product.price * qty)) + " after delivery (" + assignFee.seller + "% seller + " + assignFee.admin + "% company commission)";
       };
       if (assignForm) {
         $("#assign-item").addEventListener("change", updateAssignTotal);
@@ -1117,8 +1117,8 @@
             sellerEmail: seller.email, sellerName: seller.store, assignedByAdmin: true,
             notes: note,
             timeline: [
-              { status: "placed", message: "Order created by admin.", date: now },
-              { status: "processing", message: "Order sent to " + seller.store + " by admin.", date: now }
+              { status: "placed", message: "Order created by the company.", date: now },
+              { status: "processing", message: "Order sent to " + seller.store + " by the company.", date: now }
             ]
           };
           var globalOrders = read("dollarama-preview-all-orders", []);
@@ -1137,7 +1137,7 @@
         button.addEventListener("click", function () {
           var number = button.dataset.sendDeliver;
           var target = state.orders.filter(function (order) { return order.number === number; })[0];
-          applyOrderStatus(number, "delivered", "Delivered by admin.");
+          applyOrderStatus(number, "delivered", "Delivered by the company.");
           log("Order delivered", number);
           toast(target && target.sellerEmail
             ? "Order " + number + " delivered. " + money(sellerNetCents(orderTotal(target))) + " credited to " + (target.sellerName || target.sellerEmail) + "."
@@ -1167,12 +1167,12 @@
         var adminPct = readPercent("#commission-admin");
         var resalePct = readPercent("#commission-resale");
         if (!isFinite(sellerPct) || sellerPct < 0 || sellerPct > 60) return toast("Seller commission must be between 0 and 60%.");
-        if (!isFinite(adminPct) || adminPct < 0 || adminPct > 60) return toast("Admin commission must be between 0 and 60%.");
-        if (sellerPct + adminPct > 95) return toast("Seller and admin commission can't add up to more than 95%.");
+        if (!isFinite(adminPct) || adminPct < 0 || adminPct > 60) return toast("Company commission must be between 0 and 60%.");
+        if (sellerPct + adminPct > 95) return toast("Seller and company commission can't add up to more than 95%.");
         if (!isFinite(resalePct) || resalePct < 0 || resalePct > 90) return toast("Seller resale discount must be between 0 and 90%.");
         if (D.saveCommissionSettings) D.saveCommissionSettings({ seller: sellerPct, admin: adminPct, resaleDiscount: resalePct });
-        log("Commission settings saved", "seller " + sellerPct + "%, admin " + adminPct + "%, resale discount " + resalePct + "%");
-        toast("Commission saved: seller " + sellerPct + "% + admin " + adminPct + "%, seller resale discount " + resalePct + "%.");
+        log("Commission settings saved", "seller " + sellerPct + "%, company " + adminPct + "%, resale discount " + resalePct + "%");
+        toast("Commission saved: seller " + sellerPct + "% + company " + adminPct + "%, seller resale discount " + resalePct + "%.");
         refresh();
       });
     }
@@ -1212,7 +1212,7 @@
         var list = read(ADJUST_KEY, []);
         list.unshift({
           id: Date.now(), email: email, name: account ? account.name : email, amount: amount,
-          note: note || "Manual adjustment", date: new Date().toISOString(), admin: "Alex Admin"
+          note: note || "Manual adjustment", date: new Date().toISOString(), admin: "Alex Company"
         });
         write(ADJUST_KEY, list);
         log("Balance adjusted " + (amount > 0 ? "+" : "") + (amount / 100).toFixed(2), email);
@@ -1227,7 +1227,7 @@
           if (!window.confirm("Reverse this adjustment?")) return;
           list.unshift({
             id: Date.now(), email: entry.email, name: entry.name, amount: -Number(entry.amount),
-            note: "Reversal: " + (entry.note || "adjustment"), date: new Date().toISOString(), admin: "Alex Admin"
+            note: "Reversal: " + (entry.note || "adjustment"), date: new Date().toISOString(), admin: "Alex Company"
           });
           write(ADJUST_KEY, list);
           log("Balance adjustment reversed", entry.email);
@@ -1416,7 +1416,7 @@
       }
       var current = currentField.value;
       var next = newField.value;
-      if (!current) return problem("Enter your current admin password.");
+      if (!current) return problem("Enter your current company password.");
       if (next.length < 8) return problem("New password must be at least 8 characters.");
       if (next !== confirmField.value) return problem("New password and confirmation do not match.");
       var currentHash = await sha256Hex(current);
@@ -1425,17 +1425,17 @@
       if (currentHash !== adminGateHash()) {
         currentField.value = "";
         currentField.focus();
-        return problem("Current admin password is not correct.");
+        return problem("Current company password is not correct.");
       }
       if (nextHash === currentHash) return problem("Choose a new password that is different from the current one.");
       write(PASSWORD_KEY, nextHash);
-      log("Admin password changed", "settings");
-      toast("Admin password updated for this browser.");
+      log("Company password changed", "settings");
+      toast("Company password updated for this browser.");
       refresh();
     });
     var resetButton = $("#admin-reset");
     if (resetButton) resetButton.addEventListener("click", function () {
-      if (!window.confirm("Reset all admin preview data? Users, orders, tickets and applications created in this browser stay in their own records.")) return;
+      if (!window.confirm("Reset all company dashboard data? Users, orders, tickets and applications created in this browser stay in their own records.")) return;
       localStorage.removeItem(STATE_KEY);
       location.reload();
     });
@@ -1524,21 +1524,21 @@
         '<section class="auth-card">' +
           '<span class="admin-gate-icon">' + icon("lock", 22) + "</span>" +
           '<p class="eyebrow" style="margin-top:.6rem">Restricted area</p>' +
-          '<h1 class="display">Admin access</h1>' +
+          '<h1 class="display">Company access</h1>' +
           '<p>' + (session
-            ? "Signed in as <strong>" + esc(session.name) + "</strong> (" + esc(session.email) + ") · role: " + esc(role) + ". This account does not have admin access."
-            : "You are not signed in with an admin account.") + "</p>" +
-          "<p>Enter the admin password to continue, or sign in with an admin account.</p>" +
+            ? "Signed in as <strong>" + esc(session.name) + "</strong> (" + esc(session.email) + ") · role: " + esc(role) + ". This account does not have company access."
+            : "You are not signed in with a company account.") + "</p>" +
+          "<p>Enter the company password to continue, or sign in with a company account.</p>" +
           '<form class="auth-form" id="admin-gate-form">' +
-            '<div class="field"><label class="label" for="admin-gate-password">Admin password</label>' +
+            '<div class="field"><label class="label" for="admin-gate-password">Company password</label>' +
               '<input class="input" id="admin-gate-password" type="password" autocomplete="current-password" required></div>' +
             '<p class="small" id="admin-gate-error" style="color:var(--red)" hidden></p>' +
-            '<button class="btn btn-dark btn-block" type="submit">Unlock admin</button>' +
+            '<button class="btn btn-dark btn-block" type="submit">Unlock company dashboard</button>' +
           "</form>" +
           '<p class="small muted" style="margin-top:.7rem"><a class="link-inline" href="login.html">Sign in</a> · <a class="link-inline" href="index.html">Back to the marketplace</a></p>' +
         "</section>" +
         '<aside class="auth-side"><p class="eyebrow">Owner note</p><h2 class="display">One gate, two ways in.</h2>' +
-          "<ul><li>An account with admin access bypasses this screen</li><li>Anyone else needs the admin password</li><li>Admins can change the password in Settings → Change admin password</li><li>Use “Keep only my account” after unlocking to remove test accounts from this browser</li><li>This is a client-side gate on a static site, so it deters casual access but is not server-grade security</li></ul>" +
+          "<ul><li>An account with company access bypasses this screen</li><li>Anyone else needs the company password</li><li>Company accounts can change the password in Settings → Change company password</li><li>Use “Keep only my account” after unlocking to remove test accounts from this browser</li><li>This is a client-side gate on a static site, so it deters casual access but is not server-grade security</li></ul>" +
         "</aside>" +
       "</div>";
 

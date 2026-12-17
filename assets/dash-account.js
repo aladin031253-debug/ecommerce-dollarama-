@@ -220,7 +220,7 @@
       if (id === "completed") filtered = orders.filter(function (order) { return orderStatus(order) === "delivered"; });
       if (id === "cancelled") filtered = orders.filter(function (order) { return ["cancelled", "refunded"].indexOf(orderStatus(order)) !== -1; });
       return '<div class="panel"><div class="panel-head"><h2>' + PANEL_TITLES[id] + '</h2><p>' + filtered.length + " order" + (filtered.length === 1 ? "" : "s") + '</p></div>' + ordersTable(filtered) +
-        '<p class="small muted" style="margin-top:.6rem">Orders placed in this preview are stored in your browser. <a class="link-inline" href="track.html">Track any order</a>.</p></div>';
+        '<p class="small muted" style="margin-top:.6rem">Orders placed on this device are stored in your browser. <a class="link-inline" href="track.html">Track any order</a>.</p></div>';
     }
 
     if (id === "tracking") {
@@ -343,7 +343,7 @@
          ["share", "Share data with sellers", "Let sellers see my order history with them."]].map(function (option) {
           return '<label class="option-card" style="margin-bottom:.4rem"><input type="checkbox" data-privacy="' + option[0] + '"' + (privacy[option[0]] ? " checked" : "") + '><span><strong>' + option[1] + "</strong><span>" + option[2] + "</span></span></label>";
         }).join("") +
-        notice("The full app explains these choices in the privacy policy. This preview has no server to receive them.", "") + "</div>";
+        notice("Your privacy choices are saved in this browser. See the privacy policy for details.", "") + "</div>";
     }
 
     if (id === "security") {
@@ -358,7 +358,7 @@
         '<label class="option-card" style="margin-top:.8rem"><input type="checkbox" id="two-factor"' + (security.twoFactor ? " checked" : "") + '><span><strong>Two-factor authentication</strong><span>Ask for a code when signing in on a new device.</span></span></label>' +
         '<div class="panel-head" style="margin-top:1rem"><h2>Active sessions</h2><button type="button" class="chip" id="sign-out-all">Sign out everywhere</button></div>' +
         '<div class="mini-grid"><div class="mini-card"><h3>Chrome · Windows</h3><p>This device · active now</p></div><div class="mini-card"><h3>Safari · iPhone</h3><p>Portland, US · 2 days ago</p></div></div>' +
-        notice("This preview doesn't store passwords or session data. The form only shows how the full app behaves.", "") + "</div>";
+        notice("Passwords are never stored in this browser.", "") + "</div>";
     }
 
     if (id === "settings") {
@@ -536,7 +536,7 @@
       $("#two-factor").addEventListener("change", function () {
         var settings = read(SETTINGS_KEY, {});
         write(SETTINGS_KEY, Object.assign({}, settings, { twoFactor: this.checked }));
-        toast(this.checked ? "Two-factor enabled in the preview." : "Two-factor disabled in the preview.");
+        toast(this.checked ? "Two-factor authentication enabled." : "Two-factor authentication disabled.");
       });
       $("#sign-out-all").addEventListener("click", function () {
         D.signOut();
@@ -627,7 +627,7 @@
       $("#delete-account").addEventListener("click", function () {
         if ($("#delete-confirm").value.trim().toUpperCase() !== "DELETE") return toast("Type DELETE to confirm.");
         D.clearAccount();
-        toast("Preview data cleared.");
+        toast("Data cleared.");
         location.href = "index.html";
       });
     }

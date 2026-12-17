@@ -40,7 +40,7 @@ No build command, environment variables or server are required. (If you keep the
 - Product gallery, zoom, variants, quantity, related products, frequently-bought-together and reviews
 - Cart, wishlist, coupon calculations, shipping/tax estimates and a working 6-step demo checkout
 - Demo orders, confirmation, order tracking timelines and returns
-- Account, seller and admin dashboards with local interactive state
+- Account, seller and company dashboards with local interactive state
 - Support tickets, live-chat preview, searchable FAQ and all policy pages
 - Country and currency selectors, newsletter signup, notification centre and messages
 
@@ -68,5 +68,5 @@ The product artwork is generated as SVG, so the site has no binary image depende
 - The legal pages are clearly labelled templates, not legal advice.
 - The interface is responsive, keyboard-accessible and respects `prefers-reduced-motion`.
 - This preview is for demonstration. A production marketplace needs a server, a real database, authenticated sessions and a payment provider.
-- `admin.html` is protected by a client-side password gate. The owner account (`aladin031253@gmail.com`, configured in `assets/data.js`) bypasses it; everyone else must enter the admin password. The default password is compared as a SHA-256 hash (`GATE_HASH` in `assets/dash-admin.js`); admins can change it in **Admin → Settings → Change admin password**, which saves the new hash to `localStorage` (`dollarama-admin-password-hash`) for that browser. A static site cannot enforce real authorization, so treat this as a deterrent, not security.
-- Admin → Users & customers has a **Keep only my account** action that removes other browser-stored accounts and their saved data.
+- `admin.html` is protected by a client-side password gate. The owner account (`aladin031253@gmail.com`, configured in `assets/data.js`) bypasses it; everyone else must enter the company password. The default password is compared as a SHA-256 hash (`GATE_HASH` in `assets/dash-admin.js`); company accounts can change it in **Company → Settings → Change company password**, which saves the new hash to `localStorage` (`dollarama-admin-password-hash`) for that browser. A static site cannot enforce real authorization, so treat this as a deterrent, not security.
+- Company → Users & customers has a **Keep only my account** action that removes other browser-stored accounts and their saved data.

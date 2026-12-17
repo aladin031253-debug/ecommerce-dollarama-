@@ -412,7 +412,7 @@
     write(USER_KEY, null);
     reloadScopedState();
     renderHeader();
-    toast("Signed out of the preview.");
+    toast("Signed out.");
   }
   function clearAccount() {
     var suffix = "@@" + accountScope();
@@ -505,7 +505,7 @@
             '</div><a class="mega-all" href="categories.html">Browse all categories ' + icon("arrow", 12) + "</a></div></details>" +
           '<a href="shop.html?sort=discount">Deals</a>' +
           '<a href="sellers.html">Sellers</a>' +
-          (role === "admin" ? '<a class="nav-admin" href="admin.html">Admin</a>' : "") +
+          (role === "admin" ? '<a class="nav-admin" href="admin.html">Company</a>' : "") +
           (role === "seller" || role === "admin" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
         "</nav>" +
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
@@ -515,7 +515,7 @@
           '<div class="search-suggest" id="search-suggest" hidden></div>' +
         "</form>" +
         '<div class="header-actions">' +
-          (role === "admin" ? '<a class="btn btn-primary btn-sm admin-link" href="admin.html">' + icon("shield", 13) + " Admin</a>" : "") +
+          (role === "admin" ? '<a class="btn btn-primary btn-sm admin-link" href="admin.html">' + icon("shield", 13) + " Company</a>" : "") +
           '<details class="menu-pop account-pop"><summary class="icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
             '<div class="menu-panel account-panel">' +
               '<div class="menu-user">' +
@@ -526,7 +526,7 @@
               (user
                 ? ""
                 : '<a class="btn btn-dark btn-sm btn-block" href="login.html">Sign in</a><a class="btn btn-outline btn-sm btn-block" style="margin-top:.35rem" href="register.html">Create account</a>') +
-              '<ul class="menu-links">' + ((role === "admin" ? [["Admin dashboard", "admin.html"], ["Seller dashboard", "seller-dashboard.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
+              '<ul class="menu-links">' + ((role === "admin" ? [["Company dashboard", "admin.html"], ["Seller dashboard", "seller-dashboard.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
                 return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
               }).join("") + "</ul>" +
               (user ? '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" : "") +
@@ -668,7 +668,7 @@
     if (document.body.dataset.compactFooter === "true") {
       mount.innerHTML =
         '<div class="container footer-compact">' +
-          "<span>© 2026 DOLLARAMA · Static preview · Demo only, no real payments.</span>" +
+          "<span>© 2026 DOLLARAMA. All rights reserved.</span>" +
           '<span><a href="privacy-policy.html">Privacy</a> · <a href="terms-and-conditions.html">Terms</a> · <a href="support.html">Support</a></span>' +
         "</div>";
       return;
@@ -684,7 +684,7 @@
         '<div class="footer-grid">' +
           '<div class="footer-brand">' +
             '<a class="logo" href="index.html"><span class="logo-mark">' + icon("bag", 20) + '</span><span class="logo-text">DOLLARA<span>MA</span></span></a>' +
-            "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace preview with independent stores, one cart and one checkout.</p>" +
+            "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace with independent stores, one cart and one checkout.</p>" +
           "</div>" +
           '<div class="footer-col"><h3>About DOLLARAMA</h3><ul>' +
             '<li><a href="about-us.html">About us</a></li>' +
@@ -715,7 +715,7 @@
             '<li><a href="account.html#addresses">Saved addresses</a></li>' +
             '<li><a href="account.html#settings">Account settings</a></li>' +
             (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : "") +
-            (role === "admin" ? '<li><a href="admin.html">Admin dashboard</a></li>' : "") +
+            (role === "admin" ? '<li><a href="admin.html">Company dashboard</a></li>' : "") +
           "</ul></div>" +
         "</div>" +
         '<div class="footer-tools">' +
@@ -731,7 +731,7 @@
           '<div class="pay" aria-label="Accepted payment methods"><span>VISA</span><span>Mastercard</span><span>PayPal</span><span>Stripe</span><span>COD</span></div>' +
         "</div>" +
         '<div class="footer-bottom">' +
-          "<span>© 2026 DOLLARAMA · Static HTML preview · Demo only, no real payments.</span>" +
+          "<span>© 2026 DOLLARAMA. All rights reserved.</span>" +
           '<span><a href="sitemap.html">Sitemap</a> · <a href="privacy-policy.html">Privacy</a> · <a href="terms-and-conditions.html">Terms</a> · <a href="cookie-policy.html">Cookies</a> · <a href="accessibility-statement.html">Accessibility</a></span>' +
         "</div>" +
       "</div>";
@@ -889,9 +889,9 @@
     if (adminMount) {
       adminMount.innerHTML = currentRole() === "admin"
         ? '<div class="admin-shortcut"><span class="admin-shortcut-icon">' + icon("shield", 20) + '</span>' +
-          '<div><p class="eyebrow">Admin mode</p><p class="admin-shortcut-title">You can manage this marketplace.</p>' +
+          '<div><p class="eyebrow">Company mode</p><p class="admin-shortcut-title">You can manage this marketplace.</p>' +
           '<p class="small muted">Review seller applications, moderate products, handle refunds and support, or change settings.</p></div>' +
-          '<a class="btn btn-dark btn-sm" href="admin.html">Open admin dashboard ' + icon("arrow", 12) + "</a></div>"
+          '<a class="btn btn-dark btn-sm" href="admin.html">Open company dashboard ' + icon("arrow", 12) + "</a></div>"
         : "";
     }
 
@@ -1159,7 +1159,6 @@
             "</tbody></table></div></details>" +
             "<details><summary>Shipping &amp; delivery</summary><div class=\"details-body\">Standard delivery is 3–6 business days and free over " + money(SITE.freeShipping || 5000) + "; otherwise " + money(shippingCost(product.price)) + ". Express is 1–3 business days. Each seller ships their own items, so a multi-store order can arrive in separate parcels. Estimated delivery: " + delivery.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ".</div></details>" +
             "<details><summary>Returns &amp; refunds</summary><div class=\"details-body\">Most items can be returned within 30 days of delivery, unused and in original packaging. If an item arrives faulty or incorrect, the seller covers return shipping. Refunds go back to the original payment method.</div></details>" +
-            "<details><summary>About this preview</summary><div class=\"details-body\">Catalogue data is sample data. Cart, wishlist and reviews are saved in your browser only. Accounts, real orders and payments need the full server app.</div></details>" +
           "</div>" +
         "</div>" +
       "</div>" +
@@ -1172,20 +1171,20 @@
               (index < 2 ? '<span class="fbt-plus" aria-hidden="true">+</span>' : "");
           }).join("") +
         '</div><div class="fbt-total"><span>Bundle total</span><strong id="fbt-total">' + money([product].concat(bundle).reduce(function (sum, item) { return sum + item.price; }, 0)) + '</strong><button type="button" class="btn btn-dark btn-sm" id="fbt-add">Add bundle to cart</button></div></div></section>' +
-      '<section class="section" id="reviews"><div class="section-head"><div><h2 class="display">Customer reviews</h2><p>' + average.toFixed(1) + " out of 5 · " + reviewCountLabel(totalReviews) + " · only verified buyers can review in the full app.</p></div></div>" +
+      '<section class="section" id="reviews"><div class="section-head"><div><h2 class="display">Customer reviews</h2><p>' + average.toFixed(1) + " out of 5 · " + reviewCountLabel(totalReviews) + " · only verified buyers can write a review.</p></div></div>" +
         '<div class="reviews-layout"><div class="review-list" id="review-list">' +
           (reviews.length === 0
             ? '<p class="small muted">No written reviews yet — ratings reflect verified buyers. Be the first to share one.</p>'
             : (reviews.length < totalReviews ? '<p class="small muted">Showing ' + reviews.length + " written review" + (reviews.length === 1 ? "" : "s") + " of " + totalReviews + " verified ratings.</p>" : "") +
               reviews.map(function (review) {
                 return '<article class="review-card"><div class="review-head"><span class="review-avatar">' + escapeHtml(review.author.slice(0, 1)) + '</span><span><span class="review-author">' + escapeHtml(review.author) + "</span>" +
-                  '<span class="review-date">' + escapeHtml(review.date) + (review.verified ? " · Verified purchase" : " · Preview review") + "</span></span>" +
+                  '<span class="review-date">' + escapeHtml(review.date) + (review.verified ? " · Verified purchase" : " · Customer review") + "</span></span>" +
                   '<span class="stars" aria-hidden="true" style="margin-left:auto">' + stars(review.rating) + "</span></div>" +
                   (review.title ? '<p class="review-title">' + escapeHtml(review.title) + "</p>" : "") +
                   '<p class="review-body">' + escapeHtml(review.body) + "</p></article>";
               }).join("")) +
           "</div>" +
-        '<form class="review-form" id="review-form"><h3>Write a review</h3><p class="small muted">Saved in this browser for the preview.</p>' +
+        '<form class="review-form" id="review-form"><h3>Write a review</h3><p class="small muted">Share your experience with other shoppers.</p>' +
           '<div class="rating-input" role="radiogroup" aria-label="Rating">' + [1, 2, 3, 4, 5].map(function (n) {
             return '<button type="button" role="radio" aria-checked="' + (n === 5) + '" data-rate="' + n + '" aria-label="' + n + ' star' + (n === 1 ? "" : "s") + '">★</button>';
           }).join("") + "</div>" +
@@ -1364,7 +1363,7 @@
         '<div class="summary-row total"><span>Estimated total</span><span>' + money(total) + "</span></div>" +
       "</div>" +
       '<a class="btn btn-primary btn-block" href="checkout.html" style="margin-top:.8rem">Proceed to checkout</a>' +
-      '<p class="checkout-note">' + icon("lock", 11) + " Taxes and shipping are estimates. Checkout in this preview creates a demo order in your browser; no payment is taken.</p>";
+      '<p class="checkout-note">' + icon("lock", 11) + " Taxes and shipping are estimates and are confirmed at checkout.</p>";
 
     $$("[data-cart-key]", list).forEach(function (button) {
       button.addEventListener("click", function () {
@@ -1379,7 +1378,7 @@
       var code = $("#coupon-input").value.trim().toUpperCase();
       if (!code) { coupon = null; write(COUPON_KEY, null); renderCart(); return; }
       var found = COUPONS.some(function (item) { return item.code === code; });
-      if (!found) { toast("That code isn't valid in this preview."); return; }
+      if (!found) { toast("That code isn't valid."); return; }
       coupon = code;
       write(COUPON_KEY, coupon);
       renderCart();
@@ -1459,7 +1458,7 @@
       '<form class="chat-form" id="live-chat-form"><label class="sr-only" for="live-chat-input">Message</label>' +
         '<input id="live-chat-input" placeholder="Write a message…" autocomplete="off">' +
         '<button class="btn btn-dark btn-sm" type="submit">Send</button></form>' +
-      '<p class="chat-foot">Preview chat: messages stay in this browser. An admin can reply from the customer service inbox.</p>';
+      '<p class="chat-foot">Messages stay in this browser. The company can reply from the customer service inbox.</p>';
 
     document.body.appendChild(launcher);
     document.body.appendChild(panel);
@@ -1468,7 +1467,7 @@
       var log = $("#live-chat-log");
       if (!log) return;
       var messages = chatMessages().filter(function (message) { return message.thread === identity.thread; });
-      log.innerHTML = '<div class="chat-msg">Hi' + (identity.name ? " " + escapeHtml(String(identity.name).split(" ")[0]) : "") + "! Ask about an order, a return or anything else. An admin can reply from the customer service inbox.</div>" +
+      log.innerHTML = '<div class="chat-msg">Hi' + (identity.name ? " " + escapeHtml(String(identity.name).split(" ")[0]) : "") + "! Ask about an order, a return or anything else. The company can reply from the customer service inbox.</div>" +
         messages.map(function (message) {
           return '<div class="chat-msg ' + (message.role === "customer" ? "me" : message.role === "system" ? "system" : "") + '">' +
             escapeHtml(message.body) +
