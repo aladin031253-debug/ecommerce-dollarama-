@@ -1047,7 +1047,7 @@
     var changePasswordBtn = $("#change-admin-password");
     if (changePasswordBtn) changePasswordBtn.addEventListener("click", async function () { var cur = $("#admin-current-password"); var next = $("#admin-new-password"); var conf = $("#admin-confirm-password"); if (!cur || !next || !conf) return; if (!next.value || next.value.length < 6) return toast("Password must be at least 6 characters."); if (next.value !== conf.value) return toast("Passwords do not match."); var curHash = await sha256Hex(cur.value); if (curHash !== adminGateHash()) return toast("Current password is incorrect."); var newHash = await sha256Hex(next.value); write(PASSWORD_KEY, newHash); log("Password changed", "admin"); toast("Password updated."); cur.value = next.value = conf.value = ""; });
 
-    $("#admin-panel [data-loan-action]").forEach(function (btn) {
+    $$("#admin-panel [data-loan-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var loanId = btn.getAttribute("data-loan-id");
         var action = btn.getAttribute("data-loan-action");
