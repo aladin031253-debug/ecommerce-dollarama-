@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Proof of deposit">
+  <rect width="240" height="240" rx="48" fill="#F5D76E"/>
+  <circle cx="120" cy="120" r="68" fill="#7fb069"/>
+  <path d="M86 121l28 28 58-60" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

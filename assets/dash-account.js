@@ -17,7 +17,6 @@
   var ORDERS_KEY = "dollarama-preview-orders";
   var PROFILE_KEY = "dollarama-preview-profile";
   var ADDRESS_KEY = "dollarama-preview-addresses";
-  var CARDS_KEY = "dollarama-preview-cards";
   var TICKETS_KEY = "dollarama-preview-tickets";
   var RETURNS_KEY = "dollarama-preview-returns";
   var PRIVACY_KEY = "dollarama-preview-privacy";
@@ -26,9 +25,9 @@
   var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var LOCAL_MESSAGES_KEY = "dollarama-preview-messages";
 
-  var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
+  var ORDER_FLOW = ["placed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
   var STATUS_LABEL = {
-    placed: "Order placed", payment_confirmed: "Payment confirmed", processing: "Processing", packed: "Packed",
+    placed: "Order placed", processing: "Processing", packed: "Packed",
     shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled",
     return_requested: "Return requested", refunded: "Refunded"
   };
@@ -77,26 +76,6 @@
     return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
   function isValidEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value).trim()); }
-  function luhn(number) {
-    var digits = String(number).replace(/\D/g, "");
-    if (digits.length < 12 || digits.length > 19) return false;
-    var sum = 0, double = false;
-    for (var i = digits.length - 1; i >= 0; i--) {
-      var digit = Number(digits[i]);
-      if (double) { digit *= 2; if (digit > 9) digit -= 9; }
-      sum += digit;
-      double = !double;
-    }
-    return sum % 10 === 0;
-  }
-  function cardBrand(number) {
-    var digits = String(number).replace(/\D/g, "");
-    if (/^4/.test(digits)) return "Visa";
-    if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
-    if (/^3[47]/.test(digits)) return "Amex";
-    if (/^6(?:011|5)/.test(digits)) return "Discover";
-    return "Card";
-  }
   function profile() {    var user = D.currentUser();
     var sample = D.isNewAccount()
       ? { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" }
@@ -108,13 +87,6 @@
     return read(ADDRESS_KEY, [
       { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
       { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
-    ]);
-  }
-  function savedCards() {
-    if (D.isNewAccount()) return read(CARDS_KEY, []);
-    return read(CARDS_KEY, [
-      { id: 1, brand: "Visa", last4: "4242", expiry: "12/30", isDefault: true },
-      { id: 2, brand: "Mastercard", last4: "4444", expiry: "08/29", isDefault: false }
     ]);
   }
   function seededReturns() {
@@ -145,7 +117,7 @@
       ["wishlist", "My wishlist", "heart"]
     ]},
     { title: "Saved details", items: [
-      ["addresses", "Saved addresses", "map-pin"], ["payments", "Payment methods", "card"],
+      ["addresses", "Saved addresses", "map-pin"], ["payments", "Cash on Delivery (COD)", "card"],
       ["coupons", "Coupons & rewards", "gift"], ["recently-viewed", "Recently viewed", "eye"],
       ["notifications", "Notifications", "bell"]
     ]},
@@ -183,7 +155,7 @@
     if (!orders.length) return '<div class="empty-mini">No orders here yet. <a class="link-inline" href="shop.html">Start shopping</a>.</div>';
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
       orders.map(function (order) {
-        return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.paymentMethod || "card") + "</span></td>" +
+        return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">Cash on Delivery (COD)</span></td>' +
           "<td>" + formatDate(order.date) + "</td><td>" + orderItemCount(order) + "</td><td>" + money(orderTotal(order)) + "</td>" +
           "<td>" + statusBadge(orderStatus(order)) + "</td>" +
           '<td><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">Track</a></td></tr>';
@@ -216,7 +188,7 @@
 
     if (["orders", "history", "pending", "completed", "cancelled"].indexOf(id) !== -1) {
       var filtered = orders;
-      if (id === "pending") filtered = orders.filter(function (order) { return ["placed", "payment_confirmed", "processing", "packed"].indexOf(orderStatus(order)) !== -1; });
+      if (id === "pending") filtered = orders.filter(function (order) { return ["placed", "processing", "packed"].indexOf(orderStatus(order)) !== -1; });
       if (id === "completed") filtered = orders.filter(function (order) { return orderStatus(order) === "delivered"; });
       if (id === "cancelled") filtered = orders.filter(function (order) { return ["cancelled", "refunded"].indexOf(orderStatus(order)) !== -1; });
       return '<div class="panel"><div class="panel-head"><h2>' + PANEL_TITLES[id] + '</h2><p>' + filtered.length + " order" + (filtered.length === 1 ? "" : "s") + '</p></div>' + ordersTable(filtered) +
@@ -264,19 +236,11 @@
     }
 
     if (id === "payments") {
-      var cards = savedCards();
-      return '<div class="panel"><div class="panel-head"><h2>Payment methods</h2><button type="button" class="btn btn-dark btn-sm" id="add-card">' + icon("plus", 13) + " Add card</button></div>" +
-        '<div class="mini-grid">' + cards.map(function (card) {
-          return '<div class="address-card' + (card.isDefault ? " default" : "") + '"><p style="font-weight:800">' + esc(card.brand) + " ···· " + esc(card.last4) + (card.isDefault ? ' <span class="badge badge-yellow">Default</span>' : "") + "</p><p>Expires " + esc(card.expiry) + "</p>" +
-            '<div class="pill-row" style="margin-top:.4rem">' + (card.isDefault ? "" : '<button type="button" class="chip" data-default-card="' + card.id + '">Make default</button>') +
-            '<button type="button" class="chip" data-delete-card="' + card.id + '">Remove</button></div></div>';
-        }).join("") + "</div>" +
-        '<form id="card-form" class="form-grid" style="margin-top:.8rem" hidden>' +
-          '<div class="field full"><label class="label" for="new-card-number">Card number</label><input class="input" id="new-card-number" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242"></div>' +
-          '<div class="field"><label class="label" for="new-card-name">Name on card</label><input class="input" id="new-card-name" autocomplete="cc-name"></div>' +
-          '<div class="field"><label class="label" for="new-card-expiry">Expiry (MM/YY)</label><input class="input" id="new-card-expiry" autocomplete="cc-exp" placeholder="12/30"></div>' +
-          '<div class="pill-row full" style="justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" id="card-cancel">Cancel</button><button type="submit" class="btn btn-dark btn-sm">Save card</button></div>' +
-        "</form>" + notice("Only the card brand, last four digits and expiry are saved. The full number never leaves this form.", "") + "</div>";
+      return '<div class="panel"><div class="panel-head"><h2>Cash on Delivery (COD)</h2></div>' +
+        '<p>Cash on Delivery (COD) is the only payment method. Pay the carrier in cash when your parcel arrives. No card or online payment is needed.</p>' +
+        '<p class="small muted">Orders placed from checkout use Cash on Delivery (COD).</p>' +
+        '<a class="btn btn-outline btn-sm" href="shop.html">Start shopping</a>' +
+        "</div>";
     }
 
     if (id === "coupons") {
@@ -386,12 +350,12 @@
           '<div class="field"><label class="label" for="return-order">Delivered order</label><select class="select" id="return-order">' + delivered.map(function (order) { return '<option value="' + esc(order.number) + '">' + esc(order.number) + " · " + money(orderTotal(order)) + "</option>"; }).join("") + "</select></div>" +
           '<div class="field"><label class="label" for="return-reason">Reason</label><select class="select" id="return-reason"><option>Wrong size</option><option>Damaged on arrival</option><option>Not as described</option><option>Changed my mind</option><option>Missing parts</option></select></div>' +
           '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" style="justify-self:start"' + (delivered.length ? "" : " disabled") + ">Request return</button></div>" +
-        "</form>" + notice("Requests are reviewed by the seller and support. Refunds go to the original payment method.", "") + "</div>";
+        "</form>" + notice("Requests are reviewed by the seller and support. Refunds are issued as store credit or cash.", "") + "</div>";
     }
 
     if (id === "delete") {
       return '<div class="panel" style="border-color:#e9c8c8"><div class="panel-head"><h2 style="color:#8f2f2f">Delete account</h2></div>' +
-        '<p class="small" style="color:#8f5a5a">This clears the preview data stored in this browser (cart, wishlist, addresses, cards, tickets and reviews). It cannot be undone. In the full app you would also be signed out everywhere and your account closed after an email confirmation.</p>' +
+        '<p class="small" style="color:#8f5a5a">This clears the preview data stored in this browser (cart, wishlist, addresses, tickets and reviews). It cannot be undone. In the full app you would also be signed out everywhere and your account closed after an email confirmation.</p>' +
         '<div class="field" style="margin-top:.7rem;max-width:18rem"><label class="label" for="delete-confirm">Type DELETE to confirm</label><input class="input" id="delete-confirm" autocomplete="off"></div>' +
         '<button type="button" class="btn btn-sm" id="delete-account" style="margin-top:.6rem;background:#a33a3a;color:#fff">Delete my data</button></div>';
     }
@@ -470,38 +434,6 @@
       });
     }
 
-    if (id === "payments") {
-      var cardForm = $("#card-form");
-      $("#add-card").addEventListener("click", function () { cardForm.hidden = false; });
-      $("#card-cancel").addEventListener("click", function () { cardForm.hidden = true; });
-      cardForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var number = $("#new-card-number").value;
-        if (!luhn(number)) return toast("That card number doesn't look right.");
-        if (!/^\d{1,2}\s*\/\s*\d{2,4}$/.test($("#new-card-expiry").value)) return toast("Enter the expiry as MM/YY.");
-        if ($("#new-card-name").value.trim().length < 2) return toast("Enter the name on the card.");
-        var digits = number.replace(/\D/g, "");
-        var list = savedCards();
-        list.push({ id: Date.now(), brand: cardBrand(digits), last4: digits.slice(-4), expiry: $("#new-card-expiry").value, isDefault: list.length === 0 });
-        write(CARDS_KEY, list);
-        toast("Card saved as " + cardBrand(digits) + " ···· " + digits.slice(-4) + ".");
-        renderPanel("payments");
-      });
-      $$("[data-default-card]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var target = Number(button.dataset.defaultCard);
-          write(CARDS_KEY, savedCards().map(function (card) { return Object.assign({}, card, { isDefault: card.id === target }); }));
-          renderPanel("payments");
-        });
-      });
-      $$("[data-delete-card]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          if (!window.confirm("Remove this payment method?")) return;
-          write(CARDS_KEY, savedCards().filter(function (card) { return card.id !== Number(button.dataset.deleteCard); }));
-          renderPanel("payments");
-        });
-      });
-    }
 
     if (id === "profile") {
       $("#profile-form").addEventListener("submit", function (event) {

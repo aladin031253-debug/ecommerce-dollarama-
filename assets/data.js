@@ -368,12 +368,10 @@ window.COUPONS = [
 
 window.DEMO_ORDERS = [
   {
-    id: 1, number: "DRM-2026-1001", date: "2026-11-24", status: "delivered", paymentStatus: "paid", paymentMethod: "card",
+    id: 1, number: "DRM-2026-1001", date: "2026-11-24", status: "delivered", paymentStatus: "paid", paymentMethod: "cod",
     items: [{ productId: 93, qty: 1 }, { productId: 90, qty: 1 }, { productId: 28, qty: 2 }],
     timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-11-24 09:12" },
-      { status: "payment_confirmed", message: "Payment confirmed.", date: "2026-11-24 09:14" },
-      { status: "processing", message: "Sellers started preparing your items.", date: "2026-11-24 14:30" },
+      { status: "placed", message: "Order placed.", date: "2026-11-24 09:12" },      { status: "processing", message: "Sellers started preparing your items.", date: "2026-11-24 14:30" },
       { status: "packed", message: "Packed and labelled.", date: "2026-11-25 10:02" },
       { status: "shipped", message: "Handed to the carrier.", date: "2026-11-25 17:45" },
       { status: "out_for_delivery", message: "Out for delivery.", date: "2026-11-27 08:20" },
@@ -381,41 +379,33 @@ window.DEMO_ORDERS = [
     ]
   },
   {
-    id: 2, number: "DRM-2026-1002", date: "2026-12-02", status: "shipped", paymentStatus: "paid", paymentMethod: "paypal",
+    id: 2, number: "DRM-2026-1002", date: "2026-12-02", status: "shipped", paymentStatus: "pending", paymentMethod: "cod",
     items: [{ productId: 17, qty: 1 }],
     timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-12-02 11:04" },
-      { status: "payment_confirmed", message: "Payment confirmed.", date: "2026-12-02 11:05" },
-      { status: "processing", message: "Seller started preparing your item.", date: "2026-12-02 16:40" },
+      { status: "placed", message: "Order placed.", date: "2026-12-02 11:04" },      { status: "processing", message: "Seller started preparing your item.", date: "2026-12-02 16:40" },
       { status: "packed", message: "Packed and labelled.", date: "2026-12-03 09:18" },
       { status: "shipped", message: "Handed to the carrier. Tracking DRM2026120298US.", date: "2026-12-03 18:22" }
     ]
   },
   {
-    id: 3, number: "DRM-2026-1003", date: "2026-12-08", status: "processing", paymentStatus: "paid", paymentMethod: "card",
+    id: 3, number: "DRM-2026-1003", date: "2026-12-08", status: "processing", paymentStatus: "pending", paymentMethod: "cod",
     items: [{ productId: 1, qty: 1 }, { productId: 90, qty: 1 }],
     timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-12-08 08:45" },
-      { status: "payment_confirmed", message: "Payment confirmed.", date: "2026-12-08 08:46" },
-      { status: "processing", message: "NovaTech Electronics is preparing your order.", date: "2026-12-08 13:10" }
+      { status: "placed", message: "Order placed.", date: "2026-12-08 08:45" },      { status: "processing", message: "NovaTech Electronics is preparing your order.", date: "2026-12-08 13:10" }
     ]
   },
   {
-    id: 4, number: "DRM-2026-1004", date: "2026-11-02", status: "cancelled", paymentStatus: "refunded", paymentMethod: "card",
+    id: 4, number: "DRM-2026-1004", date: "2026-11-02", status: "cancelled", paymentStatus: "refunded", paymentMethod: "cod",
     items: [{ productId: 13, qty: 1 }],
     timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-11-02 19:30" },
-      { status: "payment_confirmed", message: "Payment confirmed.", date: "2026-11-02 19:31" },
-      { status: "cancelled", message: "Cancelled at your request. Refund issued.", date: "2026-11-03 09:12" }
+      { status: "placed", message: "Order placed.", date: "2026-11-02 19:30" },      { status: "cancelled", message: "Cancelled at your request. Refund issued.", date: "2026-11-03 09:12" }
     ]
   },
   {
     id: 5, number: "DRM-2026-1005", date: "2026-10-19", status: "return_requested", paymentStatus: "paid", paymentMethod: "cod",
     items: [{ productId: 20, qty: 2 }],
     timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-10-19 12:00" },
-      { status: "payment_confirmed", message: "Cash on delivery order accepted.", date: "2026-10-19 12:02" },
-      { status: "shipped", message: "Shipped.", date: "2026-10-20 10:15" },
+      { status: "placed", message: "Order placed.", date: "2026-10-19 12:00" },      { status: "shipped", message: "Shipped.", date: "2026-10-20 10:15" },
       { status: "delivered", message: "Delivered.", date: "2026-10-23 16:44" },
       { status: "return_requested", message: "Return requested: wrong size.", date: "2026-10-28 09:05" }
     ]
@@ -461,16 +451,15 @@ window.FAQ_GROUPS = [
     ["Do you have a mobile app?", "The site is fully responsive and works in a mobile browser. You can add it to your home screen for quicker access."]
   ]},
   { category: "Orders", items: [
-    ["How do I place an order?", "Add items to the cart, open checkout, confirm your address, delivery speed and payment method, review everything, then place the order. You'll get a confirmation with your order number and tracking details right after checkout."],
-    ["Can I order from multiple sellers at once?", "Yes. Checkout is one payment, but each seller ships their own items, so parcels and tracking can be separate."],
+    ["How do I place an order?", "Add items to the cart, open checkout, confirm your address and delivery speed, choose Cash on Delivery (COD), review everything, then place the order. You'll get a confirmation with your order number and tracking details right after checkout."],
+    ["Can I order from multiple sellers at once?", "Yes. Checkout is one order, but each seller ships their own items, so parcels and tracking can be separate."],
     ["Can I cancel an order?", "While an order is Placed or Processing you can cancel it from your account. After packing, contact support about a return instead."],
     ["Where is my order history?", "Account → Orders shows every order with its status. Pending, completed and cancelled orders are filtered views of the same list."]
   ]},
   { category: "Payments", items: [
-    ["Which payment methods are accepted?", "Cards, PayPal and cash on delivery where the seller enables it. Real deployments should route payments through a PCI-compliant gateway such as Stripe."],
-    ["Is it safe to pay by card?", "Card numbers are never stored. DOLLARAMA keeps only the card brand and last four digits with your order."],
-    ["Why was my payment declined?", "Common causes are a wrong billing address, a card limit or a bank block. Try another method or contact your bank."],
-    ["When am I charged?", "At order placement. Refunds for cancelled or returned items go back to the original payment method."]
+    ["Which payment methods are accepted?", "Cash on Delivery (COD) only. The carrier is paid in cash when your parcel arrives. No card or online payment is needed."],
+    ["How do I pay for an order?", "Choose Cash on Delivery (COD) at checkout. You pay the carrier in cash when the parcel arrives; no charge is taken at order placement."],
+    ["Do I need to pay when I order?", "No. With Cash on Delivery (COD) there is no charge at order placement."]
   ]},
   { category: "Shipping and Delivery", items: [
     ["How much is shipping?", "Standard is $5.99 and express is $14.99; standard is free over $50. Exact costs are shown before you pay."],
@@ -481,7 +470,7 @@ window.FAQ_GROUPS = [
   { category: "Returns and Refunds", items: [
     ["What is the return window?", "Most items can be returned within 30 days of delivery, unused and in original packaging. Opened cosmetics and perishables are excluded."],
     ["How do I start a return?", "Account → Orders → the delivered order → Request return. Tell us why and we pass it to the seller and support team."],
-    ["When will I get my refund?", "After the return is received and inspected, refunds go to the original payment method, usually in 3–10 business days depending on your bank."],
+    ["When will I get my refund?", "After the return is received and inspected, refunds are issued as store credit or cash."],
     ["Who pays return shipping?", "The seller covers it when an item is faulty or incorrect. For change-of-mind returns the buyer normally pays unless the seller offers free returns."]
   ]},
   { category: "Customer Accounts", items: [
@@ -491,7 +480,7 @@ window.FAQ_GROUPS = [
   ]},
   { category: "Sellers", items: [
     ["How do I become a seller?", "Click Become a seller, submit your business details and verification documents, and wait for review. Approved sellers get dashboard access."],
-    ["How much does DOLLARAMA take?", "DOLLARAMA charges a 10% seller commission plus a 5% company commission (15% total per sale), so the seller receives 85% of a delivered order. Sellers can also buy any item listed in the store at 15% off retail to resell. There are no listing fees."],
+    ["How much does DOLLARAMA take?", "DOLLARAMA charges a 10% seller commission plus a 5% company commission per sale. Sellers can also buy any item listed in the store at 15% off retail to resell. There are no listing fees."],
     ["When do sellers get paid?", "Earnings become available after delivery. Sellers request a payout from the dashboard and finance reviews it."]
   ]},
   { category: "Product Information", items: [
@@ -512,9 +501,9 @@ window.LEGAL_DOCS = {
     intro: "This template explains what a DOLLARAMA marketplace deployment would collect and why. It is a starting point for legal review, not legal advice.",
     notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
-      ["Information we collect", "Account details (name, email, phone), order and delivery details, saved addresses, payment metadata (brand and last four digits only), wishlist and cart contents, reviews you publish, support messages, and technical data such as device type and pages visited."],
+      ["Information we collect", "Account details (name, email, phone), order and delivery details, saved addresses, wishlist and cart contents, reviews you publish, support messages, and technical data such as device type and pages visited."],
       ["How we use it", "To create and secure your account, process and deliver orders, provide support, prevent fraud, personalise recommendations, and send service messages. Marketing messages are sent only with consent and can be turned off at any time."],
-      ["Payments", "Card numbers are handled by the payment provider. DOLLARAMA never stores full card numbers or security codes; it keeps only the payment reference, brand and last four digits."],
+      ["Payments", "Cash on Delivery (COD) is the only payment method. Pay the carrier in cash when your parcel arrives. DOLLARAMA does not store payment details."],
       ["Sharing", "Sellers receive the details needed to fulfil your order (items, delivery address, contact name). Carriers, payment processors and fraud-prevention providers receive only what they need. We do not sell personal data."],
       ["Cookies", "Essential cookies keep you signed in and remember your cart. Optional analytics and marketing cookies are described in the Cookie Policy and require consent where the law requires it."],
       ["Your choices", "You can access, correct, export or delete your account data from your dashboard or by contacting support. Some order records must be retained for tax and accounting periods."],
@@ -529,7 +518,7 @@ window.LEGAL_DOCS = {
     sections: [
       ["Using DOLLARAMA", "You must provide accurate account information, keep your credentials secure, and use the marketplace only for lawful purposes. You are responsible for activity under your account."],
       ["Buying", "Sellers list and fulfil products. DOLLARAMA provides the marketplace, checkout and buyer-support tools. Product descriptions, prices and availability are the seller's responsibility and are shown before you pay."],
-      ["Payments", "Payments are processed by the payment provider shown at checkout. You authorise the charge for your order and any applicable shipping and tax. Refunds follow the Return & Refund Policy."],
+      ["Payments", "Cash on Delivery (COD) is the only payment method available at checkout. Refunds follow the Return & Refund Policy."],
       ["Selling", "Sellers must complete verification, follow the Seller Agreement, keep stock and descriptions accurate, and fulfil orders promptly. DOLLARAMA may remove listings or suspend stores that break the rules."],
       ["Returns", "Most items can be returned within 30 days of delivery under the Return & Refund Policy. Exclusions apply to opened cosmetics, perishables and personalised items."],
       ["Prohibited content", "No illegal, unsafe, counterfeit, stolen, or deceptive products, reviews or messages. Reports are reviewed by moderation."],
@@ -557,7 +546,7 @@ window.LEGAL_DOCS = {
       ["The 30-day window", "Most items can be returned within 30 days of delivery, unused, with tags and original packaging. The date is counted from the delivery scan."],
       ["Exclusions", "Opened cosmetics and personal care, perishable food, underwear, personalised items and gift cards cannot be returned unless faulty. The product page notes any exclusion."],
       ["How to request", "Open Account → Orders, choose the delivered order and select Request return. Pick a reason and add details. The seller and support team review the request."],
-      ["Refund timing", "Once the return is received and inspected, the refund is issued to the original payment method. Banks typically take 3–10 business days."],
+      ["Refund timing", "Once the return is received and inspected, the refund is issued as store credit or cash."],
       ["Faulty or wrong items", "If an item arrived damaged, faulty or incorrect, the seller covers return shipping. Upload a description, and photos if the flow supports it."],
       ["Partial refunds", "Missing parts, damaged packaging or late cancellation may reduce the refund where the law allows it. The reason is always explained."]
     ]
@@ -580,7 +569,7 @@ window.LEGAL_DOCS = {
     intro: "When and how orders can be cancelled.",
     notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
-      ["Before packing", "Orders that are Placed or Processing can usually be cancelled from Account → Orders. The payment is refunded to the original method."],
+      ["Before packing", "Orders that are Placed or Processing can usually be cancelled from Account → Orders. The order is refunded as store credit or cash."],
       ["After shipping", "Once an order has shipped it can't be cancelled, but you can refuse delivery or start a return after it arrives."],
       ["Seller-initiated", "If a seller cannot fulfil an item, they must cancel it promptly and the customer is refunded in full for that item."],
       ["Multi-seller orders", "Items are fulfilled separately, so part of an order can be cancelled while another part continues. Refunds are calculated per item."],
@@ -593,7 +582,7 @@ window.LEGAL_DOCS = {
     notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
       ["Your store", "You are responsible for your listings, pricing, stock, product safety, taxes and the accuracy of your business information. Verification documents must be genuine."],
-      ["Commission", "DOLLARAMA charges commission per sale (10% seller commission plus 5% company commission, 15% total, so the seller receives 85%). There are no listing fees. Sellers can buy any item listed in the store at 15% off retail to resell it. Commission is reversed when an order is cancelled or refunded."],
+      ["Commission", "DOLLARAMA charges a 10% seller commission plus a 5% company commission per sale. There are no listing fees. Sellers can buy any item listed in the store at 15% off retail to resell it. Commission is reversed when an order is cancelled or refunded."],
       ["Fulfilment", "Ship within 1–2 business days, pack securely, use tracked delivery and keep stock counts accurate. Late or cancelled orders affect your ranking."],
       ["Payouts", "Earnings become available after delivery and can be requested from the dashboard. Finance reviews requests; bank transfers can take 3–5 business days."],
       ["Listings and conduct", "No counterfeit, unsafe, stolen or prohibited goods. No manipulating reviews, prices or stock. Respond to customer questions honestly."],
@@ -610,19 +599,18 @@ window.LEGAL_DOCS = {
       ["Not covered", "Buyer's remorse after the return window, items damaged after delivery, or purchases completed outside the marketplace checkout."],
       ["How to claim", "Contact the seller through the order first, then open a support ticket with the order number and a clear description (photos help). Claims should be raised within 30 days of the expected delivery."],
       ["What happens", "Support reviews the order, tracking and messages, then may ask for the item's return. Outcomes can include a replacement, a refund or a partial refund."],
-      ["Timing", "Most claims are answered within a few business days. Refunds go to the original payment method once approved."]
+      ["Timing", "Most claims are answered within a few business days. Refunds are issued as store credit or cash once approved."]
     ]
   },
   "payment-policy": {
     title: "Payment Policy", updated: "December 2026",
-    intro: "How payments, authorisations and refunds are handled.",
+    intro: "How payments and refunds are handled for Cash on Delivery (COD).",
     notice: "Policy template — have a qualified lawyer review it before launch.",
     sections: [
-      ["Methods", "Cards, PayPal and cash on delivery where enabled. Availability is shown at checkout for your country."],
-      ["Security", "Card data is handled by the payment provider. DOLLARAMA stores only a reference, the card brand and the last four digits. Never send card details by chat or email."],
-      ["Authorisation and capture", "The total is authorised when you place the order and captured when the order is accepted. If an item is unavailable, only the adjusted amount is captured."],
-      ["Refunds", "Refunds go to the original payment method. Processing takes 3–10 business days depending on your bank."],
-      ["Failed payments", "Orders with a failed payment are not fulfilled. You can retry with another method from the order page."]
+      ["Methods", "Cash on Delivery (COD) is the only payment method available at checkout. The carrier is paid in cash when the parcel arrives."],
+      ["Security", "Cash on Delivery (COD) is the only payment method. Pay the carrier in cash when your parcel arrives. Never send payment details by chat or email."],
+      ["Order placement", "With Cash on Delivery (COD) the order is placed without any charge. The total is shown for reference; payment happens in cash when the parcel arrives."],
+      ["Refunds", "Refunds are issued as store credit or cash."]
     ]
   },
   "accessibility-statement": {

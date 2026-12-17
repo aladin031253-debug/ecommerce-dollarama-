@@ -469,7 +469,7 @@
     ["Wishlist", "shop.html?wishlist=1"],
     ["Shopping cart", "cart.html"],
     ["Addresses", "account.html#addresses"],
-    ["Payment methods", "account.html#payments"],
+    ["Cash on Delivery (COD)", "account.html#payments"],
     ["Coupons & rewards", "account.html#coupons"],
     ["Recently viewed", "account.html#recently-viewed"],
     ["Notifications", "notifications.html"],
@@ -728,7 +728,7 @@
             }).join("") + "</select></label>" +
             '<span class="footer-lang">English</span>' +
           "</div>" +
-          '<div class="pay" aria-label="Accepted payment methods"><span>VISA</span><span>Mastercard</span><span>PayPal</span><span>Stripe</span><span>COD</span></div>' +
+          '<div class="pay" aria-label="Accepted payment methods"><span>Cash on Delivery (COD)</span></div>' +
         "</div>" +
         '<div class="footer-bottom">' +
           "<span>© 2026 DOLLARAMA. All rights reserved.</span>" +
@@ -1158,7 +1158,7 @@
               "<tr><th>Shipping</th><td>Tracked, 3–6 business days</td></tr>" +
             "</tbody></table></div></details>" +
             "<details><summary>Shipping &amp; delivery</summary><div class=\"details-body\">Standard delivery is 3–6 business days and free over " + money(SITE.freeShipping || 5000) + "; otherwise " + money(shippingCost(product.price)) + ". Express is 1–3 business days. Each seller ships their own items, so a multi-store order can arrive in separate parcels. Estimated delivery: " + delivery.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ".</div></details>" +
-            "<details><summary>Returns &amp; refunds</summary><div class=\"details-body\">Most items can be returned within 30 days of delivery, unused and in original packaging. If an item arrives faulty or incorrect, the seller covers return shipping. Refunds go back to the original payment method.</div></details>" +
+            "<details><summary>Returns &amp; refunds</summary><div class=\"details-body\">Most items can be returned within 30 days of delivery, unused and in original packaging. If an item arrives faulty or incorrect, the seller covers return shipping. Refunds are issued as described in Returns &amp; refunds.</div></details>" +
           "</div>" +
         "</div>" +
       "</div>" +

@@ -19,12 +19,11 @@
   var TICKETS_KEY = "dollarama-preview-tickets";
   var PROFILE_KEY = "dollarama-preview-profile";
   var ADDRESS_KEY = "dollarama-preview-addresses";
-  var CARDS_KEY = "dollarama-preview-cards";
   var APPLICATION_KEY = "dollarama-preview-seller-application";
 
-  var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
+  var ORDER_FLOW = ["placed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
   var STATUS_LABEL = {
-    placed: "Order placed", payment_confirmed: "Payment confirmed", processing: "Processing", packed: "Packed",
+    placed: "Order placed", processing: "Processing", packed: "Packed",
     shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled",
     return_requested: "Return requested", refunded: "Refunded"
   };
@@ -68,26 +67,6 @@
     return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
   function isValidEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value).trim()); }
-  function luhn(number) {
-    var digits = String(number).replace(/\D/g, "");
-    if (digits.length < 12 || digits.length > 19) return false;
-    var sum = 0, double = false;
-    for (var i = digits.length - 1; i >= 0; i--) {
-      var digit = Number(digits[i]);
-      if (double) { digit *= 2; if (digit > 9) digit -= 9; }
-      sum += digit;
-      double = !double;
-    }
-    return sum % 10 === 0;
-  }
-  function cardBrand(number) {
-    var digits = String(number).replace(/\D/g, "");
-    if (/^4/.test(digits)) return "Visa";
-    if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
-    if (/^3[47]/.test(digits)) return "Amex";
-    if (/^6(?:011|5)/.test(digits)) return "Discover";
-    return "Card";
-  }
   function profile() {
     var user = D.currentUser();
     var sample = D.isNewAccount()
@@ -100,12 +79,6 @@
     return read(ADDRESS_KEY, [
       { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
       { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
-    ]);
-  }
-  function savedCards() {
-    return read(CARDS_KEY, [
-      { id: 1, brand: "Visa", last4: "4242", expiry: "12/30", isDefault: true },
-      { id: 2, brand: "Mastercard", last4: "4444", expiry: "08/29", isDefault: false }
     ]);
   }
   function showNotice(text, tone) {
@@ -658,7 +631,7 @@
             '<div class="field full"><label class="label" for="sup-message">Message</label><textarea class="textarea" id="sup-message" rows="5" maxlength="4000" required placeholder="What happened, what you expected, and anything you already tried."></textarea></div>' +
             '<div class="field full"><label class="label" for="sup-attachment">Attachment <span class="font-normal muted">(optional)</span></label><input class="input" id="sup-attachment" type="file" accept="image/*,.pdf"></div>' +
           "</div>" +
-          '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Never include card numbers or passwords.</p><button class="btn btn-dark" type="submit">Submit request</button></div>' +
+          '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Never include payment details or passwords.</p><button class="btn btn-dark" type="submit">Submit request</button></div>' +
         "</form>" +
         "<div>" +
           '<section class="panel"><div class="panel-head"><h2>Faster answers</h2></div><div class="support-topics">' +
@@ -798,9 +771,7 @@
       addressId: savedAddresses.length ? savedAddresses[0].id : "new",
       newAddress: { name: profile().name, line1: "", line2: "", city: "", state: "", postal: "", country: D.countryConfig().label, phone: "" },
       shipping: "standard",
-      payment: "card",
-      card: { number: "", name: "", expiry: "", cvv: "" },
-      paypal: "",
+      payment: "cod",
       notes: "",
       accepted: false
     };
@@ -837,20 +808,6 @@
       if (!address) return "Choose a shipping address.";
       if (!address.line1 || !address.city || !address.state || !address.postal) return "Complete the street, city, state and postal code.";
     }
-    if (step === 4) {
-      if (checkoutState.payment === "card") {
-        if (!luhn(checkoutState.card.number)) return "That card number doesn't look right.";
-        if (!/^\d{1,2}\s*\/\s*\d{2,4}$/.test(checkoutState.card.expiry)) return "Enter the expiry as MM/YY.";
-        var parts = checkoutState.card.expiry.split("/");
-        var month = Number(parts[0].trim());
-        var year = Number(parts[1].trim());
-        if (year < 100) year += 2000;
-        if (month < 1 || month > 12 || new Date(year, month, 1) < new Date()) return "That card is expired.";
-        if (!/^\d{3,4}$/.test(checkoutState.card.cvv)) return "Enter the security code.";
-        if (checkoutState.card.name.trim().length < 2) return "Enter the name on the card.";
-      }
-      if (checkoutState.payment === "paypal" && !isValidEmail(checkoutState.paypal)) return "Enter the email for your PayPal account.";
-    }
     if (step === 5 && !checkoutState.accepted) return "Please accept the terms and return policy.";
     return "";
   }
@@ -866,8 +823,8 @@
     var mount = $("#checkout-content");
     var totals = checkoutTotals();
     var entries = D.cartEntries();
-    var steps = ["Information", "Address", "Delivery", "Payment", "Review", "Place order"];
-    var stepNames = ["Your details", "Shipping address", "Delivery method", "Payment", "Review your order", "Confirm and place"];
+    var steps = ["Information", "Address", "Delivery", "Cash on Delivery (COD)", "Review", "Place order"];
+    var stepNames = ["Your details", "Shipping address", "Delivery method", "Cash on Delivery (COD)", "Review your order", "Confirm and place"];
 
     var body = "";
     if (checkoutState.step === 1) {
@@ -901,26 +858,19 @@
           "<span><strong>" + option[1] + "</strong><span>" + option[2] + "</span></span><span class=\"price\">" + (option[3] === 0 ? "Free" : money(option[3])) + "</span></label>";
       }).join("") + showNotice("Delivery estimates start when the seller hands the parcel to the carrier.", "");
     } else if (checkoutState.step === 4) {
-      body = '<label class="option-card"><input type="radio" name="payment-choice" value="card"' + (checkoutState.payment === "card" ? " checked" : "") + "><span><strong>Credit or debit card</strong><span>Visa, Mastercard, Amex, Discover</span></span></label>" +
-        (checkoutState.payment === "card" ? '<div class="form-grid" style="margin:.6rem 0"><div class="field full"><label class="label" for="card-number">Card number</label><input class="input" id="card-number" inputmode="numeric" autocomplete="cc-number" value="' + escapeHtml(checkoutState.card.number) + '" placeholder="4242 4242 4242 4242"></div>' +
-          '<div class="field full"><label class="label" for="card-name">Name on card</label><input class="input" id="card-name" autocomplete="cc-name" value="' + escapeHtml(checkoutState.card.name) + '"></div>' +
-          '<div class="field"><label class="label" for="card-expiry">Expiry (MM/YY)</label><input class="input" id="card-expiry" autocomplete="cc-exp" value="' + escapeHtml(checkoutState.card.expiry) + '" placeholder="12/30"></div>' +
-          '<div class="field"><label class="label" for="card-cvv">Security code</label><input class="input" id="card-cvv" inputmode="numeric" autocomplete="cc-csc" value="' + escapeHtml(checkoutState.card.cvv) + '" placeholder="123"></div></div>' : "") +
-        '<label class="option-card"><input type="radio" name="payment-choice" value="paypal"' + (checkoutState.payment === "paypal" ? " checked" : "") + "><span><strong>PayPal</strong><span>Pay with your PayPal balance</span></span></label>" +
-        (checkoutState.payment === "paypal" ? '<div class="field" style="margin:.6rem 0"><label class="label" for="paypal-email">PayPal email</label><input class="input" id="paypal-email" type="email" value="' + escapeHtml(checkoutState.paypal) + '"></div>' : "") +
-        '<label class="option-card"><input type="radio" name="payment-choice" value="cod"' + (checkoutState.payment === "cod" ? " checked" : "") + "><span><strong>Cash on delivery</strong><span>Pay the carrier when your parcel arrives</span></span></label>" +
-        showNotice("Only the card brand and last four digits are saved with your order.", "");
+      body = '<label class="option-card"><input type="radio" name="payment-choice" value="cod" checked><span><strong>Cash on Delivery (COD)</strong><span>Pay the carrier in cash when your parcel arrives.</span></span></label>' +
+        showNotice("Cash on Delivery (COD) is the only payment method available. No card or online payment is needed.", "");
     } else if (checkoutState.step === 5) {
       var address = selectedAddress() || {};
       body = '<div class="review-box"><strong>Contact</strong><br>' + escapeHtml(checkoutState.info.name) + " · " + escapeHtml(checkoutState.info.email) + " · " + escapeHtml(checkoutState.info.phone) + "</div>" +
         '<div class="review-box"><strong>Ship to</strong><br>' + [address.name, address.line1, address.line2, address.city + ", " + address.state + " " + address.postal, address.country].filter(Boolean).map(escapeHtml).join("<br>") + "</div>" +
         '<div class="review-box"><strong>Delivery</strong><br>' + (checkoutState.shipping === "express" ? "Express · 1–3 business days" : "Standard · 3–6 business days") + " · " + (totals.shipping === 0 ? "Free" : money(totals.shipping)) + "</div>" +
-        '<div class="review-box"><strong>Payment</strong><br>' + (checkoutState.payment === "card" ? "Card ending " + escapeHtml(String(checkoutState.card.number).replace(/\D/g, "").slice(-4)) : checkoutState.payment === "paypal" ? "PayPal · " + escapeHtml(checkoutState.paypal) : "Cash on delivery") + "</div>" +
+        '<div class="review-box"><strong>Payment</strong><br>Cash on Delivery (COD)</div>' +
         '<div class="form-grid" style="margin-top:.6rem"><div class="field full"><label class="label" for="order-notes">Delivery note <span class="font-normal muted">(optional)</span></label><textarea class="textarea" id="order-notes" rows="2" maxlength="500">' + escapeHtml(checkoutState.notes) + "</textarea></div></div>" +
         '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.6rem"><input type="checkbox" id="accept-terms"' + (checkoutState.accepted ? " checked" : "") + ' style="margin-top:.2rem"> I agree to the <a class="link-inline" href="terms-and-conditions.html">terms</a> and <a class="link-inline" href="return-refund-policy.html">return policy</a>, and confirm my details are correct.</label>';
     } else {
       body = '<div class="notice ok">' + icon("check-circle", 14) + "<span>Everything is ready. Place your order to see the confirmation and tracking flow.</span></div>" +
-        '<div class="review-box" style="margin-top:.6rem"><strong>' + entries.length + " line item" + (entries.length === 1 ? "" : "s") + "</strong> · " + money(totals.total) + " estimated total<br>Payment: " + (checkoutState.payment === "card" ? "card" : checkoutState.payment) + " · Delivery: " + checkoutState.shipping + "</div>" +
+        '<div class="review-box" style="margin-top:.6rem"><strong>' + entries.length + " line item" + (entries.length === 1 ? "" : "s") + "</strong> · " + money(totals.total) + " estimated total<br>Payment: Cash on Delivery (COD) · Delivery: " + checkoutState.shipping + "</div>" +
         '<button class="btn btn-dark" type="button" id="place-order" style="margin-top:.7rem">' + icon("lock", 14) + " Place order</button>";
     }
 
@@ -944,7 +894,7 @@
           '<div class="summary-row"><span>Shipping</span><span>' + (totals.shipping === 0 ? "Free" : money(totals.shipping)) + "</span></div>" +
           '<div class="summary-row"><span>Tax</span><span>' + money(totals.tax) + "</span></div>" +
           '<div class="summary-row total"><span>Total</span><span>' + money(totals.total) + "</span></div></div>" +
-          '<p class="checkout-note">' + icon("lock", 11) + " Secure checkout · card details are protected.</p></aside></div>";
+          '<p class="checkout-note">' + icon("lock", 11) + " Cash on Delivery (COD) · pay the carrier when your parcel arrives.</p></aside></div>";
 
     function syncInputs() {
       if (checkoutState.step === 1) {
@@ -971,13 +921,6 @@
       if (checkoutState.step === 4) {
         var pay = $("input[name='payment-choice']:checked");
         if (pay) checkoutState.payment = pay.value;
-        if (checkoutState.payment === "card") {
-          checkoutState.card.number = $("#card-number").value;
-          checkoutState.card.name = $("#card-name").value;
-          checkoutState.card.expiry = $("#card-expiry").value;
-          checkoutState.card.cvv = $("#card-cvv").value;
-        }
-        if (checkoutState.payment === "paypal" && $("#paypal-email")) checkoutState.paypal = $("#paypal-email").value;
       }
       if (checkoutState.step === 5) {
         checkoutState.notes = $("#order-notes") ? $("#order-notes").value : "";
@@ -1008,17 +951,16 @@
     var address = selectedAddress();
     var totals = checkoutTotals();
     var entries = D.cartEntries();
-    var digits = String(checkoutState.card.number).replace(/\D/g, "");
     var number = "DRM-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + String(Math.floor(Math.random() * 90000 + 10000));
     var now = new Date().toISOString();
     var order = {
       id: Date.now(),
       number: number,
       date: now.slice(0, 10),
-      status: checkoutState.payment === "cod" ? "placed" : "processing",
-      paymentStatus: checkoutState.payment === "cod" ? "pending" : "paid",
-      paymentMethod: checkoutState.payment,
-      card: checkoutState.payment === "card" ? { brand: cardBrand(digits), last4: digits.slice(-4) } : null,
+      status: "placed",
+      paymentStatus: "pending",
+      paymentMethod: "cod",
+      card: null,
       items: entries.map(function (entry) { return { productId: entry.product.id, qty: entry.qty, variant: entry.variant }; }),
       subtotal: totals.subtotal, discount: totals.coupon.discount, shipping: totals.shipping, tax: totals.tax, total: totals.total,
       coupon: totals.coupon.code,
@@ -1026,8 +968,7 @@
       customer: { name: checkoutState.info.name, email: checkoutState.info.email, phone: checkoutState.info.phone },
       notes: checkoutState.notes,
       timeline: [
-        { status: "placed", message: "Order placed.", date: now },
-        { status: checkoutState.payment === "cod" ? "placed" : "payment_confirmed", message: checkoutState.payment === "cod" ? "Cash on delivery selected." : "Payment confirmed.", date: now }
+        { status: "placed", message: "Order placed.", date: now }
       ]
     };
     var list = localOrders();

@@ -28,6 +28,10 @@
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var withdrawTab = "crypto";
 
+  function proofOfDepositHtml() {
+    return '<img src="assets/proof-of-deposit.svg" alt="Proof of deposit" style="height:32px;width:32px;vertical-align:middle;border-radius:6px;">';
+  }
+
   function commissionSettings() {
     return D.commissionSettings ? D.commissionSettings() : { seller: 10, admin: 5, resaleDiscount: 15 };
   }
@@ -333,7 +337,7 @@
   function sidebar(active) {
     var store = storeProfile();
     return '<aside class="dash-side" aria-label="Seller">' +
-      '<div class="dash-side-user"><span class="avatar" style="background:var(--yellow)">' + esc(store.name.slice(0, 2).toUpperCase()) + '</span><div><p>' + esc(store.name) + '</p><span>Active seller · ' + fees().total + "% commission</span></div></div>" +
+      '<div class="dash-side-user"><span class="avatar" style="background:var(--yellow)">' + esc(store.name.slice(0, 2).toUpperCase()) + '</span><div><p>' + esc(store.name) + '</p><span>Active seller · ' + fees().seller + "% seller commission · " + fees().admin + "% company commission</span></div></div>" +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
           return '<a href="#' + item[0] + '" data-seller-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + "</a>";
@@ -348,7 +352,7 @@
       orders.map(function (order) {
         var status = orderStatus(order);
         var next = status === "delivered" || status === "cancelled" ? "" :
-          status === "processing" || status === "placed" || status === "payment_confirmed" ? "packed" :
+          status === "processing" || status === "placed" ? "packed" :
             status === "packed" ? "shipped" : status === "shipped" || status === "out_for_delivery" ? "delivered" : "";
         return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
           "<td>" + formatDate(order.date) + "</td>" +
@@ -401,13 +405,11 @@
     if (id === "overview") {
       var stats = earnings();
       var orders = sellerOrders();
-      var overviewRate = fees();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
         [["Revenue (sold items)", money(stats.deliveredNet), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Revenue is delivered sales minus commission (' + overviewRate.seller + "% seller + " + overviewRate.admin + "% company = " + overviewRate.total + "%; you keep " + overviewRate.net + "%). Orders placed counts every order sent to you, units sold counts delivered items, and Invested is your total spend on inventory. Buy inventory items are " + overviewRate.resaleDiscount + "% off retail.</p>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
@@ -435,7 +437,7 @@
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         ordersTable(received) + "</div>" +
-        notice("The company can send you orders for any item. When an order is marked delivered, your share (the order total minus " + orderRate.seller + "% seller commission and " + orderRate.admin + "% company commission — " + orderRate.net + "% of the total) is credited to your available balance. Update fulfilment as you pack and ship.", "");
+        notice("The company can send you orders for any item. When an order is marked delivered, your share after the seller commission and the company commission is credited to your available balance. Update fulfilment as you pack and ship.", "");
     }
 
     if (id === "products") {
@@ -511,7 +513,7 @@
         var depositText = deposit.coin
           ? coinAmountLabel(deposit.coinAmount) + " " + deposit.coin + " → " + usdt(deposit.amount) + " · " + deposit.network
           : deposit.network + " · " + usdt(deposit.amount);
-        ledger.push({ date: deposit.date, type: "Crypto deposit", text: depositText + (deposit.txHash ? " · " + deposit.txHash : ""), amount: Number(deposit.amount), status: deposit.status });
+        ledger.push({ date: deposit.date, type: "Crypto deposit", text: depositText, amount: Number(deposit.amount), status: deposit.status });
       });
       payoutList.forEach(function (payout) {
         ledger.push({ date: payout.date, type: "Payout", text: payoutMethodLabel(payout) + (payout.address ? " · " + payout.address : "") + (payout.note ? " · " + payout.note : ""), amount: -payout.amount, status: payout.status });
@@ -528,7 +530,7 @@
         [["Available now", money(earn.available), "wallet"], ["Sales (net)", money(earn.net), "chart"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Spent on stock", money(earn.spent), "box"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is " + earnRate.total + "% of each sale (" + earnRate.seller + "% seller + " + earnRate.admin + "% company); you receive " + earnRate.net + "% of each delivered order.</p>" +
+        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is the seller commission (" + earnRate.seller + "%) and the company commission (" + earnRate.admin + "%); you receive the remainder of each delivered order.</p>" +
 
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-green">Company approved</span></div>' +
           (networks.length ? '<div class="form-grid" style="margin-top:.6rem">' +
@@ -545,11 +547,10 @@
             '<div class="field"><label class="label" for="crypto-amount">Amount (<span id="crypto-coin-symbol">' + esc(firstAmountSymbol) + "</span>)</label><input class=\"input\" id=\"crypto-amount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"></div>" +
             '<div class="field"><label class="label" for="crypto-usdt-value" id="crypto-usdt-label">' + esc(firstBoxLabel) + '</label><input class="input" id="crypto-usdt-value" readonly value="—" aria-describedby="crypto-rate-note"></div>' +
             '<p class="small muted full" id="crypto-rate-note" style="margin:0">Fetching live price…</p>' +
-            '<div class="field full"><label class="label" for="crypto-tx">Transaction hash</label><input class="input" id="crypto-tx" placeholder="Paste the transaction hash"></div>' +
             '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" id="crypto-submit">Submit deposit request</button></div>' +
           "</form>" +
           '<p class="small muted" style="margin-top:.4rem">' + usdt(pendingDepositTotal) + " in deposit requests is waiting for company approval.</p>" +
-          '<div class="table-wrap" style="margin-top:.4rem"><table class="data-table"><thead><tr><th>Date</th><th>Deposit</th><th>USDT value</th><th>Transaction</th><th>Status</th></tr></thead><tbody>' +
+          '<div class="table-wrap" style="margin-top:.4rem"><table class="data-table"><thead><tr><th>Date</th><th>Deposit</th><th>USDT value</th><th>Proof of deposit</th><th>Status</th></tr></thead><tbody>' +
             (requests.length ? requests.map(function (deposit) {
               var coinCell = deposit.coin
                 ? '<span class="cell-main">' + esc(coinAmountLabel(deposit.coinAmount)) + " " + esc(deposit.coin) + '</span><span class="cell-sub">' + esc(deposit.network) + "</span>"
@@ -557,7 +558,7 @@
               var usdtCell = '<span class="cell-main">' + usdt(deposit.amount) + "</span>" + (deposit.coinPrice
                 ? '<span class="cell-sub">@ ' + esc(fmtNumber(deposit.coinPrice, deposit.coinPrice < 10 ? 4 : 2)) + " USDT/" + esc(deposit.coin) + "</span>"
                 : "");
-              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + coinCell + "</td><td>" + usdtCell + '</td><td style="font-family:monospace;font-size:.62rem;word-break:break-all">' + esc(deposit.txHash || "—") + "</td><td>" + badge(deposit.status, deposit.status === "approved" ? "badge-green" : "badge-yellow") + "</td></tr>";
+              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + coinCell + "</td><td>" + usdtCell + '</td><td>' + proofOfDepositHtml() + "</td><td>" + badge(deposit.status, deposit.status === "approved" ? "badge-green" : "badge-yellow") + "</td></tr>";
             }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
           "</tbody></table></div>" +
           '<p class="small muted" style="margin-top:.4rem">Deposits are converted to USDT at the live price when you submit, then credited to your wallet after company approval. Rejected requests stay listed with their status.</p>' +
@@ -584,7 +585,7 @@
         [["Available to withdraw", money(wd.available), "wallet"], ["Invested in stock", money(wd.invested), "tag"], ["Pending clearance", money(wd.pending), "clock"], ["Awaiting company", money(wdAwaiting), "refresh"], ["Withdrawn", money(wd.withdrawn), "check-circle"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw, credited after the ' + wdRate.total + "% commission (" + wdRate.seller + "% seller + " + wdRate.admin + "% company). Invested is the total you have spent buying inventory.</p>" +
+        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw, credited after the seller commission and the company commission are deducted. Invested is the total you have spent buying inventory.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Withdraw funds</h2><p>Minimum $10 · company approved</p></div>' +
           notice("Withdrawal requests go to the company under Finance → Seller payouts. The status updates here after the company processes it.", "") +
           payoutFormHtml(wd) +
@@ -614,7 +615,7 @@
           return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + esc(message.body) + "</div>";
         }).join("") + "</div>" +
         '<form class="chat-form" id="seller-message-form"><label class="sr-only" for="seller-message-input">Reply</label><input id="seller-message-input" placeholder="Reply to the customer…"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>' +
-        notice("Never ask customers for card numbers or passwords.", "");
+        notice("Never ask customers for payment details or passwords.", "");
     }
 
     if (id === "returns") {
@@ -901,8 +902,6 @@
         if (!coin) return toast("Live pricing isn't available for this network. Choose BTC, ETH, USDT or SOL.");
         var typedAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
         if (!(typedAmount > 0)) return toast(typingUsdt ? "Enter the USDT amount you want to deposit." : "Enter the amount of " + coin.symbol + " you deposited.");
-        var txHash = $("#crypto-tx").value.trim();
-        if (txHash.length < 4) return toast("Paste the transaction hash so the company can verify it.");
         var submitBtn = $("#crypto-submit");
         var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit deposit request"; } };
         if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Fetching live rate…"; }
@@ -937,7 +936,7 @@
             coin: coin.symbol, coinAmount: coinAmount, coinPrice: price, amount: usdtCents,
             inputCurrency: typingUsdt ? "USDT" : coin.symbol,
             priceSource: info.source, priceProvider: info.provider, priceAt: info.at,
-            txHash: txHash, status: "pending", date: new Date().toISOString()
+            status: "pending", date: new Date().toISOString()
           });
           write(DEPOSIT_REQUESTS_KEY, requestList);
           toast(typingUsdt
@@ -1091,7 +1090,7 @@
     var headerRate = fees();
     mount.innerHTML =
       '<div class="dash-layout">' + sidebar(id) +
-        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · commission " + headerRate.total + "% (" + headerRate.seller + "% seller + " + headerRate.admin + "% company) · payouts after delivery</p></div>" +
+        '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · seller commission " + headerRate.seller + "% · company commission " + headerRate.admin + "% · payouts after delivery</p></div>" +
           '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">' + icon("store", 13) + ' Storefront</a><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);

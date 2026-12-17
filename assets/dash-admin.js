@@ -25,7 +25,11 @@
   var TICKETS_KEY = "dollarama-preview-tickets";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
   var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
-  var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
+  var ORDER_FLOW = ["placed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
+
+  function proofOfDepositHtml() {
+    return '<img src="assets/proof-of-deposit.svg" alt="Proof of deposit" style="height:32px;width:32px;vertical-align:middle;border-radius:6px;">';
+  }
 
   function productById(id) { return D.PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function validPasswordHash(value) { return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value.trim()); }
@@ -492,7 +496,7 @@
           '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
           '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
         "</form>" +
-        notice("The seller only sees the orders sent to them and how many they received. When delivered, the order total minus seller commission (" + fee.seller + "%) and company commission (" + fee.admin + "%) is credited to their available balance (" + fee.net + "% of the order total).", "") +
+        notice("The seller only sees the orders sent to them and how many they received. When delivered, the share remaining after the seller commission and the company commission is credited to their available balance.", "") +
         "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Orders sent to sellers</h2><p>' + sentOrders.length + " assigned by the company</p></div><a class=\"link-arrow\" href=\"#orders\">All orders " + icon("arrow", 12) + "</a></div>" +
           (sentOrders.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Seller</th><th>Item</th><th>Total</th><th>Seller gets</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
@@ -540,7 +544,7 @@
             ? icon("check-circle", 13) + " Mark all " + totalOrders + " order" + (totalOrders === 1 ? "" : "s") + " delivered"
             : icon("check", 13) + " All orders delivered") + "</button>" +
             (awaitingOrders.length
-              ? '<span class="small muted">' + awaitingOrders.length + " awaiting · " + money(pendingCredit) + " will be credited for company-sent orders after commission (" + fee.net + "% of each order).</span>"
+              ? '<span class="small muted">' + awaitingOrders.length + " awaiting · " + money(pendingCredit) + " will be credited for company-sent orders after commission.</span>"
               : '<span class="small muted">' + (totalOrders ? "Every order is already delivered." : "No orders yet.") + "</span>") +
           "</div>" +
           (deliveredOrders ? '<p class="small muted" style="margin-top:.5rem">Credited on delivered orders so far: <strong>' + money(creditedTotal) + "</strong></p>" : "") +
@@ -559,7 +563,7 @@
             '<div class="field"><label class="label" for="commission-resale">Seller resale discount (%)</label><input class="input" id="commission-resale" inputmode="decimal" value="' + fee.resaleDiscount + '"></div>' +
             '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save commission settings</button> <span class="small muted">Seller receives ' + fee.net + "% of each delivered order; seller cost is " + resalePayPct + "% of retail.</span></div>" +
           "</form>" +
-          notice("On every delivered order the seller receives the order total minus seller commission (" + fee.seller + "%) and company commission (" + fee.admin + "%) = " + fee.net + "%. Only sellers get " + fee.resaleDiscount + "% off every item listed in the store to resell it (seller cost " + resalePayPct + "% of retail).", "") +
+          notice("On every delivered order the share remaining after the seller commission and the company commission is credited to the seller. Only sellers get " + fee.resaleDiscount + "% off every item listed in the store to resell it (seller cost " + resalePayPct + "% of retail).", "") +
         "</div>";
     }
 
@@ -568,7 +572,7 @@
       var waiting = depositRequests.filter(function (request) { return request.status === "pending"; }).length;
       return '<div class="panel"><div class="panel-head"><div><h2>Deposit requests</h2><p>' + waiting + ' waiting for approval</p></div><span class="badge badge-yellow">' + depositRequests.length + ' total</span></div>' +
         notice("Approving credits the seller wallet with the USDT value shown. That value was converted from the coin amount at the live price when the seller submitted the deposit.", "") +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Seller</th><th>Deposit</th><th>Rate at deposit</th><th>USDT to credit</th><th>Transaction</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Seller</th><th>Deposit</th><th>Rate at deposit</th><th>USDT to credit</th><th>Proof of deposit</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
         (depositRequests.length ? depositRequests.map(function (request) {
           var sourceLabel = request.priceSource === "live" ? "Live" : request.priceSource === "cache" ? "Recent" : "Estimate";
           var depositCell = request.coin
@@ -587,7 +591,7 @@
             : "";
           var creditCell = '<span class="cell-main">' + adminUsdt(request.amount) + "</span>" + (creditSub ? '<span class="cell-sub">' + creditSub + "</span>" : "");
           return '<tr><td><span class="cell-main">' + esc(request.name || request.email) + '</span><span class="cell-sub">' + esc(request.email) + "</span></td>" +
-            "<td>" + depositCell + "</td><td>" + rateCell + "</td><td>" + creditCell + '</td><td style="font-family:monospace;font-size:.6rem;word-break:break-all">' + esc(request.txHash || "—") + "</td><td>" + formatDate(request.date) + "</td>" +
+            "<td>" + depositCell + "</td><td>" + rateCell + "</td>" + creditCell + '</td><td>' + proofOfDepositHtml() + "</td><td>" + formatDate(request.date) + "</td>" +
             "<td>" + badge(request.status, request.status === "approved" ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions">' + (request.status === "pending"
               ? '<button type="button" class="btn btn-outline btn-sm" data-deposit="' + request.id + '" data-deposit-action="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-deposit="' + request.id + '" data-deposit-action="rejected">Reject</button>'
@@ -787,7 +791,7 @@
           '<div class="field"><label class="label" for="admin-site-name">Site name</label><input class="input" id="admin-site-name" value="' + esc(state.settings.site_name) + '"></div>' +
           '<div class="field"><label class="label" for="admin-tagline">Tagline</label><input class="input" id="admin-tagline" value="' + esc(state.settings.tagline) + '"></div>' +
           '<div class="field"><label class="label" for="admin-support-email">Support email</label><input class="input" id="admin-support-email" type="email" value="' + esc(state.settings.support_email) + '"></div>' +
-          '<div class="field full"><p class="label">Commission &amp; seller resale</p><p class="small muted" style="margin:0">Seller commission ' + fee.seller + "% + company commission " + fee.admin + "% (seller receives " + fee.net + "%); sellers get " + fee.resaleDiscount + "% off every store item to resell. <a class=\"link-inline\" href=\"#deliverall\">Change in Deliver all &amp; fees</a></p></div>" +
+          '<div class="field full"><p class="label">Commission &amp; seller resale</p><p class="small muted" style="margin:0">Seller commission ' + fee.seller + "% + company commission " + fee.admin + "; sellers get " + fee.resaleDiscount + "% off every store item to resell. <a class=\"link-inline\" href=\"#deliverall\">Change in Deliver all &amp; fees</a></p></div>" +
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save settings</button></div>' +
         "</form>" + notice("These settings are saved for the company dashboard.", "") +
         '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every company change, role override and audit entry, then reload from zero.</p>' +
