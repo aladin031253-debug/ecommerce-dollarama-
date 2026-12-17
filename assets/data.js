@@ -384,7 +384,11 @@ window.TESTIMONIALS = [
   { name: "Maya R.", location: "Portland, OR", rating: 5, text: "The packaging alone made me trust the seller. Everything arrived early and exactly as described." },
   { name: "Daniel K.", location: "Austin, TX", rating: 5, text: "One checkout for three different stores, and each parcel had its own tracking. That's how it should work." },
   { name: "Priya S.", location: "Toronto, ON", rating: 4, text: "Support answered a return question the same day. Refund landed in four days." },
-  { name: "Tom W.", location: "Manchester, UK", rating: 5, text: "Prices are honest and the product photos match reality. I've reordered twice." }
+  { name: "Tom W.", location: "Manchester, UK", rating: 5, text: "Prices are honest and the product photos match reality. I've reordered twice." },
+  { name: "Aisha N.", location: "Dubai, UAE", rating: 5, text: "The Cash on Delivery option made my first order easy. The parcel arrived on time and the quality was spot on." },
+  { name: "Lucas M.", location: "Berlin, DE", rating: 5, text: "I like being able to buy from different small sellers in one order. Everything was packed well and tracking was clear." },
+  { name: "Sofia L.", location: "Madrid, ES", rating: 4, text: "Customer support was quick and helpful when I had a question about my delivery. The product matched the photos perfectly." },
+  { name: "Hannah J.", location: "Sydney, AU", rating: 5, text: "Great selection and smooth checkout. My order updates were accurate and the items arrived in perfect condition." }
 ];
 
 window.REVIEWS = [

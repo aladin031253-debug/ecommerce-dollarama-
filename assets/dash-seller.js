@@ -380,7 +380,7 @@
           return '<a href="#' + item[0] + '" data-seller-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + "</a>";
         }).join("") + "</div>";
       }).join("") +
-      '<div class="dash-side-group"><p>Storefront</p><a href="sellers.html">' + icon("store", 14) + ' Seller directory</a><a href="shop.html">' + icon("bag", 14) + ' Shop all</a></div></aside>';
+      '</aside>';
   }
 
   function ordersTable(orders) {
