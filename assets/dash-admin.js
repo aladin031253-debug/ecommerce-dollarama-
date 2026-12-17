@@ -1389,6 +1389,18 @@
       if (event.key.indexOf("dollarama-preview-") !== 0) return;
       liveAdminRefresh();
     });
+    var __drmSyncReloaded = false;
+    window.addEventListener("drm:sync", function () { liveAdminRefresh(); });
+    window.addEventListener("drm:sync-ready", function () {
+      if (__drmSyncReloaded) return;
+      if (sessionStorage.getItem("drm-admin-sync-reloaded") === "1") {
+        sessionStorage.removeItem("drm-admin-sync-reloaded");
+        return;
+      }
+      __drmSyncReloaded = true;
+      sessionStorage.setItem("drm-admin-sync-reloaded", "1");
+      liveAdminRefresh();
+    });
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";

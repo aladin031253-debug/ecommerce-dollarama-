@@ -1605,6 +1605,8 @@
       if (event.key.indexOf("dollarama-preview-") !== 0) return;
       liveSellerRefresh();
     });
+    window.addEventListener("drm:sync", function () { liveSellerRefresh(); });
+    window.addEventListener("drm:sync-ready", function () { liveSellerRefresh(); });
     setInterval(function () {
       if (document.hidden) return;
       liveSellerRefresh();

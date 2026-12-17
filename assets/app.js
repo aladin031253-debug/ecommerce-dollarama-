@@ -2008,11 +2008,19 @@
         } catch (e) {
           try { window.dispatchEvent(new CustomEvent("drm:sync", { detail: { changed: changedKeys || [] } })); } catch (e2) {}
         }
+        try { window.dispatchEvent(new CustomEvent("drm:sync", { detail: { changed: changedKeys || [] } })); } catch (e4) {}
         try { if (typeof updateBadges === "function") updateBadges(); } catch (e3) {}
       }
     }).then(function () {
       try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
       try { if (typeof updateBadges === "function") updateBadges(); } catch (e2) {}
+      // Re-dispatch after page scripts have attached listeners.
+      setTimeout(function () {
+        try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
+      }, 800);
+      setTimeout(function () {
+        try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
+      }, 2500);
     }).catch(function () {});
   }
   startBackendSync();

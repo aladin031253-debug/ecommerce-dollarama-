@@ -172,24 +172,78 @@
     return out;
   }
 
-  async function pushLocalMissing(remoteKeys) {
+  function hasMeaningfulValue(value) {
+    if (value === null || value === undefined) return false;
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === "object") return Object.keys(value).length > 0;
+    if (typeof value === "string") return value.trim() !== "";
+    return true;
+  }
+
+  function mergeValues(localVal, remoteVal) {
+    if (Array.isArray(localVal) && Array.isArray(remoteVal)) {
+      var out = remoteVal.slice();
+      var seen = {};
+      function keyFor(item) {
+        if (item && typeof item === "object") {
+          if (item.id != null) return "id:" + String(item.id);
+          if (item.email) return "email:" + String(item.email).toLowerCase();
+          if (item.number) return "number:" + String(item.number);
+          if (item.key) return "key:" + String(item.key);
+        }
+        return "json:" + JSON.stringify(item);
+      }
+      out.forEach(function (item) { seen[keyFor(item)] = true; });
+      localVal.forEach(function (item) {
+        var k = keyFor(item);
+        if (seen[k]) return;
+        seen[k] = true;
+        out.push(item);
+      });
+      return out;
+    }
+    if (localVal && remoteVal && typeof localVal === "object" && typeof remoteVal === "object" && !Array.isArray(localVal) && !Array.isArray(remoteVal)) {
+      var merged = Object.assign({}, remoteVal);
+      Object.keys(localVal).forEach(function (k) {
+        if (!(k in merged) || !hasMeaningfulValue(merged[k])) merged[k] = localVal[k];
+      });
+      return merged;
+    }
+    return hasMeaningfulValue(remoteVal) ? remoteVal : localVal;
+  }
+
+  async function pushLocalMissing(remoteRows) {
     await init();
     if (!client) return;
     var remote = {};
-    (remoteKeys || []).forEach(function (k) { remote[String(k)] = true; });
+    (remoteRows || []).forEach(function (row) {
+      if (!row || !row.key) return;
+      remote[String(row.key)] = row.value;
+    });
     var rows = [];
     localPreviewKeys().forEach(function (k) {
-      if (remote[k]) return;
       try {
         var raw = localStorage.getItem(k);
         if (raw === null) return;
-        rows.push({ key: k, value: JSON.parse(raw), updated_at: new Date().toISOString() });
+        var localVal = JSON.parse(raw);
+        if (!hasMeaningfulValue(localVal)) return;
+        var hasRemote = Object.prototype.hasOwnProperty.call(remote, k);
+        var remoteVal = hasRemote ? remote[k] : undefined;
+        if (!hasRemote || !hasMeaningfulValue(remoteVal)) {
+          rows.push({ key: k, value: localVal, updated_at: new Date().toISOString() });
+        } else {
+          var merged = mergeValues(localVal, remoteVal);
+          if (JSON.stringify(merged) !== JSON.stringify(remoteVal)) {
+            rows.push({ key: k, value: merged, updated_at: new Date().toISOString() });
+          }
+        }
       } catch (e) {}
     });
     if (!rows.length) return;
     try {
-      var res = await client.from("kv_store").upsert(rows, { onConflict: "key", ignoreDuplicates: true });
+      var res = await client.from("kv_store").upsert(rows, { onConflict: "key" });
       if (res.error) throw res.error;
+      log("Uploaded/merged local data keys:", rows.length);
     } catch (err) {
       log("Initial local upload failed", err);
     }
@@ -203,19 +257,23 @@
     var onChange = typeof opts.onChange === "function" ? opts.onChange : null;
     var intervalMs = Number(opts.intervalMs || 4000);
 
-    // Pull remote first (remote wins), then upload local-only keys so old device data gets migrated.
+    // Pull remote first (remote wins), then upload local data that is missing/empty remotely.
     var remoteRows = [];
     try {
-      var q = client.from("kv_store").select("key");
+      var q = client.from("kv_store").select("key,value");
       if (Array.isArray(keys) && keys.length) q = q.in("key", keys);
       var remoteRes = await q;
-      if (!remoteRes.error && Array.isArray(remoteRes.data)) remoteRows = remoteRes.data.map(function (r) { return r.key; });
+      if (!remoteRes.error && Array.isArray(remoteRes.data)) remoteRows = remoteRes.data;
     } catch (e) {}
 
     var first = await pullKeys(keys);
     if (first.changed.length && onChange) onChange(first.changed);
 
     await pushLocalMissing(remoteRows);
+
+    // Pull again after upload so this device also gets any merged result.
+    var second = await pullKeys(keys);
+    if (second.changed.length && onChange) onChange(second.changed);
 
     subscribe(function (changed) { if (onChange) onChange(changed); });
 
