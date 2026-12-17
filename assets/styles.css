@@ -1110,8 +1110,13 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 .live-chat-panel .chat-log { flex: 1; }
 .admin-chat-layout { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0.7rem; margin-top: 0.6rem; }
 .thread-item .badge { margin-left: auto; align-self: center; }
+.admin-chat-back { display: none; }
 @media (max-width: 760px) {
   .admin-chat-layout { grid-template-columns: 1fr; }
+  .admin-chat-layout .chat-window { display: none; }
+  .admin-chat-layout.mobile-show-thread .thread-list { display: none; }
+  .admin-chat-layout.mobile-show-thread .chat-window { display: block; }
+  .admin-chat-back { display: inline-flex; }
 }
 
 /* ── mobile account menu anchored under the account icon ────────── */
