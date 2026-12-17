@@ -710,118 +710,6 @@
         }).join("") : '<div class="empty-mini">No reviews yet. Deliver great orders and ask happy customers to review.</div>') + "</div>";
     }
 
-    if (id === "loans") {
-      var loanProofInput = $("#loan-proof");
-      var loanProofPreview = $("#loan-proof-preview");
-      var loanProofCard = document.querySelector('[data-upload-card="loan-proof"]');
-      if (loanProofInput && loanProofPreview && loanProofCard) {
-        var resetLoanProof = function (silent) {
-          loanProofPreview.innerHTML = "";
-          loanProofCard.classList.remove("has-file");
-          var hint = loanProofCard.querySelector(".upload-hint");
-          var thumb = loanProofCard.querySelector(".upload-thumb");
-          if (thumb) thumb.removeAttribute("src");
-          if (hint) hint.textContent = "Upload a screenshot or photo of your income proof. The company will review it.";
-          if (!silent) loanProofInput.value = "";
-        };
-        var applyLoanProof = function (files) {
-          loanProofPreview.innerHTML = "";
-          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
-          if (!list.length) return resetLoanProof(false);
-          list.forEach(function (file, index) {
-            var url = URL.createObjectURL(file);
-            if (index === 0) {
-              var thumb = loanProofCard.querySelector(".upload-thumb");
-              var hint = loanProofCard.querySelector(".upload-hint");
-              if (thumb) thumb.src = url;
-              if (hint) hint.textContent = file.name + (list.length > 1 ? " +" + (list.length - 1) + " more" : "");
-              loanProofCard.classList.add("has-file");
-            }
-            var img = document.createElement("img");
-            img.src = url;
-            img.alt = "Income proof preview";
-            img.style.width = "72px";
-            img.style.height = "72px";
-            img.style.objectFit = "cover";
-            img.style.borderRadius = "8px";
-            img.style.border = "1px solid #e5ddd0";
-            loanProofPreview.appendChild(img);
-          });
-        };
-        loanProofInput.addEventListener("change", function () { applyLoanProof(loanProofInput.files); });
-        var removeBtn = loanProofCard.querySelector('[data-upload-remove="loan-proof"]');
-        if (removeBtn) removeBtn.addEventListener("click", function () { resetLoanProof(false); loanProofInput.focus(); });
-        ["dragenter", "dragover"].forEach(function (type) {
-          loanProofCard.addEventListener(type, function (event) { event.preventDefault(); loanProofCard.classList.add("is-dragging"); });
-        });
-        loanProofCard.addEventListener("dragleave", function (event) {
-          if (event.relatedTarget && loanProofCard.contains(event.relatedTarget)) return;
-          loanProofCard.classList.remove("is-dragging");
-        });
-        loanProofCard.addEventListener("drop", function (event) {
-          event.preventDefault();
-          loanProofCard.classList.remove("is-dragging");
-          var files = event.dataTransfer && event.dataTransfer.files;
-          if (!files || !files.length) return;
-          try {
-            var transfer = new DataTransfer();
-            Array.prototype.slice.call(files).slice(0, 4).forEach(function (file) { transfer.items.add(file); });
-            loanProofInput.files = transfer.files;
-          } catch (e) { /* fallback */ }
-          applyLoanProof(loanProofInput.files && loanProofInput.files.length ? loanProofInput.files : files);
-        });
-      }
-
-      var loanForm = $("#seller-loan-form");
-      if (loanForm) loanForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var session = D.currentUser ? D.currentUser() : read(D.keys.user, null);
-        var email = String((session && session.email) || "").toLowerCase();
-        if (!email) return toast("Please sign in.");
-        var amount = Number($("#loan-amount").value);
-        var term = $("#loan-term").value;
-        var agree = $("#loan-agree");
-        if (!(amount >= 10)) return toast("Enter a loan amount of at least 10 USDT.");
-        if (!term) return toast("Select a repayment term.");
-        if (agree && !agree.checked) return toast("Please confirm the loan agreement.");
-        var all = read(LOANS_KEY, []);
-        var hasOpen = all.some(function (loan) { return String(loan.email||"").toLowerCase() === email && ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
-        if (hasOpen) return toast("You already have an active loan request.");
-        var proofInput = $("#loan-proof");
-        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type); });
-        if (!proofFiles.length) return toast("Attach a proof of income picture before submitting.");
-        var submitBtn = loanForm.querySelector('button[type="submit"]');
-        var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit loan request"; } };
-        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Submitting…"; }
-        readProofFiles(proofInput).then(function (proofImages) {
-          if (!proofImages.length) {
-            resetBtn();
-            return toast("Could not read the proof image. Please try another picture.");
-          }
-          all.unshift({
-            id: Date.now(),
-            date: new Date().toISOString(),
-            email: email,
-            sellerName: ((session && session.name) || storeProfile().name || "Seller"),
-            store: storeProfile().name || "",
-            amount: amount,
-            term: term,
-            status: "pending",
-            adminNote: "",
-            approvedAmount: 0,
-            interestRate: "",
-            dueDate: "",
-            proofImages: proofImages
-          });
-          write(LOANS_KEY, all);
-          toast("Loan request submitted.");
-          renderPanel("loans");
-        }).catch(function () {
-          resetBtn();
-          toast("Could not submit loan request. Please try again.");
-        });
-      });
-    }
 
     if (id === "messages") {
       var thread = read(MESSAGE_KEY, []);
@@ -1460,6 +1348,118 @@
         });
       });
     }
+    if (id === "loans") {
+      var loanProofInput = $("#loan-proof");
+      var loanProofPreview = $("#loan-proof-preview");
+      var loanProofCard = document.querySelector('[data-upload-card="loan-proof"]');
+      if (loanProofInput && loanProofPreview && loanProofCard) {
+        var resetLoanProof = function (silent) {
+          loanProofPreview.innerHTML = "";
+          loanProofCard.classList.remove("has-file");
+          var hint = loanProofCard.querySelector(".upload-hint");
+          var thumb = loanProofCard.querySelector(".upload-thumb");
+          if (thumb) thumb.removeAttribute("src");
+          if (hint) hint.textContent = "Upload a screenshot or photo of your income proof. The company will review it.";
+          if (!silent) loanProofInput.value = "";
+        };
+        var applyLoanProof = function (files) {
+          loanProofPreview.innerHTML = "";
+          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
+          if (!list.length) return resetLoanProof(false);
+          list.forEach(function (file, index) {
+            var url = URL.createObjectURL(file);
+            if (index === 0) {
+              var thumb = loanProofCard.querySelector(".upload-thumb");
+              var hint = loanProofCard.querySelector(".upload-hint");
+              if (thumb) thumb.src = url;
+              if (hint) hint.textContent = file.name + (list.length > 1 ? " +" + (list.length - 1) + " more" : "");
+              loanProofCard.classList.add("has-file");
+            }
+            var img = document.createElement("img");
+            img.src = url;
+            img.alt = "Income proof preview";
+            img.style.width = "72px";
+            img.style.height = "72px";
+            img.style.objectFit = "cover";
+            img.style.borderRadius = "8px";
+            img.style.border = "1px solid #e5ddd0";
+            loanProofPreview.appendChild(img);
+          });
+        };
+        loanProofInput.addEventListener("change", function () { applyLoanProof(loanProofInput.files); });
+        var removeBtn = loanProofCard.querySelector('[data-upload-remove="loan-proof"]');
+        if (removeBtn) removeBtn.addEventListener("click", function () { resetLoanProof(false); loanProofInput.focus(); });
+        ["dragenter", "dragover"].forEach(function (type) {
+          loanProofCard.addEventListener(type, function (event) { event.preventDefault(); loanProofCard.classList.add("is-dragging"); });
+        });
+        loanProofCard.addEventListener("dragleave", function (event) {
+          if (event.relatedTarget && loanProofCard.contains(event.relatedTarget)) return;
+          loanProofCard.classList.remove("is-dragging");
+        });
+        loanProofCard.addEventListener("drop", function (event) {
+          event.preventDefault();
+          loanProofCard.classList.remove("is-dragging");
+          var files = event.dataTransfer && event.dataTransfer.files;
+          if (!files || !files.length) return;
+          try {
+            var transfer = new DataTransfer();
+            Array.prototype.slice.call(files).slice(0, 4).forEach(function (file) { transfer.items.add(file); });
+            loanProofInput.files = transfer.files;
+          } catch (e) { /* fallback */ }
+          applyLoanProof(loanProofInput.files && loanProofInput.files.length ? loanProofInput.files : files);
+        });
+      }
+
+      var loanForm = $("#seller-loan-form");
+      if (loanForm) loanForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var session = D.currentUser ? D.currentUser() : read(D.keys.user, null);
+        var email = String((session && session.email) || "").toLowerCase();
+        if (!email) return toast("Please sign in.");
+        var amount = Number($("#loan-amount").value);
+        var term = $("#loan-term").value;
+        var agree = $("#loan-agree");
+        if (!(amount >= 10)) return toast("Enter a loan amount of at least 10 USDT.");
+        if (!term) return toast("Select a repayment term.");
+        if (agree && !agree.checked) return toast("Please confirm the loan agreement.");
+        var all = read(LOANS_KEY, []);
+        var hasOpen = all.some(function (loan) { return String(loan.email||"").toLowerCase() === email && ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
+        if (hasOpen) return toast("You already have an active loan request.");
+        var proofInput = $("#loan-proof");
+        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type); });
+        if (!proofFiles.length) return toast("Attach a proof of income picture before submitting.");
+        var submitBtn = loanForm.querySelector('button[type="submit"]');
+        var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit loan request"; } };
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Submitting…"; }
+        readProofFiles(proofInput).then(function (proofImages) {
+          if (!proofImages.length) {
+            resetBtn();
+            return toast("Could not read the proof image. Please try another picture.");
+          }
+          all.unshift({
+            id: Date.now(),
+            date: new Date().toISOString(),
+            email: email,
+            sellerName: ((session && session.name) || storeProfile().name || "Seller"),
+            store: storeProfile().name || "",
+            amount: amount,
+            term: term,
+            status: "pending",
+            adminNote: "",
+            approvedAmount: 0,
+            interestRate: "",
+            dueDate: "",
+            proofImages: proofImages
+          });
+          write(LOANS_KEY, all);
+          toast("Loan request submitted.");
+          renderPanel("loans");
+        }).catch(function () {
+          resetBtn();
+          toast("Could not submit loan request. Please try again.");
+        });
+      });
+    }
   }
 
   function renderSellerDashboard() {
@@ -1493,7 +1493,18 @@
       var mount = $("#seller-panel");
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
-        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "label") return;
+      }
+      // don't interrupt a loan form that has user input/files
+      var loanForm = document.getElementById("seller-loan-form");
+      if (loanForm) {
+        var amt = document.getElementById("loan-amount");
+        var proof = document.getElementById("loan-proof");
+        var agree = document.getElementById("loan-agree");
+        var hasAmount = amt && String(amt.value || "").trim() !== "";
+        var hasProof = proof && proof.files && proof.files.length > 0;
+        var isAgreed = agree && agree.checked;
+        if (hasAmount || hasProof || isAgreed) return;
       }
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
