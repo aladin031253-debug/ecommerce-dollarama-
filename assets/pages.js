@@ -188,7 +188,11 @@
         if (password !== $("#reg-confirm").value) return toast("Those passwords don't match.");
         var registry = read("dollarama-preview-registered-users", []);
         if (!registry.some(function (account) { return String(account.email).toLowerCase() === email; })) {
-          registry.push({ id: Date.now(), name: name, email: email, role: "customer", status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null });
+          var usedUids = {};
+          registry.forEach(function (account) { if (account && account.uid) usedUids[String(account.uid)] = true; });
+          var newUid;
+          do { newUid = String(Math.floor(100000 + Math.random() * 900000)); } while (usedUids[newUid]);
+          registry.push({ id: Date.now(), uid: newUid, name: name, email: email, role: "customer", status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null });
           write("dollarama-preview-registered-users", registry);
         }
         D.setUser({ name: name, email: email, verified: true });
@@ -953,6 +957,7 @@
     var entries = D.cartEntries();
     var number = "DRM-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + String(Math.floor(Math.random() * 90000 + 10000));
     var now = new Date().toISOString();
+    var customerUid = (D.uidForEmail ? D.uidForEmail(checkoutState.info.email) : "") || "";
     var order = {
       id: Date.now(),
       number: number,
@@ -965,7 +970,8 @@
       subtotal: totals.subtotal, discount: totals.coupon.discount, shipping: totals.shipping, tax: totals.tax, total: totals.total,
       coupon: totals.coupon.code,
       address: address,
-      customer: { name: checkoutState.info.name, email: checkoutState.info.email, phone: checkoutState.info.phone },
+      customer: { name: checkoutState.info.name, email: checkoutState.info.email, phone: checkoutState.info.phone, uid: customerUid },
+      customerUid: customerUid,
       notes: checkoutState.notes,
       timeline: [
         { status: "placed", message: "Order placed.", date: now }

@@ -364,7 +364,7 @@
   function notice(text, tone) { return '<div class="notice ' + (tone || "") + '">' + icon(tone === "warn" ? "alert" : "info", 14) + "<span>" + text + "</span></div>"; }
 
   var GROUPS = [
-    { title: "Overview", items: [["overview", "Dashboard overview", "home"]] },
+    { title: "Overview", items: [["overview", "Dashboard overview", "home"], ["analytics", "Sales analytics", "chart"]] },
     { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"]] },
     { title: "Customers", items: [["reviews", "Reviews", "star"], ["messages", "Messages", "message"], ["returns", "Return requests", "refresh"]] },
     { title: "Store", items: [["storefront", "My storefront", "store"], ["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
@@ -720,6 +720,58 @@
         '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Create coupon</button></div></form></div>';
     }
 
+    if (id === "analytics") {
+      var aOrders = sellerOrders();
+      var nowMs = Date.now();
+      var dayMs = 24 * 60 * 60 * 1000;
+      function withinDays(order, days) {
+        var t = new Date(order.date || 0).getTime();
+        return !isNaN(t) && (nowMs - t) <= days * dayMs;
+      }
+      function sumRevenue(list) {
+        return list.filter(function (o) { return orderStatus(o) === "delivered"; })
+          .reduce(function (sum, o) { return sum + sellerNet(sellerOrderTotal(o)); }, 0);
+      }
+      function sumGross(list) {
+        return list.reduce(function (sum, o) { return sum + sellerOrderTotal(o); }, 0);
+      }
+      function unitsSold(list) {
+        return list.filter(function (o) { return orderStatus(o) === "delivered"; })
+          .reduce(function (sum, o) { return sum + sellerUnits(o); }, 0);
+      }
+      var weekOrders = aOrders.filter(function (o) { return withinDays(o, 7); });
+      var monthOrders = aOrders.filter(function (o) { return withinDays(o, 30); });
+      var deliveredAll = aOrders.filter(function (o) { return orderStatus(o) === "delivered"; });
+      var spend = spending();
+      var investTotal = spend.reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
+      var statsA = earnings();
+      var rows = [
+        { label: "Last 7 days", orders: weekOrders.length, delivered: weekOrders.filter(function (o) { return orderStatus(o) === "delivered"; }).length, units: unitsSold(weekOrders), revenue: sumRevenue(weekOrders), gross: sumGross(weekOrders) },
+        { label: "Last 30 days", orders: monthOrders.length, delivered: monthOrders.filter(function (o) { return orderStatus(o) === "delivered"; }).length, units: unitsSold(monthOrders), revenue: sumRevenue(monthOrders), gross: sumGross(monthOrders) },
+        { label: "All time", orders: aOrders.length, delivered: deliveredAll.length, units: unitsSold(aOrders), revenue: sumRevenue(aOrders), gross: sumGross(aOrders) }
+      ];
+      return '<div class="stat-grid">' +
+        [["Weekly revenue (net)", money(sumRevenue(weekOrders)), "chart"], ["Monthly revenue (net)", money(sumRevenue(monthOrders)), "chart"], ["Weekly orders", weekOrders.length, "package"], ["Monthly orders", monthOrders.length, "package"], ["Total investment", money(investTotal), "tag"], ["Available balance", money(statsA.available), "wallet"]].map(function (stat) {
+          return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+        }).join("") +
+      "</div>" +
+      '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Sales performance</h2><p>Weekly, monthly and all-time performance for your store.</p></div></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Period</th><th>Orders</th><th>Delivered</th><th>Units sold</th><th>Gross sales</th><th>Revenue (net)</th></tr></thead><tbody>' +
+          rows.map(function (row) {
+            return "<tr><td><span class=\"cell-main\">" + row.label + "</span></td><td>" + row.orders + "</td><td>" + row.delivered + "</td><td>" + row.units + "</td><td>" + money(row.gross) + "</td><td style=\"font-weight:700\">" + money(row.revenue) + "</td></tr>";
+          }).join("") +
+        "</tbody></table></div>" +
+      "</div>" +
+      '<div class="panel"><div class="panel-head"><div><h2>Investment & balance</h2><p>How much you invested and what you earned back.</p></div></div>' +
+        '<div class="stat-grid">' +
+          [["Invested in stock", money(investTotal), "tag"], ["Stock purchases", spend.length, "box"], ["Sales revenue (net)", money(statsA.net), "chart"], ["Crypto deposits (approved)", money(statsA.deposits), "wallet"], ["Pending clearance", money(statsA.pending), "clock"], ["Withdrawn / paid out", money(statsA.withdrawn), "check-circle"]].map(function (stat) {
+            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+          }).join("") +
+        "</div>" +
+        '<p class="small muted" style="margin-top:.6rem">Net revenue is your share after seller commission and company commission on delivered orders. Investment is the total spent buying inventory from Source products.</p>' +
+      "</div>";
+    }
+
     if (id === "support") {
       return '<div class="panel"><div class="panel-head"><h2>Seller support</h2></div><div class="mini-grid">' +
         '<a class="mini-card" href="support.html"><h3>' + icon("help", 14) + ' Contact support</h3><p>Open a ticket about orders, payouts or listings.</p></a>' +
@@ -739,7 +791,9 @@
     return '<div class="empty-mini">Section not available.</div>';
   }
 
+  var currentPanelId = "overview";
   function renderPanel(id) {
+    currentPanelId = id;
     var mount = $("#seller-panel");
     if (!mount) return;
     mount.innerHTML = panel(id);
@@ -1208,6 +1262,26 @@
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
+    var liveSellerRefresh = function () {
+      var active = document.activeElement;
+      var mount = $("#seller-panel");
+      if (mount && active && mount.contains(active)) {
+        var tag = (active.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+      }
+      var next = (location.hash || "#overview").slice(1);
+      if (!TITLES[next]) next = "overview";
+      renderPanel(next);
+    };
+    window.addEventListener("storage", function (event) {
+      if (!event || !event.key) return;
+      if (event.key.indexOf("dollarama-preview-") !== 0) return;
+      liveSellerRefresh();
+    });
+    setInterval(function () {
+      if (document.hidden) return;
+      liveSellerRefresh();
+    }, 4000);
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";

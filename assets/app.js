@@ -1593,6 +1593,30 @@
   }
 
   /* ── boot ──────────────────────────────────────── */
+  function ensureAccountUids() {
+    var registry = read("dollarama-preview-registered-users", []);
+    var changed = false;
+    var used = {};
+    registry.forEach(function (a) { if (a && a.uid) used[String(a.uid)] = true; });
+    registry = registry.map(function (a) {
+      if (!a || a.uid) return a;
+      var uid;
+      do { uid = String(Math.floor(100000 + Math.random() * 900000)); } while (used[uid]);
+      used[uid] = true;
+      changed = true;
+      return Object.assign({}, a, { uid: uid });
+    });
+    if (changed) write("dollarama-preview-registered-users", registry);
+    return registry;
+  }
+  function uidForEmail(email) {
+    var key = String(email || "").toLowerCase();
+    if (!key) return "";
+    var registry = ensureAccountUids();
+    var found = registry.find(function (a) { return String((a && a.email) || "").toLowerCase() === key; });
+    return found && found.uid ? String(found.uid) : "";
+  }
+
   function init() {
     document.addEventListener("error", function (event) {
       var target = event.target;
@@ -1600,6 +1624,7 @@
         target.src = target.src.replace("/assets/products/", "/products/");
       }
     }, true);
+    ensureAccountUids();
     renderHeader();
     renderFooter();
     var homeSellerCta = document.getElementById("home-seller-cta");
@@ -1644,7 +1669,9 @@
     CATEGORIES: CATEGORIES,
     COUPONS: COUPONS,
     $: $, $$: $$,
-    money: money, escapeHtml: escapeHtml, icon: icon, stars: stars,
+    money: money,
+    ensureAccountUids: ensureAccountUids,
+    uidForEmail: uidForEmail, escapeHtml: escapeHtml, icon: icon, stars: stars,
     discountPercent: discountPercent, productImage: productImage, productCard: productCard,
     toast: toast, read: read, write: write,
     commissionSettings: commissionSettings, saveCommissionSettings: saveCommissionSettings,

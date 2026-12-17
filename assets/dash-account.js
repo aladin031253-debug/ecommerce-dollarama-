@@ -590,6 +590,26 @@
           '<div id="account-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
+    var liveAccountRefresh = function () {
+      var active = document.activeElement;
+      var mount = $("#account-panel");
+      if (mount && active && mount.contains(active)) {
+        var tag = (active.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+      }
+      var next = (location.hash || "#overview").slice(1);
+      if (!PANEL_TITLES[next]) next = "overview";
+      renderPanel(next);
+    };
+    window.addEventListener("storage", function (event) {
+      if (!event || !event.key) return;
+      if (event.key.indexOf("dollarama-preview-") !== 0) return;
+      liveAccountRefresh();
+    });
+    setInterval(function () {
+      if (document.hidden) return;
+      liveAccountRefresh();
+    }, 4000);
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!PANEL_TITLES[next]) next = "overview";

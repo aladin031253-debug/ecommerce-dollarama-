@@ -153,6 +153,7 @@
     var existing = state.customers.find(function (user) { return String(user.email).toLowerCase() === email; });
     if (existing) {
       existing.name = account.name || existing.name;
+      existing.uid = existing.uid || account.uid || "";
       existing.orders = Math.max(Number(existing.orders) || 0, Number(account.orders) || 0);
       existing.spent = Math.max(Number(existing.spent) || 0, Number(account.spent) || 0);
     } else {
@@ -164,7 +165,7 @@
     var sessionEmail = String(sessionUser.email).toLowerCase();
     if (!state.customers.some(function (user) { return String(user.email).toLowerCase() === sessionEmail; })) {
       state.customers.push({
-        id: Date.now(), name: sessionUser.name, email: sessionUser.email, role: D.roleForEmail ? D.roleForEmail(sessionUser.email) : "customer",
+        id: Date.now(), uid: (D.uidForEmail ? D.uidForEmail(sessionUser.email) : ""), name: sessionUser.name, email: sessionUser.email, role: D.roleForEmail ? D.roleForEmail(sessionUser.email) : "customer",
         status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null
       });
     }
@@ -177,7 +178,7 @@
       if (match) { match.role = "seller"; match.store = application.store; match.sellerPending = null; }
       else {
         state.customers.push({
-          id: 8000 + Number(application.id), name: application.applicant, email: application.email,
+          id: 8000 + Number(application.id), uid: (D.uidForEmail ? D.uidForEmail(application.email) : ""), name: application.applicant, email: application.email,
           role: "seller", status: "active", joined: application.date, orders: 0, spent: 0, store: application.store
         });
       }
@@ -205,6 +206,28 @@
       account.owner = true;
     }
   });
+  // Ensure every customer has a 6-digit UID for admin identification.
+  var uidUsed = {};
+  state.customers.forEach(function (account) { if (account.uid) uidUsed[String(account.uid)] = true; });
+  var uidChanged = false;
+  state.customers.forEach(function (account) {
+    if (account.uid) return;
+    var uid;
+    do { uid = String(Math.floor(100000 + Math.random() * 900000)); } while (uidUsed[uid]);
+    uidUsed[uid] = true;
+    account.uid = uid;
+    uidChanged = true;
+  });
+  if (uidChanged) {
+    var reg = read("dollarama-preview-registered-users", []);
+    var regChanged = false;
+    state.customers.forEach(function (account) {
+      var email = String(account.email || "").toLowerCase();
+      var rec = reg.find(function (r) { return String(r.email || "").toLowerCase() === email; });
+      if (rec && !rec.uid && account.uid) { rec.uid = account.uid; regChanged = true; }
+    });
+    if (regChanged) write("dollarama-preview-registered-users", reg);
+  }
   write(STATE_KEY, state);
   function save() { write(STATE_KEY, state); }
   function log(action, entity) {
@@ -444,11 +467,13 @@
           '<button type="button" class="chip" data-user-status="suspended" aria-pressed="false">Suspended only</button>' +
           '<span class="small muted" id="admin-user-shown" style="margin-left:auto"></span>' +
         "</div>" +
-        '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>Role</th><th>Orders</th><th>Spent</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>UID</th><th>Role</th><th>Orders</th><th>Spent</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
         customers.map(function (user) {
           var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
-          return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "")).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
+          var uid = user.uid || (D.uidForEmail ? D.uidForEmail(user.email) : "") || "—";
+          return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "") + " " + uid).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
             '<td><span class="cell-main">' + esc(user.name) + (user.owner ? ' <span class="badge badge-dark">Owner</span>' : "") + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
+            '<td><span class="cell-main">' + esc(String(uid)) + "</span></td>" +
             "<td>" + badge(user.role === "admin" ? "company" : user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
               (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
             "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
@@ -502,11 +527,33 @@
 
     if (id === "orders") {
       return '<div class="panel"><div class="panel-head"><div><h2>Order management</h2><p>Changes appear on the tracking page and seller dashboards too.</p></div><a class="btn btn-outline btn-sm" href="#deliverall">' + icon("check-circle", 13) + ' Deliver all &amp; fees</a></div>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Seller</th><th>Date</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>UID</th><th>Delivery details</th><th>Seller</th><th>Date</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody>' +
         state.orders.map(function (order) {
           var status = adminOrderStatus(order);
+          var customer = order.customer || {};
+          var customerUid = order.customerUid || customer.uid || (D.uidForEmail ? D.uidForEmail(customer.email || order.customerEmail || "") : "") || "—";
+          var addr = order.address || {};
+          var deliveryParts = [];
+          var addrName = addr.name || customer.name || "";
+          var line1 = addr.line1 || addr.address1 || addr.address || "";
+          var line2 = addr.line2 || addr.address2 || "";
+          var cityLine = [addr.city, addr.province || addr.state, addr.postal || addr.postalCode].filter(Boolean).join(", ");
+          var country = addr.country || "";
+          var phone = addr.phone || customer.phone || "";
+          if (addrName) deliveryParts.push(esc(addrName));
+          if (line1) deliveryParts.push(esc(line1));
+          if (line2) deliveryParts.push(esc(line2));
+          if (cityLine) deliveryParts.push(esc(cityLine));
+          if (country) deliveryParts.push(esc(country));
+          if (phone) deliveryParts.push("Phone: " + esc(phone));
+          if (order.shippingMethod || order.deliveryMethod) deliveryParts.push("Method: " + esc(order.shippingMethod || order.deliveryMethod));
+          if (typeof order.shipping === "number") deliveryParts.push("Shipping: " + money(order.shipping));
+          if (order.notes) deliveryParts.push("Note: " + esc(order.notes));
+          var deliveryHtml = deliveryParts.length ? '<span class="small">' + deliveryParts.join("<br>") + "</span>" : '<span class="muted">—</span>';
           return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + (order.items || []).reduce(function (s, i) { return s + i.qty; }, 0) + " items</span></td>" +
-            "<td>" + esc(order.customer ? order.customer.name : "Customer") + "</td>" +
+            '<td><span class="cell-main">' + esc(customer.name || "Customer") + '</span><span class="cell-sub">' + esc(customer.email || order.customerEmail || "") + "</span></td>" +
+            '<td><span class="cell-main">' + esc(String(customerUid)) + "</span></td>" +
+            "<td>" + deliveryHtml + "</td>" +
             "<td>" + (order.sellerEmail ? '<span class="cell-main">' + esc(order.sellerName || order.sellerEmail) + '</span><span class="cell-sub">' + esc(order.sellerEmail) + "</span>" : '<span class="muted">—</span>') + "</td>" +
             "<td>" + formatDate(order.date) + "</td><td>" + money(orderTotal(order)) + "</td>" +
             "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
@@ -1554,6 +1601,20 @@
         '<div id="admin-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
+    var liveAdminRefresh = function () {
+      var active = document.activeElement;
+      var mount = $("#admin-panel");
+      if (mount && active && mount.contains(active)) {
+        var tag = (active.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+      }
+      location.reload();
+    };
+    window.addEventListener("storage", function (event) {
+      if (!event || !event.key) return;
+      if (event.key.indexOf("dollarama-preview-") !== 0) return;
+      liveAdminRefresh();
+    });
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
