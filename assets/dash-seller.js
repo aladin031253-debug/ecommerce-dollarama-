@@ -28,8 +28,47 @@
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var withdrawTab = "crypto";
 
-  function proofOfDepositHtml() {
-    return '<img src="assets/proof-of-deposit.svg" alt="Proof of deposit" style="height:32px;width:32px;vertical-align:middle;border-radius:6px;">';
+  function proofOfDepositHtml(proof) {
+    var images = [];
+    if (proof && proof.proofImages && proof.proofImages.length) images = proof.proofImages;
+    else if (proof && proof.proofImage) images = [proof.proofImage];
+    if (!images.length) return '<span class="small muted">No proof attached</span>';
+    return '<div style="display:flex;gap:.3rem;flex-wrap:wrap">' + images.map(function (src, i) {
+      return '<a href="' + esc(src) + '" target="_blank" rel="noopener" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
+    }).join("") + '</div>';
+  }
+
+  function readProofFiles(input) {
+    var files = Array.prototype.slice.call((input && input.files) || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
+    if (!files.length) return Promise.resolve([]);
+    function readOne(file) {
+      return new Promise(function (resolve) {
+        var reader = new FileReader();
+        reader.onerror = function () { resolve(null); };
+        reader.onload = function () {
+          var img = new Image();
+          img.onerror = function () { resolve(reader.result); };
+          img.onload = function () {
+            try {
+              var max = 1200, w = img.width, h = img.height;
+              if (w > max || h > max) {
+                if (w > h) { h = Math.round(h * max / w); w = max; } else { w = Math.round(w * max / h); h = max; }
+              }
+              var canvas = document.createElement("canvas");
+              canvas.width = w; canvas.height = h;
+              var ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/jpeg", 0.72));
+            } catch (e) {
+              resolve(reader.result);
+            }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    return Promise.all(files.map(readOne)).then(function (list) { return list.filter(Boolean); });
   }
 
   function commissionSettings() {
@@ -547,6 +586,7 @@
             '<div class="field"><label class="label" for="crypto-amount">Amount (<span id="crypto-coin-symbol">' + esc(firstAmountSymbol) + "</span>)</label><input class=\"input\" id=\"crypto-amount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"></div>" +
             '<div class="field"><label class="label" for="crypto-usdt-value" id="crypto-usdt-label">' + esc(firstBoxLabel) + '</label><input class="input" id="crypto-usdt-value" readonly value="—" aria-describedby="crypto-rate-note"></div>' +
             '<p class="small muted full" id="crypto-rate-note" style="margin:0">Fetching live price…</p>' +
+            '<div class="field full"><label class="label" for="crypto-proof">Proof of deposit (screenshot/photo)</label><input class="input" id="crypto-proof" type="file" accept="image/*" multiple><p class="small muted" style="margin:.25rem 0 0">Attach one or more pictures of your deposit. The company will review them before approval.</p><div id="crypto-proof-preview" class="proof-preview-row" style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem"></div></div>' +
             '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" id="crypto-submit">Submit deposit request</button></div>' +
           "</form>" +
           '<p class="small muted" style="margin-top:.4rem">' + usdt(pendingDepositTotal) + " in deposit requests is waiting for company approval.</p>" +
@@ -558,7 +598,7 @@
               var usdtCell = '<span class="cell-main">' + usdt(deposit.amount) + "</span>" + (deposit.coinPrice
                 ? '<span class="cell-sub">@ ' + esc(fmtNumber(deposit.coinPrice, deposit.coinPrice < 10 ? 4 : 2)) + " USDT/" + esc(deposit.coin) + "</span>"
                 : "");
-              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + coinCell + "</td><td>" + usdtCell + '</td><td>' + proofOfDepositHtml() + "</td><td>" + badge(deposit.status, deposit.status === "approved" ? "badge-green" : "badge-yellow") + "</td></tr>";
+              return "<tr><td>" + formatDate(deposit.date) + "</td><td>" + coinCell + "</td><td>" + usdtCell + '</td><td>' + proofOfDepositHtml(deposit) + "</td><td>" + badge(deposit.status, deposit.status === "approved" ? "badge-green" : "badge-yellow") + "</td></tr>";
             }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center">No deposit requests yet.</td></tr>') +
           "</tbody></table></div>" +
           '<p class="small muted" style="margin-top:.4rem">Deposits are converted to USDT at the live price when you submit, then credited to your wallet after company approval. Rejected requests stay listed with their status.</p>' +
@@ -892,6 +932,27 @@
           navigator.clipboard.writeText(value).then(function () { toast("Address copied."); }, function () { toast(value); });
         } else { toast(value); }
       });
+      var cryptoProofInput = $("#crypto-proof");
+      var cryptoProofPreview = $("#crypto-proof-preview");
+      if (cryptoProofInput && cryptoProofPreview) {
+        cryptoProofInput.addEventListener("change", function () {
+          cryptoProofPreview.innerHTML = "";
+          var files = Array.prototype.slice.call(cryptoProofInput.files || []).slice(0, 4);
+          files.forEach(function (file) {
+            if (!/^image\//.test(file.type)) return;
+            var url = URL.createObjectURL(file);
+            var img = document.createElement("img");
+            img.src = url;
+            img.alt = "Deposit proof preview";
+            img.style.width = "72px";
+            img.style.height = "72px";
+            img.style.objectFit = "cover";
+            img.style.borderRadius = "8px";
+            img.style.border = "1px solid #e5ddd0";
+            cryptoProofPreview.appendChild(img);
+          });
+        });
+      }
       var cryptoForm = $("#crypto-form");
       if (cryptoForm) cryptoForm.addEventListener("submit", function (event) {
         event.preventDefault();
@@ -902,49 +963,63 @@
         if (!coin) return toast("Live pricing isn't available for this network. Choose BTC, ETH, USDT or SOL.");
         var typedAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
         if (!(typedAmount > 0)) return toast(typingUsdt ? "Enter the USDT amount you want to deposit." : "Enter the amount of " + coin.symbol + " you deposited.");
+        var proofInput = $("#crypto-proof");
+        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type); });
+        if (!proofFiles.length) return toast("Attach a proof of deposit picture before submitting.");
         var submitBtn = $("#crypto-submit");
         var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit deposit request"; } };
-        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Fetching live rate…"; }
-        getPrices(true).then(function (info) {
-          cryptoPriceInfo = info;
-          var price = info.prices[coin.id];
-          if (!(price > 0)) {
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Reading proof…"; }
+        readProofFiles(proofInput).then(function (proofImages) {
+          if (!proofImages.length) {
             resetBtn();
-            refreshCryptoPreview();
-            return toast("Live " + coin.symbol + " price is unavailable right now. Please try again.");
+            return toast("Could not read the proof image. Please try another picture.");
           }
-          var coinAmount, usdtCents;
-          if (typingUsdt) {
-            usdtCents = Math.round(typedAmount * 100);
-            coinAmount = Number((usdtCents / 100 / price).toFixed(8));
-            if (!(usdtCents > 0) || !(coinAmount > 0)) {
+          if (submitBtn) submitBtn.textContent = "Fetching live rate…";
+          return getPrices(true).then(function (info) {
+            cryptoPriceInfo = info;
+            var price = info.prices[coin.id];
+            if (!(price > 0)) {
               resetBtn();
-              return toast("That amount is too small to convert to USDT.");
+              refreshCryptoPreview();
+              return toast("Live " + coin.symbol + " price is unavailable right now. Please try again.");
             }
-          } else {
-            coinAmount = typedAmount;
-            usdtCents = Math.round(coinAmount * price * 100);
-            if (!(usdtCents > 0)) {
-              resetBtn();
-              return toast("That amount is too small to convert to USDT.");
+            var coinAmount, usdtCents;
+            if (typingUsdt) {
+              usdtCents = Math.round(typedAmount * 100);
+              coinAmount = Number((usdtCents / 100 / price).toFixed(8));
+              if (!(usdtCents > 0) || !(coinAmount > 0)) {
+                resetBtn();
+                return toast("That amount is too small to convert to USDT.");
+              }
+            } else {
+              coinAmount = typedAmount;
+              usdtCents = Math.round(coinAmount * price * 100);
+              if (!(usdtCents > 0)) {
+                resetBtn();
+                return toast("That amount is too small to convert to USDT.");
+              }
             }
-          }
-          var requestList = read(DEPOSIT_REQUESTS_KEY, []);
-          requestList.unshift({
-            id: Date.now(), email: sellerEmail(), name: (D.currentUser() || {}).name || "Seller",
-            network: selectedNetwork.name, address: selectedNetwork.address,
-            coin: coin.symbol, coinAmount: coinAmount, coinPrice: price, amount: usdtCents,
-            inputCurrency: typingUsdt ? "USDT" : coin.symbol,
-            priceSource: info.source, priceProvider: info.provider, priceAt: info.at,
-            status: "pending", date: new Date().toISOString()
+            var requestList = read(DEPOSIT_REQUESTS_KEY, []);
+            requestList.unshift({
+              id: Date.now(), email: sellerEmail(), name: (D.currentUser() || {}).name || "Seller",
+              network: selectedNetwork.name, address: selectedNetwork.address,
+              coin: coin.symbol, coinAmount: coinAmount, coinPrice: price, amount: usdtCents,
+              inputCurrency: typingUsdt ? "USDT" : coin.symbol,
+              priceSource: info.source, priceProvider: info.provider, priceAt: info.at,
+              proofImages: proofImages,
+              status: "pending", date: new Date().toISOString()
+            });
+            write(DEPOSIT_REQUESTS_KEY, requestList);
+            toast(typingUsdt
+              ? usdt(usdtCents) + " = " + coinAmountLabel(coinAmount) + " " + coin.symbol + " to send at the live rate. Credited after company approval."
+              : coin.id === "tether"
+                ? coinAmountLabel(coinAmount) + " USDT deposited. " + usdt(usdtCents) + " will be credited after company approval."
+                : coinAmountLabel(coinAmount) + " " + coin.symbol + " = " + usdt(usdtCents) + " at the live rate. Credited after company approval.");
+            renderPanel("earnings");
           });
-          write(DEPOSIT_REQUESTS_KEY, requestList);
-          toast(typingUsdt
-            ? usdt(usdtCents) + " = " + coinAmountLabel(coinAmount) + " " + coin.symbol + " to send at the live rate. Credited after company approval."
-            : coin.id === "tether"
-              ? coinAmountLabel(coinAmount) + " USDT deposited. " + usdt(usdtCents) + " will be credited after company approval."
-              : coinAmountLabel(coinAmount) + " " + coin.symbol + " = " + usdt(usdtCents) + " at the live rate. Credited after company approval.");
-          renderPanel("earnings");
+        }).catch(function () {
+          resetBtn();
+          toast("Could not read the proof image. Please try again.");
         });
       });
     }

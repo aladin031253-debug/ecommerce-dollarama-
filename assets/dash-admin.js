@@ -27,8 +27,14 @@
   var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var ORDER_FLOW = ["placed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
 
-  function proofOfDepositHtml() {
-    return '<img src="assets/proof-of-deposit.svg" alt="Proof of deposit" style="height:32px;width:32px;vertical-align:middle;border-radius:6px;">';
+  function proofOfDepositHtml(proof) {
+    var images = [];
+    if (proof && proof.proofImages && proof.proofImages.length) images = proof.proofImages;
+    else if (proof && proof.proofImage) images = [proof.proofImage];
+    if (!images.length) return '<span class="small muted">No proof attached</span>';
+    return '<div style="display:flex;gap:.3rem;flex-wrap:wrap">' + images.map(function (src, i) {
+      return '<a href="' + esc(src) + '" target="_blank" rel="noopener" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
+    }).join("") + '</div>';
   }
 
   function productById(id) { return D.PRODUCTS.find(function (product) { return product.id === Number(id); }); }
@@ -293,7 +299,6 @@
     read("dollarama-preview-registered-users", []).filter(function (user) { return user.role === "seller"; }).forEach(function (user) {
       add(user.store || user.name, user.email, user.store || user.name);
     });
-    add("NovaTech Electronics", "seller@dollarama.com", "NovaTech Electronics");
     return list;
   }
 
@@ -483,10 +488,11 @@
       var sellers = adminSellers();
       var items = D.PRODUCTS;
       var sentOrders = state.orders.filter(function (order) { return order.sellerEmail; });
-      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Assign any item to any seller. The seller is credited after delivery.</p></div></div>' +
+      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Assign any item to a registered seller. The seller is credited after delivery.</p></div></div>' +
+        (!sellers.length ? notice("No registered sellers yet. Only registered sellers can be selected.", "warn") : "") +
         '<form id="assign-order-form" class="form-grid">' +
-          '<div class="field"><label class="label" for="assign-seller">Seller</label><select class="select" id="assign-seller">' +
-            sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") +
+          '<div class="field"><label class="label" for="assign-seller">Seller</label><select class="select" id="assign-seller"' + (!sellers.length ? " disabled" : "") + ">" +
+            (sellers.length ? sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") : '<option value="">No registered sellers</option>') +
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-item">Item</label><select class="select" id="assign-item">' +
             items.map(function (product) { return '<option value="' + product.id + '">' + esc(product.name) + " — " + money(product.price) + " (" + esc(product.store) + ")</option>"; }).join("") +
@@ -591,7 +597,7 @@
             : "";
           var creditCell = '<span class="cell-main">' + adminUsdt(request.amount) + "</span>" + (creditSub ? '<span class="cell-sub">' + creditSub + "</span>" : "");
           return '<tr><td><span class="cell-main">' + esc(request.name || request.email) + '</span><span class="cell-sub">' + esc(request.email) + "</span></td>" +
-            "<td>" + depositCell + "</td><td>" + rateCell + "</td>" + creditCell + '</td><td>' + proofOfDepositHtml() + "</td><td>" + formatDate(request.date) + "</td>" +
+            "<td>" + depositCell + "</td><td>" + rateCell + "</td>" + creditCell + '</td><td>' + proofOfDepositHtml(request) + "</td><td>" + formatDate(request.date) + "</td>" +
             "<td>" + badge(request.status, request.status === "approved" ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions">' + (request.status === "pending"
               ? '<button type="button" class="btn btn-outline btn-sm" data-deposit="' + request.id + '" data-deposit-action="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-deposit="' + request.id + '" data-deposit-action="rejected">Reject</button>'
