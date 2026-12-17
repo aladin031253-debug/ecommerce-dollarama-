@@ -424,17 +424,17 @@
       '<div class="doc-hero"><p class="eyebrow">Open your store</p><h1 class="display">Sell on DOLLARAMA</h1>' +
       "<p>Join a marketplace built around small, thoughtful stores. We handle checkout, buyer protection and support; you focus on great products.</p></div>" +
       (existing && existing.status === "rejected" ? showNotice("Your previous application wasn't approved. " + (existing.note || "You can update your details and apply again."), "warn") : "") +
-      '<div class="doc-grid" style="margin-top:1.2rem">' +
-        '<section class="doc-card"><h2>Why sell here</h2><ul><li>No listing fees, commission only on sales</li><li>Payouts after delivery, reviewed by finance</li><li>Storefront, inventory and order tools included</li><li>One support team for buyers and sellers</li></ul></section>' +
-        '<section class="doc-card"><h2>What you need</h2><ul><li>Contact details and a store name</li><li>Your country</li><li>A passport, driver&rsquo;s license or ID card (front and back)</li></ul></section>' +
-      "</div>" +
       '<form class="panel" id="seller-apply-form" style="margin-top:1rem" novalidate>' +
         '<div class="panel-head"><h2>Seller application</h2><p>All fields are required unless marked optional.</p></div>' +
         '<div class="form-grid">' +
           '<div class="field"><label class="label" for="sa-name">Full name</label><input class="input" id="sa-name" value="' + escapeHtml(existing ? existing.name : (D.currentUser() ? D.currentUser().name : "")) + '" required></div>' +
           '<div class="field"><label class="label" for="sa-email">Business email</label><input class="input" id="sa-email" type="email" value="' + escapeHtml(existing ? existing.email : (D.currentUser() ? D.currentUser().email : "")) + '" required></div>' +
           '<div class="field"><label class="label" for="sa-phone">Phone number</label><input class="input" id="sa-phone" type="tel" value="' + escapeHtml(existing ? existing.phone : "") + '" placeholder="+1 555 000 0000" required></div>' +
-          '<div class="field"><label class="label" for="sa-country">Country</label><select class="select" id="sa-country">' + Object.keys(D.SITE.countries || {}).map(function (code) {
+          '<div class="field"><label class="label" for="sa-country">Country</label><select class="select" id="sa-country">' + Object.keys(D.SITE.countries || {}).sort(function (a, b) {
+            var la = (D.SITE.countries[a] && D.SITE.countries[a].label) || a;
+            var lb = (D.SITE.countries[b] && D.SITE.countries[b].label) || b;
+            return la.localeCompare(lb);
+          }).map(function (code) {
             return '<option value="' + escapeHtml(D.SITE.countries[code].label) + '">' + escapeHtml(D.SITE.countries[code].label) + "</option>";
           }).join("") + "</select></div>" +
           '<div class="field full"><label class="label" for="sa-store">Store name</label><input class="input" id="sa-store" value="' + escapeHtml(existing ? existing.store : "") + '" maxlength="90" required></div>' +
@@ -447,7 +447,11 @@
         "</div>" +
         '<label class="small muted" style="display:flex;gap:.45rem;align-items:flex-start;margin-top:.8rem"><input type="checkbox" id="sa-agree" style="margin-top:.2rem"> I agree to the <a class="link-inline" href="seller-agreement.html">seller agreement</a> and confirm the details are accurate.</label>' +
         '<div class="pill-row" style="margin-top:.8rem;justify-content:space-between;align-items:center"><p class="small muted">Reviewed within 24 hours.</p><button class="btn btn-dark" type="submit">Submit application</button></div>' +
-      "</form>";
+      "</form>" +
+      '<div class="doc-grid" style="margin-top:1.2rem">' +
+        '<section class="doc-card"><h2>Why sell here</h2><ul><li>No listing fees, commission only on sales</li><li>Payouts after delivery, reviewed by finance</li><li>Storefront, inventory and order tools included</li><li>One support team for buyers and sellers</li></ul></section>' +
+        '<section class="doc-card"><h2>What you need</h2><ul><li>Contact details and a store name</li><li>Your country</li><li>A passport, driver&rsquo;s license or ID card (front and back)</li></ul></section>' +
+      "</div>";
 
     function setupUpload(side) {
       var input = $("#sa-doc-" + side);
