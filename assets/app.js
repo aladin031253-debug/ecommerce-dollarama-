@@ -1481,19 +1481,36 @@
       var name = escapeHtml(message.attachmentName || "Attachment");
       return '<div style="margin-top:.35rem"><a href="' + escapeHtml(src) + '" data-open-image="' + escapeHtml(src) + '" title="Open attachment"><img src="' + escapeHtml(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid rgba(0,0,0,.08);display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem;opacity:.85">' + name + "</span></div>";
     }
-    function renderChat() {
+    function renderChat(force) {
       var log = $("#live-chat-log");
       if (!log) return;
+      try {
+      var panel = document.getElementById("live-chat-panel");
+      var active = document.activeElement;
+      if (!force && panel && active && panel.contains(active)) {
+        var tag = (active.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "label") return;
+      }
+      if (!force && log.querySelector('[data-chat-seller-form]')) {
+        var draftForm = log.querySelector('[data-chat-seller-form]');
+        var hasDraft = false;
+        (draftForm.querySelectorAll('input,textarea,select') || []).forEach(function (el) {
+          if (el.type === 'checkbox') { if (el.checked) hasDraft = true; }
+          else if (el.type === 'file') { if (el.files && el.files.length) hasDraft = true; }
+          else if ((el.value || '').trim()) hasDraft = true;
+        });
+        if (hasDraft) return;
+      }
       var messages = chatMessages().filter(function (message) { return message.thread === identity.thread; });
       function sellerFormHtml(message) {
         var current = read("dollarama-preview-seller-application", null);
         var uid = "chat-sa-" + String(message.id || Date.now());
-        var countries = Object.keys((D.SITE && D.SITE.countries) || {}).sort(function (a, b) {
-          var la = ((D.SITE.countries[a] || {}).label) || a;
-          var lb = ((D.SITE.countries[b] || {}).label) || b;
+        var countries = Object.keys((SITE && SITE.countries) || {}).sort(function (a, b) {
+          var la = ((SITE.countries[a] || {}).label) || a;
+          var lb = ((SITE.countries[b] || {}).label) || b;
           return la.localeCompare(lb);
         }).map(function (code) {
-          var label = (D.SITE.countries[code] || {}).label || code;
+          var label = (SITE.countries[code] || {}).label || code;
           return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
         }).join("");
         if (current && String(current.email || "").toLowerCase() === String(identity.email || "").toLowerCase()) {
@@ -1504,14 +1521,36 @@
           '<strong>Seller application form</strong>' +
           '<p style="margin:.3rem 0 .6rem">Complete this form to apply as a seller.</p>' +
           '<form class="chat-seller-apply" data-chat-seller-form="' + escapeHtml(String(message.id)) + '" style="display:grid;gap:.45rem">' +
-            '<label class="small">Full name<input class="input" name="name" required value="' + escapeHtml((D.currentUser() && D.currentUser().name) || identity.name || "") + '"></label>' +
+            '<label class="small">Full name<input class="input" name="name" required value="' + escapeHtml((currentUser() && currentUser().name) || identity.name || "") + '"></label>' +
             '<label class="small">Business email<input class="input" name="email" type="email" required value="' + escapeHtml(identity.email || "") + '"></label>' +
             '<label class="small">Phone number<input class="input" name="phone" type="tel" required placeholder="+1 555 000 0000"></label>' +
             '<label class="small">Country<select class="select" name="country">' + countries + '</select></label>' +
             '<label class="small">Store name<input class="input" name="store" maxlength="90" required></label>' +
             '<label class="small">Verification document<select class="select" name="docType"><option>Passport</option><option>Driver\'s license</option><option>ID card</option></select></label>' +
-            '<label class="small">Front side picture<input class="input" name="front" type="file" accept="image/png,image/jpeg,image/webp" required></label>' +
-            '<label class="small">Back side picture<input class="input" name="back" type="file" accept="image/png,image/jpeg,image/webp" required></label>' +
+            '<div class="small" style="display:grid;gap:.35rem"><span>Front side picture</span>' +
+              '<div class="upload-card" data-upload-card="chat-front-' + escapeHtml(String(message.id)) + '">' +
+                '<input class="upload-input sr-only" id="chat-sa-front-' + escapeHtml(String(message.id)) + '" name="front" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="chat-sa-front-hint-' + escapeHtml(String(message.id)) + '">' +
+                '<label class="upload-drop" for="chat-sa-front-' + escapeHtml(String(message.id)) + '">' +
+                  '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
+                  '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.5 1.8-2.2 3-2.2s2.4.7 3 2.2M14.5 9.5h4M14.5 13h4"/></svg></span>' +
+                  '<span class="upload-copy"><span class="upload-title">Front side picture <span class="upload-ready">Ready</span></span><span class="upload-hint small muted" id="chat-sa-front-hint-' + escapeHtml(String(message.id)) + '">Photo page or front of the card.</span></span>' +
+                  '<span class="upload-cta" aria-hidden="true">Upload</span>' +
+                '</label>' +
+                '<button type="button" class="upload-remove" data-upload-remove="chat-front-' + escapeHtml(String(message.id)) + '" aria-label="Remove front side picture">Remove</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="small" style="display:grid;gap:.35rem"><span>Back side picture</span>' +
+              '<div class="upload-card" data-upload-card="chat-back-' + escapeHtml(String(message.id)) + '">' +
+                '<input class="upload-input sr-only" id="chat-sa-back-' + escapeHtml(String(message.id)) + '" name="back" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="chat-sa-back-hint-' + escapeHtml(String(message.id)) + '">' +
+                '<label class="upload-drop" for="chat-sa-back-' + escapeHtml(String(message.id)) + '">' +
+                  '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
+                  '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9h19"/><path d="M6 13.5h5M6 16.5h3.5M15 13.5h3M15 16.5h3"/></svg></span>' +
+                  '<span class="upload-copy"><span class="upload-title">Back side picture <span class="upload-ready">Ready</span></span><span class="upload-hint small muted" id="chat-sa-back-hint-' + escapeHtml(String(message.id)) + '">Signature page or back of the card.</span></span>' +
+                  '<span class="upload-cta" aria-hidden="true">Upload</span>' +
+                '</label>' +
+                '<button type="button" class="upload-remove" data-upload-remove="chat-back-' + escapeHtml(String(message.id)) + '" aria-label="Remove back side picture">Remove</button>' +
+              '</div>' +
+            '</div>' +
             '<label class="small" style="display:flex;gap:.4rem;align-items:flex-start"><input type="checkbox" name="agree" required style="margin-top:.2rem"><span>I agree to the seller agreement and confirm the details are accurate.</span></label>' +
             '<button class="btn btn-dark btn-sm" type="submit">Submit seller application</button>' +
           '</form>' +
@@ -1526,10 +1565,57 @@
             linkifyEscaped(escapeHtml(message.body || "")) + chatAttachmentHtml(message) +
             '<span class="chat-time">' + (message.role === "admin" ? "Support · " : "") + chatTime(message.date) + "</span></div>";
         }).join("");
+      function wireChatSellerUploads(root) {
+        $(".upload-card", root).forEach(function (card) {
+          if (card.dataset.wired === "1") return;
+          card.dataset.wired = "1";
+          var input = card.querySelector(".upload-input");
+          var thumb = card.querySelector(".upload-thumb");
+          var hint = card.querySelector(".upload-hint");
+          var removeBtn = card.querySelector(".upload-remove");
+          if (!input) return;
+          var defaultHint = hint ? hint.textContent : "";
+          function resetPreview() {
+            card.classList.remove("has-file");
+            if (thumb) thumb.removeAttribute("src");
+            if (hint) hint.textContent = defaultHint;
+            input.value = "";
+          }
+          function applyFile(file) {
+            if (!file) return resetPreview();
+            if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) { toast("Choose a JPG, PNG or WebP image."); return resetPreview(); }
+            if (file.size > 5 * 1024 * 1024) { toast("Choose an image under 5 MB."); return resetPreview(); }
+            var reader = new FileReader();
+            reader.onload = function () {
+              if (thumb) thumb.src = reader.result;
+              if (hint) hint.textContent = file.name;
+              card.classList.add("has-file");
+            };
+            reader.onerror = function () { toast("Couldn't read that image."); resetPreview(); };
+            reader.readAsDataURL(file);
+          }
+          input.addEventListener("change", function () { applyFile(input.files && input.files[0]); });
+          if (removeBtn) removeBtn.addEventListener("click", function () { resetPreview(); input.focus(); });
+          ["dragenter","dragover"].forEach(function (type) { card.addEventListener(type, function (event) { event.preventDefault(); card.classList.add("is-dragging"); }); });
+          card.addEventListener("dragleave", function (event) { if (event.relatedTarget && card.contains(event.relatedTarget)) return; card.classList.remove("is-dragging"); });
+          card.addEventListener("drop", function (event) {
+            event.preventDefault(); card.classList.remove("is-dragging");
+            var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+            if (!file) return;
+            try { var dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; } catch (e) {}
+            applyFile(file);
+          });
+        });
+      }
+      wireChatSellerUploads(log);
       log.scrollTop = log.scrollHeight;
       var badge = $("#live-chat-badge");
       var unread = messages.filter(function (message) { return message.role === "admin" && !message.readByCustomer; }).length;
       if (badge) { badge.textContent = String(unread); badge.hidden = unread === 0; }
+      } catch (e) {
+        console.error("Live chat render error", e);
+        log.innerHTML = '<div class="chat-msg">Hi! Ask about an order, a return or anything else.</div>';
+      }
     }
     function markChatRead() {
       var all = chatMessages();
@@ -1611,7 +1697,7 @@
         input.value = "";
         if (chatAttachment) { chatAttachment.value = ""; }
         if (chatAttachmentName) { chatAttachmentName.textContent = ""; chatAttachmentName.style.display = "none"; }
-        renderChat();
+        renderChat(true);
         toast("Message sent to the support inbox.");
       };
       if (hasAttachment) {
@@ -1626,7 +1712,7 @@
       var form = event.target.closest("[data-chat-seller-form]");
       if (!form) return;
       event.preventDefault();
-      var session = D.currentUser();
+      var session = currentUser();
       if (!session || !session.email) { toast("Please sign in first."); return; }
       var name = (form.querySelector('[name="name"]') || {}).value || "";
       var email = (form.querySelector('[name="email"]') || {}).value || "";
@@ -1642,7 +1728,7 @@
       phone = String(phone).trim();
       store = String(store).trim();
       if (name.length < 2) return toast("Enter your full name.");
-      if (!D.isEmail(email)) return toast("Enter a valid email address.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Enter a valid email address.");
       if (phone.length < 7) return toast("Enter a valid phone number.");
       if (store.length < 2) return toast("Enter your store name.");
       if (!frontInput || !frontInput.files || !frontInput.files[0]) return toast("Upload the front side picture.");
@@ -1685,7 +1771,7 @@
         });
         saveChatMessages(all);
         toast("Seller application submitted.");
-        renderChat();
+        renderChat(true);
       }).catch(function () {
         toast("Could not read the document images. Please try again.");
       });
