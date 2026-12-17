@@ -1457,7 +1457,7 @@
       '<div class="chat-log" id="live-chat-log" aria-live="polite"></div>' +
       '<form class="chat-form" id="live-chat-form" style="flex-wrap:wrap;align-items:flex-end">' +
         '<label class="sr-only" for="live-chat-input">Message</label>' +
-        '<textarea id="live-chat-input" class="input" rows="2" placeholder="Write a message… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 10rem"></textarea>' +
+        '<textarea id="live-chat-input" class="input" rows="2" placeholder="" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 10rem"></textarea>' +
         '<div style="display:flex;gap:.35rem;align-items:center">' +
           '<label class="btn btn-outline btn-sm" for="live-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
           '<input id="live-chat-attachment" type="file" accept="image/*" class="sr-only">' +
