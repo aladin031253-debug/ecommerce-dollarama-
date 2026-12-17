@@ -1602,6 +1602,8 @@
     }, true);
     renderHeader();
     renderFooter();
+    var homeSellerCta = document.getElementById("home-seller-cta");
+    if (homeSellerCta) homeSellerCta.style.display = currentUser() ? "" : "none";
     var bootPage = document.body.dataset.page;
     if (bootPage !== "admin" && bootPage !== "seller-dashboard") mountLiveChat();
 

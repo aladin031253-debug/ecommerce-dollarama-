@@ -581,7 +581,22 @@
             '<div class="field"><label class="label" for="crypto-amount">Amount (<span id="crypto-coin-symbol">' + esc(firstAmountSymbol) + "</span>)</label><input class=\"input\" id=\"crypto-amount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"></div>" +
             '<div class="field"><label class="label" for="crypto-usdt-value" id="crypto-usdt-label">' + esc(firstBoxLabel) + '</label><input class="input" id="crypto-usdt-value" readonly value="—" aria-describedby="crypto-rate-note"></div>' +
             '<p class="small muted full" id="crypto-rate-note" style="margin:0">Fetching live price…</p>' +
-            '<div class="field full"><label class="label" for="crypto-proof">Proof of deposit (screenshot/photo)</label><input class="input" id="crypto-proof" type="file" accept="image/*" multiple><p class="small muted" style="margin:.25rem 0 0">Attach one or more pictures of your deposit. The company will review them before approval.</p><div id="crypto-proof-preview" class="proof-preview-row" style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem"></div></div>' +
+            '<div class="field full"><p class="label" id="crypto-proof-label">Proof of deposit</p>' +
+              '<div class="upload-card" data-upload-card="crypto-proof">' +
+                '<input class="upload-input sr-only" id="crypto-proof" type="file" accept="image/*" multiple aria-describedby="crypto-proof-hint">' +
+                '<label class="upload-drop" for="crypto-proof">' +
+                  '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
+                  '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" width="34" height="34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><path d="M21 16l-4.8-4.8a1 1 0 00-1.4 0L5 21"/></svg></span>' +
+                  '<span class="upload-copy">' +
+                    '<span class="upload-title">Payment proof <span class="upload-ready">' + icon("check", 10) + ' Ready</span></span>' +
+                    '<span class="upload-hint small muted" id="crypto-proof-hint">Upload a screenshot or photo of your deposit. The company will review it before approval.</span>' +
+                  '</span>' +
+                  '<span class="upload-cta" aria-hidden="true">Upload ' + icon("arrow", 12) + '</span>' +
+                '</label>' +
+                '<button type="button" class="upload-remove" data-upload-remove="crypto-proof" aria-label="Remove proof of deposit">' + icon("close", 12) + ' Remove</button>' +
+              '</div>' +
+              '<div id="crypto-proof-preview" class="proof-preview-row" style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem"></div>' +
+            '</div>' +
             '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" id="crypto-submit">Submit deposit request</button></div>' +
           "</form>" +
           '<p class="small muted" style="margin-top:.4rem">' + usdt(pendingDepositTotal) + " in deposit requests is waiting for company approval.</p>" +
@@ -914,13 +929,32 @@
       });
       var cryptoProofInput = $("#crypto-proof");
       var cryptoProofPreview = $("#crypto-proof-preview");
+      var cryptoProofCard = document.querySelector('[data-upload-card="crypto-proof"]');
       if (cryptoProofInput && cryptoProofPreview) {
-        cryptoProofInput.addEventListener("change", function () {
+        var resetCryptoProof = function (silent) {
           cryptoProofPreview.innerHTML = "";
-          var files = Array.prototype.slice.call(cryptoProofInput.files || []).slice(0, 4);
-          files.forEach(function (file) {
-            if (!/^image\//.test(file.type)) return;
+          if (cryptoProofCard) {
+            cryptoProofCard.classList.remove("has-file");
+            var hint = cryptoProofCard.querySelector(".upload-hint");
+            var thumb = cryptoProofCard.querySelector(".upload-thumb");
+            if (thumb) thumb.removeAttribute("src");
+            if (hint) hint.textContent = "Upload a screenshot or photo of your deposit. The company will review it before approval.";
+          }
+          if (!silent) cryptoProofInput.value = "";
+        };
+        var applyCryptoProof = function (files) {
+          cryptoProofPreview.innerHTML = "";
+          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
+          if (!list.length) return resetCryptoProof(false);
+          list.forEach(function (file, index) {
             var url = URL.createObjectURL(file);
+            if (index === 0 && cryptoProofCard) {
+              var thumb = cryptoProofCard.querySelector(".upload-thumb");
+              var hint = cryptoProofCard.querySelector(".upload-hint");
+              if (thumb) thumb.src = url;
+              if (hint) hint.textContent = file.name + (list.length > 1 ? " +" + (list.length - 1) + " more" : "");
+              cryptoProofCard.classList.add("has-file");
+            }
             var img = document.createElement("img");
             img.src = url;
             img.alt = "Deposit proof preview";
@@ -931,7 +965,31 @@
             img.style.border = "1px solid #e5ddd0";
             cryptoProofPreview.appendChild(img);
           });
-        });
+        };
+        cryptoProofInput.addEventListener("change", function () { applyCryptoProof(cryptoProofInput.files); });
+        if (cryptoProofCard) {
+          var removeBtn = cryptoProofCard.querySelector('[data-upload-remove="crypto-proof"]');
+          if (removeBtn) removeBtn.addEventListener("click", function () { resetCryptoProof(false); cryptoProofInput.focus(); });
+          ["dragenter", "dragover"].forEach(function (type) {
+            cryptoProofCard.addEventListener(type, function (event) { event.preventDefault(); cryptoProofCard.classList.add("is-dragging"); });
+          });
+          cryptoProofCard.addEventListener("dragleave", function (event) {
+            if (event.relatedTarget && cryptoProofCard.contains(event.relatedTarget)) return;
+            cryptoProofCard.classList.remove("is-dragging");
+          });
+          cryptoProofCard.addEventListener("drop", function (event) {
+            event.preventDefault();
+            cryptoProofCard.classList.remove("is-dragging");
+            var files = event.dataTransfer && event.dataTransfer.files;
+            if (!files || !files.length) return;
+            try {
+              var transfer = new DataTransfer();
+              Array.prototype.slice.call(files).slice(0, 4).forEach(function (file) { transfer.items.add(file); });
+              cryptoProofInput.files = transfer.files;
+            } catch (e) { /* fallback: preview only; submit will read from input if available */ }
+            applyCryptoProof(cryptoProofInput.files && cryptoProofInput.files.length ? cryptoProofInput.files : files);
+          });
+        }
       }
       var cryptoForm = $("#crypto-form");
       if (cryptoForm) cryptoForm.addEventListener("submit", function (event) {
