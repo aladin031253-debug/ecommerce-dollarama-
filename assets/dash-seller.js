@@ -366,9 +366,7 @@
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"], ["analytics", "Sales analytics", "chart"]] },
     { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"]] },
-    { title: "Customers", items: [["reviews", "Reviews", "star"], ["messages", "Messages", "message"], ["returns", "Return requests", "refresh"]] },
-    { title: "Store", items: [["storefront", "My storefront", "store"], ["settings", "Store settings", "settings"], ["coupons", "Coupons", "tag"]] },
-    { title: "Help", items: [["support", "Seller support", "help"], ["notifications", "Notifications", "bell"]] }
+    { title: "Store", items: [["settings", "Store settings", "settings"]] }
   ];
   var TITLES = {};
   GROUPS.forEach(function (group) { group.items.forEach(function (item) { TITLES[item[0]] = item[1]; }); });
