@@ -1485,8 +1485,43 @@
       var log = $("#live-chat-log");
       if (!log) return;
       var messages = chatMessages().filter(function (message) { return message.thread === identity.thread; });
+      function sellerFormHtml(message) {
+        var current = read("dollarama-preview-seller-application", null);
+        var uid = "chat-sa-" + String(message.id || Date.now());
+        var countries = Object.keys((D.SITE && D.SITE.countries) || {}).sort(function (a, b) {
+          var la = ((D.SITE.countries[a] || {}).label) || a;
+          var lb = ((D.SITE.countries[b] || {}).label) || b;
+          return la.localeCompare(lb);
+        }).map(function (code) {
+          var label = (D.SITE.countries[code] || {}).label || code;
+          return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
+        }).join("");
+        if (current && String(current.email || "").toLowerCase() === String(identity.email || "").toLowerCase()) {
+          var status = escapeHtml(current.status || "pending");
+          return '<div class="chat-msg"><strong>Seller application form</strong><p style="margin:.35rem 0 0">Application status for <b>' + escapeHtml(current.store || "your store") + '</b>: <b>' + status + '</b>.</p><p style="margin:.25rem 0 0">You can also open the full page: <a href="seller-apply.html" style="text-decoration:underline">seller-apply.html</a></p></div>';
+        }
+        return '<div class="chat-msg" style="max-width:100%">' +
+          '<strong>Seller application form</strong>' +
+          '<p style="margin:.3rem 0 .6rem">Complete this form to apply as a seller.</p>' +
+          '<form class="chat-seller-apply" data-chat-seller-form="' + escapeHtml(String(message.id)) + '" style="display:grid;gap:.45rem">' +
+            '<label class="small">Full name<input class="input" name="name" required value="' + escapeHtml((D.currentUser() && D.currentUser().name) || identity.name || "") + '"></label>' +
+            '<label class="small">Business email<input class="input" name="email" type="email" required value="' + escapeHtml(identity.email || "") + '"></label>' +
+            '<label class="small">Phone number<input class="input" name="phone" type="tel" required placeholder="+1 555 000 0000"></label>' +
+            '<label class="small">Country<select class="select" name="country">' + countries + '</select></label>' +
+            '<label class="small">Store name<input class="input" name="store" maxlength="90" required></label>' +
+            '<label class="small">Verification document<select class="select" name="docType"><option>Passport</option><option>Driver\'s license</option><option>ID card</option></select></label>' +
+            '<label class="small">Front side picture<input class="input" name="front" type="file" accept="image/png,image/jpeg,image/webp" required></label>' +
+            '<label class="small">Back side picture<input class="input" name="back" type="file" accept="image/png,image/jpeg,image/webp" required></label>' +
+            '<label class="small" style="display:flex;gap:.4rem;align-items:flex-start"><input type="checkbox" name="agree" required style="margin-top:.2rem"><span>I agree to the seller agreement and confirm the details are accurate.</span></label>' +
+            '<button class="btn btn-dark btn-sm" type="submit">Submit seller application</button>' +
+          '</form>' +
+        '</div>';
+      }
       log.innerHTML = '<div class="chat-msg">Hi' + (identity.name ? " " + escapeHtml(String(identity.name).split(" ")[0]) : "") + "! Ask about an order, a return or anything else. The company can reply from the customer service inbox.</div>" +
         messages.map(function (message) {
+          if (message.type === "seller_application_form") {
+            return sellerFormHtml(message);
+          }
           return '<div class="chat-msg ' + (message.role === "customer" ? "me" : message.role === "system" ? "system" : "") + '">' +
             linkifyEscaped(escapeHtml(message.body || "")) + chatAttachmentHtml(message) +
             '<span class="chat-time">' + (message.role === "admin" ? "Support · " : "") + chatTime(message.date) + "</span></div>";
@@ -1587,6 +1622,75 @@
     });
     renderChat();
     if (chatTimer) clearInterval(chatTimer);
+    document.addEventListener("submit", function (event) {
+      var form = event.target.closest("[data-chat-seller-form]");
+      if (!form) return;
+      event.preventDefault();
+      var session = D.currentUser();
+      if (!session || !session.email) { toast("Please sign in first."); return; }
+      var name = (form.querySelector('[name="name"]') || {}).value || "";
+      var email = (form.querySelector('[name="email"]') || {}).value || "";
+      var phone = (form.querySelector('[name="phone"]') || {}).value || "";
+      var country = (form.querySelector('[name="country"]') || {}).value || "";
+      var store = (form.querySelector('[name="store"]') || {}).value || "";
+      var docType = (form.querySelector('[name="docType"]') || {}).value || "Passport";
+      var frontInput = form.querySelector('[name="front"]');
+      var backInput = form.querySelector('[name="back"]');
+      var agree = form.querySelector('[name="agree"]');
+      name = String(name).trim();
+      email = String(email).trim().toLowerCase();
+      phone = String(phone).trim();
+      store = String(store).trim();
+      if (name.length < 2) return toast("Enter your full name.");
+      if (!D.isEmail(email)) return toast("Enter a valid email address.");
+      if (phone.length < 7) return toast("Enter a valid phone number.");
+      if (store.length < 2) return toast("Enter your store name.");
+      if (!frontInput || !frontInput.files || !frontInput.files[0]) return toast("Upload the front side picture.");
+      if (!backInput || !backInput.files || !backInput.files[0]) return toast("Upload the back side picture.");
+      if (!agree || !agree.checked) return toast("Please agree to the seller agreement.");
+      var frontFile = frontInput.files[0];
+      var backFile = backInput.files[0];
+      function readAsData(file) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onerror = function () { reject(new Error("read")); };
+          reader.onload = function () { resolve(String(reader.result || "")); };
+          reader.readAsDataURL(file);
+        });
+      }
+      Promise.all([readAsData(frontFile), readAsData(backFile)]).then(function (results) {
+        var application = {
+          name: name, email: email, phone: phone, country: country, store: store,
+          documents: [frontFile.name, backFile.name],
+          verification: { type: docType, front: frontFile.name, back: backFile.name, frontData: results[0], backData: results[1] },
+          status: "pending", date: new Date().toISOString(), note: ""
+        };
+        write("dollarama-preview-seller-application", application);
+        var reg = read("dollarama-preview-registered-users", []);
+        reg = reg.map(function (entry) {
+          if (String(entry.email || "").toLowerCase() !== email) return entry;
+          return Object.assign({}, entry, { name: name, phone: phone, country: country, store: store, sellerApplicationStatus: "pending" });
+        });
+        write("dollarama-preview-registered-users", reg);
+        var all = chatMessages();
+        all.push({
+          id: Date.now(), thread: identity.thread, name: identity.name, email: identity.email,
+          role: "customer", body: "I submitted the seller application form.", date: new Date().toISOString(),
+          readByCustomer: true, readByAdmin: false
+        });
+        all.push({
+          id: Date.now() + 1, thread: identity.thread, name: "Support", email: "",
+          role: "admin", body: "Thank you! Your seller application has been received and is pending review.", date: new Date().toISOString(),
+          readByCustomer: false, readByAdmin: true
+        });
+        saveChatMessages(all);
+        toast("Seller application submitted.");
+        renderChat();
+      }).catch(function () {
+        toast("Could not read the document images. Please try again.");
+      });
+    });
+
     chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 3000);
   }
 

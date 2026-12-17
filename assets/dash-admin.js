@@ -819,6 +819,9 @@
               '<div class="chat-log" id="admin-chat-log" style="min-height:24rem">' + conversation.map(function (message) {
                 var attach = (message.attachment || message.image) ? '<div style="margin-top:.35rem"><a href="' + esc(message.attachment || message.image) + '" data-open-image="' + esc(message.attachment || message.image) + '" title="Open attachment"><img src="' + esc(message.attachment || message.image) + '" alt="' + esc(message.attachmentName || "Attachment") + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem">' + esc(message.attachmentName || "Attachment") + '</span></div>' : '';
                 var bodyHtml = String(esc(message.body || "")).replace(/(https?:\/\/[^\s<]+)/g, function (url) { return '<a href="' + url + '" target="_blank" rel="noopener" style="text-decoration:underline;word-break:break-all">' + url + '</a>'; });
+                if (message.type === "seller_application_form") {
+                  bodyHtml = '<strong>Seller application form</strong><p style="margin:.3rem 0 0">Seller application form was sent to this customer in chat.</p>';
+                }
                 return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + bodyHtml + attach +
                   '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + "</span></div>";
               }).join("") + "</div>" +
@@ -1619,11 +1622,11 @@
         if (!activeChatThread) return toast("Select a conversation first.");
         var all = read(LIVE_CHAT_KEY, []);
         var first = all.find(function (message) { return message.thread === activeChatThread; });
-        var link = new URL("seller-apply.html", location.href).href;
         all.push({
           id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
           email: first ? first.email : "", role: "admin",
-          body: "Hello! Here is the seller application form:\n" + link + "\n\nPlease complete the form and submit it. Our team will review your application.",
+          body: "Seller application form",
+          type: "seller_application_form",
           attachment: "", attachmentName: "",
           date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
         });
