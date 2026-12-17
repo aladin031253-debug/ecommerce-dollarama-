@@ -365,7 +365,7 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"], ["analytics", "Sales analytics", "chart"]] },
-    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"]] },
+    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"], ["loans", "Loans", "wallet"]] },
     { title: "Store", items: [["settings", "Store settings", "settings"]] }
   ];
   var TITLES = {};
@@ -641,6 +641,28 @@
         "</div>";
     }
 
+    if (id === "loans") {
+      var session = D.currentUser ? D.currentUser() : read(D.keys.user, null);
+      var email = String((session && session.email) || "").toLowerCase();
+      var allLoans = read(LOANS_KEY, []);
+      var myLoans = allLoans.filter(function (loan) { return String(loan.email || "").toLowerCase() === email; }).sort(function(a,b){ return new Date(b.date||0)-new Date(a.date||0); });
+      var pendingLoan = myLoans.find(function (loan) { return loan.status === "pending" || loan.status === "approved"; });
+      return '<div class="panel"><div class="panel-head"><div><h2>Loans</h2><p>Request a business loan from the company. Admin reviews and updates status.</p></div></div>' +
+        (pendingLoan ? notice("You have a " + esc(pendingLoan.status) + " loan request. You can submit a new request after it is completed or rejected.", "warn") : "") +
+        '<form id="seller-loan-form" class="form-grid" style="margin-top:.6rem">' +
+          '<div class="field"><label class="label" for="loan-amount">Loan amount (USDT)</label><input class="input" id="loan-amount" type="number" min="10" step="0.01" required placeholder="100.00"></div>' +
+          '<div class="field"><label class="label" for="loan-term">Repayment term</label><select class="select" id="loan-term"><option value="30 days">30 days</option><option value="60 days">60 days</option><option value="90 days">90 days</option><option value="6 months">6 months</option></select></div>' +
+          '<div class="field full"><label class="label" for="loan-reason">Reason / note</label><textarea class="input" id="loan-reason" rows="3" maxlength="300" placeholder="What will this loan be used for?" required></textarea></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Submit loan request</button></div>' +
+        '</form></div>' +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>My loan requests</h2><p>' + myLoans.length + ' total</p></div>' +
+        (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Amount</th><th>Term</th><th>Status</th><th>Note</th></tr></thead><tbody>' +
+          myLoans.map(function (loan) {
+            return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loan.status === "approved" ? "badge-green" : loan.status === "rejected" ? "badge-red" : loan.status === "paid" ? "badge-green" : "badge-yellow") + '</td><td>' + esc(loan.reason || "") + (loan.adminNote ? '<div class="small muted">Admin: ' + esc(loan.adminNote) + '</div>' : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
+        '</div>';
+    }
+
     if (id === "reviews") {
       var ids = catalogIds();
       var reviews = (window.REVIEWS || []).filter(function (review) { return ids.indexOf(review.productId) !== -1; })
@@ -652,6 +674,33 @@
             '<span class="stars" style="margin-left:auto" aria-hidden="true">' + D.stars(review.rating) + "</span></div>" +
             '<p class="review-title">' + esc(review.title || "") + '</p><p class="review-body">' + esc(review.body) + '</p><p class="small muted">' + esc(product ? product.name : "") + "</p></article>";
         }).join("") : '<div class="empty-mini">No reviews yet. Deliver great orders and ask happy customers to review.</div>') + "</div>";
+    }
+
+    if (id === "loans") {
+      var loanForm = $("#seller-loan-form");
+      if (loanForm) loanForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var session = D.currentUser ? D.currentUser() : read(D.keys.user, null);
+        var email = String((session && session.email) || "").toLowerCase();
+        if (!email) return toast("Please sign in.");
+        var amount = Number($("#loan-amount").value);
+        var term = $("#loan-term").value;
+        var reason = $("#loan-reason").value.trim();
+        if (!(amount >= 10)) return toast("Enter a loan amount of at least 10 USDT.");
+        if (reason.length < 5) return toast("Please add a short reason.");
+        var all = read(LOANS_KEY, []);
+        var hasOpen = all.some(function (loan) { return String(loan.email||"").toLowerCase() === email && (loan.status === "pending" || loan.status === "approved"); });
+        if (hasOpen) return toast("You already have an active loan request.");
+        all.unshift({
+          id: Date.now(), date: new Date().toISOString(), email: email,
+          sellerName: ((session && session.name) || storeProfile().name || "Seller"),
+          store: storeProfile().name || "",
+          amount: amount, term: term, reason: reason, status: "pending", adminNote: ""
+        });
+        write(LOANS_KEY, all);
+        toast("Loan request submitted.");
+        renderPanel("loans");
+      });
     }
 
     if (id === "messages") {

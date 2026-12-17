@@ -369,7 +369,7 @@
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
     { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["sendorder", "Send order", "send"], ["deliverall", "Deliver all & fees", "check-circle"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
-    { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["balances", "Balance adjuster", "chart"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
+    { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["loans", "Loan requests", "wallet"], ["balances", "Balance adjuster", "chart"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
     { title: "Content", items: [["categories", "Categories", "grid"]] },
     { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
     { title: "System", items: [["settings", "Settings", "settings"], ["audit", "Audit logs", "list"]] }
@@ -845,6 +845,21 @@
       "</div>";
     }
 
+    if (id === "loans") {
+      var loans = newestFirst(read("dollarama-preview-loans", []));
+      var pending = loans.filter(function (loan) { return loan.status === "pending"; }).length;
+      return '<div class="panel"><div class="panel-head"><div><h2>Loan requests</h2><p>Seller loan requests. Approve, reject, or mark as paid.</p></div><span class="badge badge-yellow">' + pending + ' pending</span></div>' +
+        (loans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Seller</th><th>Amount</th><th>Term</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          loans.map(function (loan) {
+            return '<tr><td>' + formatDate(loan.date) + '</td><td><span class="cell-main">' + esc(loan.sellerName || loan.store || "Seller") + '</span><span class="cell-sub">' + esc(loan.email || "") + '</span></td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + esc(loan.term || "—") + '</td><td>' + esc(loan.reason || "") + (loan.adminNote ? '<div class="small muted">Admin: ' + esc(loan.adminNote) + '</div>' : '') + '</td><td>' + badge(loan.status || "pending", loan.status === "approved" ? "badge-green" : loan.status === "rejected" ? "badge-red" : loan.status === "paid" ? "badge-green" : "badge-yellow") + '</td>' +
+              '<td><div class="table-actions">' +
+                (loan.status === "pending" ? '<button class="btn btn-outline btn-sm" data-loan-action="approved" data-loan-id="' + esc(String(loan.id)) + '">Approve</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
+                (loan.status === "approved" ? '<button class="btn btn-outline btn-sm" data-loan-action="paid" data-loan-id="' + esc(String(loan.id)) + '">Mark paid</button>' : '') +
+              '</div></td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
+        '</div>';
+    }
+
     return '<div class="panel"><div class="empty-mini">This section is not available.</div></div>';
   }
 
@@ -1014,6 +1029,18 @@
     // password
     var changePasswordBtn = $("#change-admin-password");
     if (changePasswordBtn) changePasswordBtn.addEventListener("click", async function () { var cur = $("#admin-current-password"); var next = $("#admin-new-password"); var conf = $("#admin-confirm-password"); if (!cur || !next || !conf) return; if (!next.value || next.value.length < 6) return toast("Password must be at least 6 characters."); if (next.value !== conf.value) return toast("Passwords do not match."); var curHash = await sha256Hex(cur.value); if (curHash !== adminGateHash()) return toast("Current password is incorrect."); var newHash = await sha256Hex(next.value); write(PASSWORD_KEY, newHash); log("Password changed", "admin"); toast("Password updated."); cur.value = next.value = conf.value = ""; });
+
+    $$("#admin-panel [data-loan-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var loanId = btn.getAttribute("data-loan-id");
+        var action = btn.getAttribute("data-loan-action");
+        var loans = read("dollarama-preview-loans", []);
+        loans = loans.map(function (loan) { if (String(loan.id) !== String(loanId)) return loan; return Object.assign({}, loan, { status: action, updatedAt: new Date().toISOString() }); });
+        write("dollarama-preview-loans", loans);
+        toast("Loan " + action + ".");
+        renderPanel("loans");
+      });
+    });
 
     if (id === "livechat") {
       var showThreadNow = chatMobileShowThread || window.innerWidth > 760;
@@ -1259,6 +1286,17 @@
         '<div id="admin-panel"></div></div></div>' + adminBottomNav(id);
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
+    $(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
+      a.addEventListener("click", function (event) {
+        event.preventDefault();
+        var next = a.getAttribute("data-admin-bottom");
+        if (!next || !TITLES[next]) return;
+        location.hash = "#" + next;
+        var heading = $(".dash-head h1");
+        if (heading) heading.textContent = TITLES[next];
+        renderPanel(next);
+      });
+    });
     var liveAdminRefresh = function () {
       var active = document.activeElement;
       var mount = $("#admin-panel");
