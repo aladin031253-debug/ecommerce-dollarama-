@@ -830,14 +830,14 @@
                 return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + bodyHtml + attach +
                   '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + ' <button type="button" class="chat-msg-delete" data-delete-chat-msg="' + esc(String(message.id)) + '" aria-label="Delete message" title="Delete message" style="background:none;border:0;color:inherit;cursor:pointer;padding:0 0 0 .35rem;font:inherit;opacity:.75">Delete</button></span></div>';
               }).join("") + "</div>" +
-              '<form class="chat-form" id="admin-chat-form" style="flex-wrap:wrap;align-items:flex-end">' +
+              '<form class="chat-form" id="admin-chat-form" style="flex-wrap:wrap;align-items:flex-end;gap:.4rem">' +
                 '<label class="sr-only" for="admin-chat-input">Reply</label>' +
-                '<textarea id="admin-chat-input" class="input" rows="2" placeholder="" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
-                '<div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap">' +
-                  '<label class="btn btn-outline btn-sm" for="admin-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
+                '<div style="display:flex;gap:.35rem;align-items:flex-end;width:100%">' +
+                  '<textarea id="admin-chat-input" class="input" rows="2" placeholder="" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 auto"></textarea>' +
+                  '<label class="btn btn-outline btn-sm" for="admin-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1;flex:0 0 auto" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
                   '<input id="admin-chat-attachment" type="file" accept="image/*" class="sr-only">' +
-                  '<button type="button" class="btn btn-outline btn-sm" id="admin-chat-send-seller-form" style="padding:.45rem .6rem;line-height:1" title="Send seller application form" aria-label="Send seller application form"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h4"/></svg></button>' +
-                  '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
+                  '<button type="button" class="btn btn-outline btn-sm" id="admin-chat-send-seller-form" style="padding:.45rem .6rem;line-height:1;flex:0 0 auto" title="Send seller application form" aria-label="Send seller application form"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h4"/></svg></button>' +
+                  '<button class="btn btn-dark btn-sm" type="submit" style="flex:0 0 auto">Send</button>' +
                 '</div>' +
                 '<div id="admin-chat-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
               '</form></div></div>'
