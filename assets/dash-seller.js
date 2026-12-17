@@ -649,34 +649,26 @@
       var myLoans = allLoans.filter(function (loan) { return String(loan.email || "").toLowerCase() === email; }).sort(function(a,b){ return new Date(b.date||0)-new Date(a.date||0); });
       var activeLoan = myLoans.find(function (loan) { return ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
       function loanBadgeTone(status){ return status === "approved" || status === "disbursed" || status === "repaid" ? "badge-green" : status === "rejected" ? "badge-red" : "badge-yellow"; }
+      // Check if user has an active (pending/approved/disbursed) loan
+      var hasActiveLoan = !!activeLoan;
       return '<div class="panel"><div class="panel-head"><div><h2>Loans</h2><p>Request a business loan from the company. Fill in the details below so admin can review and give the loan.</p></div></div>' +
-        notice("Loan requests are reviewed by the company. Provide accurate business details and a payout wallet/method for disbursement.", "") +
-        (activeLoan ? notice("You already have an active loan request (" + esc(activeLoan.status) + "). You can submit a new request after it is rejected or repaid.", "warn") : "") +
+        notice("Loan requests are reviewed by the company. Provide accurate business details.", "") +
+        (activeLoan ? notice("You already have an active loan request (" + esc(activeLoan.status) + "). You cannot request withdrawals until admin marks your loan as completed in the admin section.", "warn") : "") +
         '<form id="seller-loan-form" class="form-grid" style="margin-top:.6rem">' +
           '<div class="field"><label class="label" for="loan-amount">Requested loan amount (USDT)</label><input class="input" id="loan-amount" type="number" min="10" step="0.01" required placeholder="500.00"></div>' +
-          '<div class="field"><label class="label" for="loan-term">Repayment term</label><select class="select" id="loan-term"><option value="30 days">30 days</option><option value="60 days">60 days</option><option value="90 days">90 days</option><option value="6 months">6 months</option><option value="12 months">12 months</option></select></div>' +
-          '<div class="field"><label class="label" for="loan-purpose">Loan purpose</label><select class="select" id="loan-purpose"><option value="Inventory purchase">Inventory purchase</option><option value="Store operations">Store operations</option><option value="Marketing">Marketing</option><option value="Shipping/logistics">Shipping/logistics</option><option value="Other">Other</option></select></div>' +
-          '<div class="field"><label class="label" for="loan-revenue">Estimated monthly revenue (USDT)</label><input class="input" id="loan-revenue" type="number" min="0" step="0.01" required placeholder="1000.00"></div>' +
-          '<div class="field"><label class="label" for="loan-payout-method">Preferred disbursement method</label><select class="select" id="loan-payout-method"><option value="USDT wallet">USDT wallet</option><option value="Bank transfer">Bank transfer</option><option value="Account balance">Account balance</option></select></div>' +
-          '<div class="field"><label class="label" for="loan-payout-details">Payout details (wallet/address/account)</label><input class="input" id="loan-payout-details" maxlength="180" required placeholder="Wallet address or account details"></div>' +
-          '<div class="field full"><label class="label" for="loan-reason">Business reason / details</label><textarea class="input" id="loan-reason" rows="3" maxlength="400" placeholder="Explain what the loan will be used for and how you will repay it." required></textarea></div>' +
-          '<label class="small" style="display:flex;gap:.45rem;align-items:flex-start"><input type="checkbox" id="loan-agree" required style="margin-top:.2rem"><span>I confirm the information is accurate and I agree to repay the loan under the terms set by the company.</span></label>' +
+          '<div class="field"><label class="label" for="loan-term">Repayment term</label><select class="select" id="loan-term"><option value="7 days">7 days</option><option value="14 days">14 days</option><option value="20 days">20 days</option></select></div>' +
+          '<label class="small" style="display:flex;gap:.45rem;align-items:flex-start"><input type="checkbox" id="loan-agree" required style="margin-top:.2rem"><span>I confirm the information is accurate and I agree to repay the loan under the terms set by the company. Withdrawals are not possible until admin marks the loan as completed.</span></label>' +
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (activeLoan ? ' disabled' : '') + '>Submit loan request</button></div>' +
         '</form></div>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>My loan requests</h2><p>' + myLoans.length + ' total</p></div>' +
+          (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' :
         (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' +
           myLoans.map(function (loan) {
             var approved = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
-            var details = '<div><strong>' + esc(loan.purpose || "Loan request") + '</strong></div>' +
-              '<div class="small muted">' + esc(loan.reason || "") + '</div>' +
-              '<div class="small muted">Payout: ' + esc(loan.payoutMethod || "—") + (loan.payoutDetails ? " · " + esc(loan.payoutDetails) : "") + '</div>' +
-              (loan.monthlyRevenue ? '<div class="small muted">Monthly revenue: ' + money(Math.round(Number(loan.monthlyRevenue||0)*100)) + '</div>' : '') +
-              (loan.interestRate ? '<div class="small muted">Interest/fee: ' + esc(String(loan.interestRate)) + '%</div>' : '') +
-              (loan.dueDate ? '<div class="small muted">Due date: ' + esc(loan.dueDate) + '</div>' : '') +
-              (loan.adminNote ? '<div class="small muted">Admin note: ' + esc(loan.adminNote) + '</div>' : '');
+            var details = '<div><strong>' + esc(loan.term || "Loan request") + '</strong></div>' +
+              '<div class="small muted">Status: ' + esc(loan.status || "pending") + '</div>';
             return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
-        '</div>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>' +
     }
 
     if (id === "reviews") {
