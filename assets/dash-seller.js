@@ -659,12 +659,25 @@
       var hasActiveLoan = !!activeLoan;
       return '<div class="panel"><div class="panel-head"><div><h2>Loans</h2><p>Request a business loan from the company. Fill in the details below so admin can review and give the loan.</p></div></div>' +
         notice("Loan requests are reviewed by the company. Provide accurate business details.", "") +
+        '<div class="notice" style="margin-top:.6rem"><span class="notice-icon">%</span><div class="notice-text"><strong>Interest / fee</strong><p>' + ((activeLoan && activeLoan.interestRate !== "" && activeLoan.interestRate != null) ? ('Current loan interest/fee: ' + esc(String(activeLoan.interestRate)) + '%. ' + (activeLoan.dueDate ? ('Due: ' + esc(String(activeLoan.dueDate)) + '. ') : '') + 'Set/adjusted by company admin.') : 'Interest/fee is set by the company admin during approval. You will see it here after review.') + '</p></div></div>' +
         (activeLoan ? notice("You already have an active loan request (" + esc(activeLoan.status) + "). Withdrawals are not possible until your loan is cleared by the company.", "warn") : "") +
         '<form id="seller-loan-form" class="form-grid" style="margin-top:.6rem">' +
           '<div class="field"><label class="label" for="loan-amount">Requested loan amount (USDT)</label><input class="input" id="loan-amount" type="number" min="10" step="0.01" required placeholder="500.00"></div>' +
           '<div class="field"><label class="label" for="loan-term">Repayment term</label><select class="select" id="loan-term"><option value="7 days">7 days</option><option value="14 days">14 days</option><option value="20 days">20 days</option></select></div>' +
-          '<div class="field full"><label class="label" for="loan-proof">Proof of income (picture)</label>' +
-            '<input class="input" id="loan-proof" type="file" accept="image/*" multiple style="padding:.55rem">' +
+          '<div class="field full"><p class="label" id="loan-proof-label">Proof of income (picture)</p>' +
+            '<div class="upload-card" data-upload-card="loan-proof">' +
+              '<input class="upload-input sr-only" id="loan-proof" type="file" accept="image/*" multiple aria-describedby="loan-proof-hint">' +
+              '<label class="upload-drop" for="loan-proof">' +
+                '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
+                '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" width="34" height="34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><path d="M21 16l-4.8-4.8a1 1 0 00-1.4 0L5 21"/></svg></span>' +
+                '<span class="upload-copy">' +
+                  '<span class="upload-title">Proof of income <span class="upload-ready">' + icon("check", 10) + ' Ready</span></span>' +
+                  '<span class="upload-hint small muted" id="loan-proof-hint">Upload a screenshot or photo of your income proof. The company will review it.</span>' +
+                '</span>' +
+                '<span class="upload-cta" aria-hidden="true">Upload ' + icon("arrow", 12) + '</span>' +
+              '</label>' +
+              '<button type="button" class="upload-remove" data-upload-remove="loan-proof" aria-label="Remove proof of income">' + icon("close", 12) + ' Remove</button>' +
+            '</div>' +
             '<p class="small muted" id="loan-proof-status" style="margin-top:.35rem">No picture selected yet.</p>' +
             '<div id="loan-proof-preview" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.45rem"></div>' +
           '</div>' +
@@ -672,7 +685,7 @@
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (activeLoan ? ' disabled' : '') + '>Submit loan request</button></div>' +
         '</form></div>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>My loan requests</h2><p>' + myLoans.length + ' total</p></div>' +
-          (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' +
+          (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Interest/fee</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' +
             myLoans.map(function (loan) {
               var approved = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
               var proofImages = loan.proofImages || [];
@@ -687,8 +700,12 @@
                 proofHtml += '</div>';
               }
               var details = '<div><strong>' + esc(loan.term || "Loan request") + '</strong></div>' +
-                '<div class="small muted">Status: ' + esc(loan.status || "pending") + '</div>' + proofHtml;
-              return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
+                '<div class="small muted">Status: ' + esc(loan.status || "pending") + '</div>' +
+                ((loan.interestRate !== "" && loan.interestRate != null) ? '<div class="small muted">Interest/fee: ' + esc(String(loan.interestRate)) + '%</div>' : '<div class="small muted">Interest/fee: set by company</div>') +
+                (loan.dueDate ? '<div class="small muted">Due: ' + esc(String(loan.dueDate)) + '</div>' : '') +
+                (loan.adminNote ? '<div class="small muted">Note: ' + esc(String(loan.adminNote)) + '</div>' : '') +
+                proofHtml;
+              return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + ((loan.interestRate !== "" && loan.interestRate != null) ? esc(String(loan.interestRate)) + '%' : '—') + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
             }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet. After you submit, your request will appear here and in the admin Loan requests section (same browser/device).</div>');
     }
 
@@ -1347,9 +1364,22 @@
       var loanProofInput = $("#loan-proof");
       var loanProofPreview = $("#loan-proof-preview");
       var loanProofStatus = $("#loan-proof-status");
+      var loanProofCard = document.querySelector('[data-upload-card="loan-proof"]');
       var loanProofData = [];
 
-      function showLoanProof(items) {
+      function resetLoanProofUI() {
+        if (loanProofPreview) loanProofPreview.innerHTML = "";
+        if (loanProofCard) {
+          loanProofCard.classList.remove("has-file");
+          var thumb = loanProofCard.querySelector(".upload-thumb");
+          var hint = loanProofCard.querySelector(".upload-hint");
+          if (thumb) thumb.removeAttribute("src");
+          if (hint) hint.textContent = "Upload a screenshot or photo of your income proof. The company will review it.";
+        }
+        if (loanProofStatus) loanProofStatus.textContent = "No picture selected yet.";
+      }
+
+      function showLoanProof(items, names) {
         if (!loanProofPreview) return;
         loanProofPreview.innerHTML = "";
         (items || []).forEach(function (src) {
@@ -1364,6 +1394,19 @@
           img.style.background = "#fff";
           loanProofPreview.appendChild(img);
         });
+        if (loanProofCard) {
+          var thumb = loanProofCard.querySelector(".upload-thumb");
+          var hint = loanProofCard.querySelector(".upload-hint");
+          if (items && items.length) {
+            if (thumb) thumb.src = items[0];
+            if (hint) hint.textContent = (names && names[0] ? names[0] : "Income proof") + (items.length > 1 ? " +" + (items.length - 1) + " more" : "");
+            loanProofCard.classList.add("has-file");
+          } else {
+            if (thumb) thumb.removeAttribute("src");
+            if (hint) hint.textContent = "Upload a screenshot or photo of your income proof. The company will review it.";
+            loanProofCard.classList.remove("has-file");
+          }
+        }
         if (loanProofStatus) loanProofStatus.textContent = (items && items.length)
           ? (items.length + " picture" + (items.length === 1 ? "" : "s") + " attached. Ready to submit.")
           : "No picture selected yet.";
@@ -1375,7 +1418,7 @@
         }).slice(0, 2);
         if (!files.length) {
           loanProofData = [];
-          showLoanProof([]);
+          resetLoanProofUI();
           return;
         }
         if (loanProofStatus) loanProofStatus.textContent = "Reading picture...";
@@ -1413,10 +1456,41 @@
           });
         })).then(function (list) {
           loanProofData = list.filter(Boolean).slice(0, 2);
-          showLoanProof(loanProofData);
-          if (!loanProofData.length && loanProofStatus) loanProofStatus.textContent = "Could not read the selected picture. Please try another image.";
+          showLoanProof(loanProofData, files.map(function (f) { return f.name; }));
+          if (!loanProofData.length) {
+            resetLoanProofUI();
+            if (loanProofStatus) loanProofStatus.textContent = "Could not read the selected picture. Please try another image.";
+          }
         });
       });
+
+      if (loanProofCard) {
+        var removeLoanProofBtn = loanProofCard.querySelector('[data-upload-remove="loan-proof"]');
+        if (removeLoanProofBtn) removeLoanProofBtn.addEventListener("click", function () {
+          loanProofData = [];
+          if (loanProofInput) loanProofInput.value = "";
+          resetLoanProofUI();
+        });
+        ["dragenter", "dragover"].forEach(function (type) {
+          loanProofCard.addEventListener(type, function (event) { event.preventDefault(); loanProofCard.classList.add("is-dragging"); });
+        });
+        loanProofCard.addEventListener("dragleave", function (event) {
+          if (event.relatedTarget && loanProofCard.contains(event.relatedTarget)) return;
+          loanProofCard.classList.remove("is-dragging");
+        });
+        loanProofCard.addEventListener("drop", function (event) {
+          event.preventDefault();
+          loanProofCard.classList.remove("is-dragging");
+          var files = event.dataTransfer && event.dataTransfer.files;
+          if (!files || !files.length || !loanProofInput) return;
+          try {
+            var dt = new DataTransfer();
+            Array.prototype.slice.call(files).slice(0, 2).forEach(function (file) { dt.items.add(file); });
+            loanProofInput.files = dt.files;
+          } catch (e) { /* fallback */ }
+          loanProofInput.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
 
       var loanForm = $("#seller-loan-form");
       if (loanForm) loanForm.addEventListener("submit", function (event) {

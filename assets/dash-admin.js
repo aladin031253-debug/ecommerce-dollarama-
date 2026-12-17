@@ -875,7 +875,8 @@
                 (loan.status === "pending" ? '<button class="btn btn-outline btn-sm" data-loan-action="approved" data-loan-id="' + esc(String(loan.id)) + '">Approve</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
                 (loan.status === "approved" ? '<button class="btn btn-dark btn-sm" data-loan-action="disbursed" data-loan-id="' + esc(String(loan.id)) + '">Disburse loan</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
                 (loan.status === "disbursed" ? '<button class="btn btn-outline btn-sm" data-loan-action="repaid" data-loan-id="' + esc(String(loan.id)) + '">Mark repaid</button>' : '') +
-                (!loan.status || loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed" ? '' : '<span class="small muted">No actions</span>') +
+                ((loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed") ? '<button class="btn btn-ghost btn-sm" data-loan-action="edit_terms" data-loan-id="' + esc(String(loan.id)) + '">Edit interest/terms</button>' : '') +
+                (!(loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed") ? '<span class="small muted">No actions</span>' : '') +
               '</div></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests found in this browser. Loan requests are saved in this browser demo storage, so seller and admin must use the same browser/device/site.</div>') +
         '</div>';
@@ -1074,6 +1075,22 @@
           patch.interestRate = String(rate || "").trim();
           patch.dueDate = String(due || "").trim();
           patch.adminNote = String(note || "").trim();
+        } else if (action === "edit_terms") {
+          var rate2 = prompt("Interest/fee % (adjustable):", target.interestRate || "0");
+          if (rate2 === null) return;
+          var due2 = prompt("Due date (YYYY-MM-DD, optional):", target.dueDate || "");
+          if (due2 === null) return;
+          var approved2 = prompt("Approved loan amount (USDT):", String(target.approvedAmount || target.amount || ""));
+          if (approved2 === null) return;
+          var amt2 = Number(approved2);
+          if (!(amt2 > 0)) return toast("Enter a valid approved amount.");
+          var note2 = prompt("Admin note to seller (optional):", target.adminNote || "");
+          if (note2 === null) return;
+          patch.interestRate = String(rate2 || "").trim();
+          patch.dueDate = String(due2 || "").trim();
+          patch.approvedAmount = amt2;
+          patch.adminNote = String(note2 || "").trim();
+          patch.status = target.status || "pending";
         } else if (action === "rejected") {
           var reason = prompt("Reason for rejection (optional):", target.adminNote || "");
           if (reason === null) return;
