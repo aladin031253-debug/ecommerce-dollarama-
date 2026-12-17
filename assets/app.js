@@ -557,8 +557,26 @@
     var header = mount.querySelector(".site-header");
     var accountPop = mount.querySelector(".account-pop");
     if (header && accountPop) {
+      var accountPanel = accountPop.querySelector(".account-panel");
+      var accountSummary = accountPop.querySelector("summary");
+      var placeAccountMenu = function () {
+        if (!accountPanel || !accountSummary) return;
+        var rect = accountSummary.getBoundingClientRect();
+        var margin = 8;
+        var viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+        var panelWidth = Math.min(21 * 16, viewportWidth - margin * 2);
+        var centered = rect.left + rect.width / 2 - panelWidth / 2;
+        var left = Math.max(margin, Math.min(centered, viewportWidth - panelWidth - margin));
+        accountPanel.style.setProperty("--account-menu-top", Math.round(rect.bottom + 8) + "px");
+        accountPanel.style.setProperty("--account-menu-left", Math.round(left) + "px");
+      };
+      if (accountSummary) accountSummary.addEventListener("click", placeAccountMenu);
       accountPop.addEventListener("toggle", function () {
         header.classList.toggle("account-open", accountPop.open);
+        if (accountPop.open) placeAccountMenu();
+      });
+      window.addEventListener("resize", function () {
+        if (accountPop.open) placeAccountMenu();
       });
       document.addEventListener("click", function (event) {
         if (!accountPop.open || accountPop.contains(event.target)) return;
@@ -663,14 +681,6 @@
 
     mount.innerHTML =
       '<div class="container">' +
-        '<div class="footer-news">' +
-          '<div><p class="eyebrow">Stay in the loop</p><h2 class="display">Good finds, one short email.</h2><p>New sellers, deals and restocks. Unsubscribe anytime.</p></div>' +
-          '<form class="newsletter-form" id="newsletter-form">' +
-            '<label class="sr-only" for="newsletter-email">Email address</label>' +
-            '<input class="input" id="newsletter-email" type="email" required placeholder="you@example.com" autocomplete="email">' +
-            '<button class="btn btn-dark btn-sm" type="submit">Subscribe</button>' +
-          "</form>" +
-        "</div>" +
         '<div class="footer-grid">' +
           '<div class="footer-brand">' +
             '<a class="logo" href="index.html"><span class="logo-mark">' + icon("bag", 20) + '</span><span class="logo-text">DOLLARA<span>MA</span></span></a>' +
@@ -726,19 +736,6 @@
         "</div>" +
       "</div>";
 
-    var newsletter = $("#newsletter-form");
-    if (newsletter) {
-      newsletter.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var email = $("#newsletter-email").value.trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast("Enter a valid email address."); return; }
-        var list = read(NEWSLETTER_KEY, []);
-        if (list.indexOf(email) === -1) list.push(email);
-        write(NEWSLETTER_KEY, list);
-        newsletter.reset();
-        toast("Subscribed — saved in this browser for the preview.");
-      });
-    }
     var countrySelect = $("#country-select");
     if (countrySelect) {
       countrySelect.addEventListener("change", function () {
