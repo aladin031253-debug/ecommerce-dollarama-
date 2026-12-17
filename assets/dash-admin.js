@@ -852,7 +852,7 @@
       var disbursed = loans.filter(function (loan) { return loan.status === "disbursed"; }).length;
       function loanBadgeTone(status){ return status === "approved" || status === "disbursed" || status === "repaid" ? "badge-green" : status === "rejected" ? "badge-red" : "badge-yellow"; }
       return '<div class="panel"><div class="panel-head"><div><h2>Loan requests</h2><p>Review seller loan applications, approve terms, disburse funds, and track repayment.</p></div><div class="pill-row"><span class="badge badge-yellow">' + pending + ' pending</span><span class="badge badge-green">' + approved + ' approved</span><span class="badge">' + disbursed + ' disbursed</span></div></div>' +
-        (loans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Seller</th><th>Requested</th><th>Approved / Terms</th><th>Purpose & details</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        (loans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Seller</th><th>Requested</th><th>Approved / Terms</th><th>Proof of income</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
           loans.map(function (loan) {
             var approvedAmt = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
             var terms = '<div>Approved: ' + approvedAmt + '</div>' +
@@ -861,11 +861,9 @@
               (loan.dueDate ? '<div class="small muted">Due: ' + esc(loan.dueDate) + '</div>' : '') +
               (loan.disbursedAt ? '<div class="small muted">Disbursed: ' + formatDate(loan.disbursedAt) + '</div>' : '') +
               (loan.repaidAt ? '<div class="small muted">Repaid: ' + formatDate(loan.repaidAt) + '</div>' : '');
-            var details = '<div><strong>' + esc(loan.purpose || "Loan request") + '</strong></div>' +
-              '<div class="small muted">' + esc(loan.reason || "") + '</div>' +
-              '<div class="small muted">Revenue: ' + (loan.monthlyRevenue ? money(Math.round(Number(loan.monthlyRevenue||0)*100)) : "—") + '</div>' +
-              '<div class="small muted">Payout: ' + esc(loan.payoutMethod || "—") + (loan.payoutDetails ? " · " + esc(loan.payoutDetails) : "") + '</div>' +
-              (loan.adminNote ? '<div class="small muted">Admin note: ' + esc(loan.adminNote) + '</div>' : '');
+            var details = '<div><strong>Proof of income</strong></div>' +
+              '<div style="margin-top:.3rem">' + proofOfDepositHtml(loan) + '</div>' +
+              (loan.adminNote ? '<div class="small muted" style="margin-top:.35rem">Admin note: ' + esc(loan.adminNote) + '</div>' : '');
             return '<tr><td>' + formatDate(loan.date) + '</td><td><span class="cell-main">' + esc(loan.sellerName || loan.store || "Seller") + '</span><span class="cell-sub">' + esc(loan.email || "") + '</span></td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + terms + '</td><td>' + details + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td>' +
               '<td><div class="table-actions" style="display:flex;gap:.35rem;flex-wrap:wrap">' +
                 (loan.status === "pending" ? '<button class="btn btn-outline btn-sm" data-loan-action="approved" data-loan-id="' + esc(String(loan.id)) + '">Approve</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
