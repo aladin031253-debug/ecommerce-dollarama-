@@ -1436,7 +1436,10 @@
             resetBtn();
             return toast("Could not read the proof image. Please try another picture.");
           }
-          all.unshift({
+          var latest = read(LOANS_KEY, []);
+          var hasOpenNow = latest.some(function (loan) { return String(loan.email||"").toLowerCase() === email && ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
+          if (hasOpenNow) { resetBtn(); return toast("You already have an active loan request."); }
+          latest.unshift({
             id: Date.now(),
             date: new Date().toISOString(),
             email: email,
@@ -1451,7 +1454,7 @@
             dueDate: "",
             proofImages: proofImages
           });
-          write(LOANS_KEY, all);
+          write(LOANS_KEY, latest);
           toast("Loan request submitted.");
           renderPanel("loans");
         }).catch(function () {
