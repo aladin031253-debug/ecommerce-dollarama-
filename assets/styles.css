@@ -1110,6 +1110,9 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 .live-chat-panel .chat-log { flex: 1; }
 .admin-chat-layout { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0.7rem; margin-top: 0.6rem; }
 .thread-item .badge { margin-left: auto; align-self: center; }
+.thread-item { position: relative; }
+.thread-more-btn { opacity: .75; }
+.thread-more-btn:hover { opacity: 1; }
 .admin-chat-back { display: none; }
 @media (max-width: 760px) {
   .admin-chat-layout { grid-template-columns: 1fr; }

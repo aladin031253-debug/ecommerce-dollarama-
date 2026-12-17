@@ -819,10 +819,13 @@
         notice("Messages sent from the Live chat button appear here. Reply below and the customer sees it in their chat widget in this browser.", "") +
         (threadList.length
           ? '<div class="admin-chat-layout' + (chatMobileShowThread ? ' mobile-show-thread' : '') + '"><div class="thread-list">' + threadList.map(function (entry) {
-              return '<button type="button" class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '">' +
+              return '<div class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '" role="button" tabindex="0">' +
+                '<button type="button" class="thread-more-btn" data-thread-menu="' + esc(entry.thread) + '" aria-label="Chat options" title="Options" style="background:none;border:0;color:inherit;cursor:pointer;padding:.15rem .35rem;font-size:1.1rem;line-height:1;flex:0 0 auto">⋯</button>' +
                 '<span class="seller-avatar" style="--hue:45;width:2rem;height:2rem;font-size:.8rem">' + esc(String(entry.name || "G").slice(0, 1).toUpperCase()) + "</span>" +
-                '<span style="min-width:0"><strong>' + esc(entry.name || "Guest") + '</strong><span>' + esc(entry.email || entry.thread) + "</span></span>" +
-                (entry.unread ? '<span class="badge badge-yellow">' + entry.unread + "</span>" : "") + "</button>";
+                '<span style="min-width:0;flex:1"><strong>' + esc(entry.name || "Guest") + '</strong><span>' + esc(entry.email || entry.thread) + "</span></span>" +
+                (entry.unread ? '<span class="badge badge-yellow">' + entry.unread + "</span>" : "") +
+                '<div class="thread-menu" data-thread-menu-panel="' + esc(entry.thread) + '" hidden style="position:absolute;left:.5rem;top:2.2rem;background:#fff;border:1px solid #e5ddd0;border-radius:.55rem;box-shadow:0 8px 20px rgba(0,0,0,.08);z-index:5;min-width:8rem"><button type="button" class="thread-menu-delete" data-delete-thread-list="' + esc(entry.thread) + '" style="display:block;width:100%;text-align:left;background:none;border:0;padding:.55rem .75rem;cursor:pointer;font:inherit;color:#b42318">Delete chat</button></div>' +
+                "</div>";
             }).join("") + "</div>" +
             '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm admin-chat-back" id="admin-chat-back" aria-label="Back to conversations">← Back</button><div style="min-width:0;flex:1"><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div>" + (activeChatThread ? '<button type="button" class="btn btn-ghost btn-sm" id="admin-chat-delete-thread" data-delete-thread="' + esc(activeChatThread) + '">Delete chat</button>' : '') + '</div>' +
               '<div class="chat-log" id="admin-chat-log" style="min-height:24rem">' + conversation.map(function (message) {
@@ -1614,9 +1617,75 @@
           renderPanel("livechat");
         });
       });
+      var chatBack = $("#admin-chat-back");
+      if (chatBack) chatBack.addEventListener("click", function () {
+        chatMobileShowThread = false;
+        renderPanel("livechat");
+      });
+      var deleteThreadBtn = $("#admin-chat-delete-thread");
+      if (deleteThreadBtn) deleteThreadBtn.addEventListener("click", function () {
+        var thread = deleteThreadBtn.getAttribute("data-delete-thread");
+        if (!thread) return;
+        if (!confirm("Delete this entire conversation?")) return;
+        var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
+        write(LIVE_CHAT_KEY, all);
+        if (activeChatThread === thread) activeChatThread = null;
+        chatMobileShowThread = false;
+        toast("Conversation deleted.");
+        renderPanel("livechat");
+      });
+      $("[data-delete-chat-msg]").forEach(function (btn) {
+        btn.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          var id = btn.getAttribute("data-delete-chat-msg");
+          if (!id) return;
+          if (!confirm("Delete this message?")) return;
+          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return String(message.id) !== String(id); });
+          write(LIVE_CHAT_KEY, all);
+          toast("Message deleted.");
+          renderPanel("livechat");
+        });
+      });
+      $("[data-thread-menu]").forEach(function (btn) {
+        btn.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          var thread = btn.getAttribute("data-thread-menu");
+          var panelMenu = btn.parentElement ? btn.parentElement.querySelector('[data-thread-menu-panel="' + thread + '"]') : null;
+          if (!panelMenu) return;
+          var wasHidden = panelMenu.hidden;
+          $("[data-thread-menu-panel]").forEach(function (p) { p.hidden = true; });
+          panelMenu.hidden = !wasHidden ? true : false;
+        });
+      });
+      $("[data-delete-thread-list]").forEach(function (btn) {
+        btn.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          var thread = btn.getAttribute("data-delete-thread-list");
+          if (!thread) return;
+          if (!confirm("Delete this entire conversation?")) return;
+          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
+          write(LIVE_CHAT_KEY, all);
+          if (activeChatThread === thread) activeChatThread = null;
+          chatMobileShowThread = false;
+          toast("Conversation deleted.");
+          renderPanel("livechat");
+        });
+      });
       $("[data-chat-thread]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          activeChatThread = button.dataset.chatThread;
+        button.addEventListener("click", function (event) {
+          if (event.target.closest('[data-thread-menu]') || event.target.closest('[data-thread-menu-panel]')) return;
+          activeChatThread = button.getAttribute("data-chat-thread");
+          chatMobileShowThread = true;
+          renderPanel("livechat");
+        });
+        button.addEventListener("keydown", function (event) {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          if (event.target.closest('[data-thread-menu]') || event.target.closest('[data-thread-menu-panel]')) return;
+          event.preventDefault();
+          activeChatThread = button.getAttribute("data-chat-thread");
           chatMobileShowThread = true;
           renderPanel("livechat");
         });
