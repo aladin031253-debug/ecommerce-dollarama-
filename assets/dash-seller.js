@@ -661,14 +661,13 @@
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (activeLoan ? ' disabled' : '') + '>Submit loan request</button></div>' +
         '</form></div>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>My loan requests</h2><p>' + myLoans.length + ' total</p></div>' +
-          (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' :
-        (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' +
-          myLoans.map(function (loan) {
-            var approved = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
-            var details = '<div><strong>' + esc(loan.term || "Loan request") + '</strong></div>' +
-              '<div class="small muted">Status: ' + esc(loan.status || "pending") + '</div>';
-            return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>' +
+          (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' +
+            myLoans.map(function (loan) {
+              var approved = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
+              var details = '<div><strong>' + esc(loan.term || "Loan request") + '</strong></div>' +
+                '<div class="small muted">Status: ' + esc(loan.status || "pending") + '</div>';
+              return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
+            }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>');
     }
 
     if (id === "reviews") {
