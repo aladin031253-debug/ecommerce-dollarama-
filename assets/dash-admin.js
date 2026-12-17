@@ -16,6 +16,7 @@
   var STATE_KEY = "dollarama-preview-admin-state";
   var GATE_KEY = "dollarama-admin-gate";
   var GATE_HASH = "c821582b2be1c841675b1ef71f6ff1e093f14278a7d5e28da51aae217789fcc3";
+  var PASSWORD_KEY = "dollarama-admin-password-hash";
   var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var activeChatThread = null;
@@ -27,6 +28,11 @@
   var ORDER_FLOW = ["placed", "payment_confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
 
   function productById(id) { return D.PRODUCTS.find(function (product) { return product.id === Number(id); }); }
+  function validPasswordHash(value) { return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value.trim()); }
+  function adminGateHash() {
+    var stored = read(PASSWORD_KEY, "");
+    return validPasswordHash(stored) ? stored.trim().toLowerCase() : GATE_HASH;
+  }
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
     return (order.items || []).reduce(function (sum, item) {
@@ -291,7 +297,7 @@
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
     { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["sendorder", "Send order", "send"], ["deliverall", "Deliver all & fees", "check-circle"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
     { title: "Finance", items: [["payouts", "Seller payouts", "wallet"], ["deposits", "Deposit requests", "wallet"], ["balances", "Balance adjuster", "chart"], ["crypto", "Crypto addresses", "card"], ["refunds", "Refunds & returns", "refresh"], ["coupons", "Coupons", "tag"]] },
-    { title: "Content", items: [["categories", "Categories", "grid"], ["pages", "Pages & policies", "file"], ["faqs", "FAQs", "info"], ["banners", "Banners", "megaphone"], ["newsletter", "Newsletter", "mail"]] },
+    { title: "Content", items: [["categories", "Categories", "grid"]] },
     { title: "Support", items: [["livechat", "Customer service", "message"], ["support", "Support tickets", "help"]] },
     { title: "System", items: [["settings", "Settings", "settings"], ["audit", "Audit logs", "list"]] }
   ];
@@ -775,6 +781,7 @@
     }
 
     if (id === "settings") {
+      var customPassword = validPasswordHash(read(PASSWORD_KEY, ""));
       return '<div class="panel"><div class="panel-head"><h2>Marketplace settings</h2><p>Preview values, saved locally.</p></div>' +
         '<form id="admin-settings-form" class="form-grid">' +
           '<div class="field"><label class="label" for="admin-site-name">Site name</label><input class="input" id="admin-site-name" value="' + esc(state.settings.site_name) + '"></div>' +
@@ -784,7 +791,18 @@
           '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save settings</button></div>' +
         "</form>" + notice("The static pages read their copy from assets/data.js, so these settings are stored for the admin preview only.", "") +
         '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every admin change, role override and audit entry, then reload from zero.</p>' +
-        '<button type="button" class="btn btn-outline btn-sm" id="admin-reset" style="margin-top:.4rem">' + icon("refresh", 13) + " Reset admin preview data</button></div></div>";
+        '<button type="button" class="btn btn-outline btn-sm" id="admin-reset" style="margin-top:.4rem">' + icon("refresh", 13) + " Reset admin preview data</button></div></div>" +
+        '<div class="panel"><div class="panel-head"><div><h2>Change admin password</h2><p>Used on the admin lock screen when someone does not have an admin account.</p></div>' +
+          badge(customPassword ? "Custom password set" : "Default password in use", customPassword ? "badge-green" : "badge-yellow") + "</div>" +
+          '<form id="admin-password-form" class="form-grid">' +
+            '<div class="field full"><label class="label" for="admin-current-password">Current admin password</label><input class="input" id="admin-current-password" type="password" autocomplete="current-password" required></div>' +
+            '<div class="field"><label class="label" for="admin-new-password">New password</label><input class="input" id="admin-new-password" type="password" autocomplete="new-password" minlength="8" required></div>' +
+            '<div class="field"><label class="label" for="admin-confirm-password">Confirm new password</label><input class="input" id="admin-confirm-password" type="password" autocomplete="new-password" minlength="8" required></div>' +
+            '<p class="small" id="admin-password-msg" role="status" hidden></p>' +
+            '<div class="full"><button class="btn btn-dark btn-sm" type="submit">' + icon("lock", 13) + ' Update admin password</button> <span class="small muted">At least 8 characters. Saved as a SHA-256 hash in this browser only.</span></div>' +
+          "</form>" +
+          notice("This updates the admin password for this browser. Accounts with admin access still bypass the lock screen, and the new password is required the next time the lock screen is shown.", "") +
+        "</div>";
     }
 
     if (id === "audit") {
@@ -1385,6 +1403,36 @@
       toast("Settings saved in this browser.");
       refresh();
     });
+    var passwordForm = $("#admin-password-form");
+    if (passwordForm) passwordForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var msg = $("#admin-password-msg");
+      var currentField = $("#admin-current-password");
+      var newField = $("#admin-new-password");
+      var confirmField = $("#admin-confirm-password");
+      function problem(text) {
+        if (msg) { msg.hidden = false; msg.style.color = "var(--red)"; msg.textContent = text; }
+        toast(text);
+      }
+      var current = currentField.value;
+      var next = newField.value;
+      if (!current) return problem("Enter your current admin password.");
+      if (next.length < 8) return problem("New password must be at least 8 characters.");
+      if (next !== confirmField.value) return problem("New password and confirmation do not match.");
+      var currentHash = await sha256Hex(current);
+      var nextHash = await sha256Hex(next);
+      if (!currentHash || !nextHash) return problem("This browser can't check passwords here. Open the site over HTTPS or localhost.");
+      if (currentHash !== adminGateHash()) {
+        currentField.value = "";
+        currentField.focus();
+        return problem("Current admin password is not correct.");
+      }
+      if (nextHash === currentHash) return problem("Choose a new password that is different from the current one.");
+      write(PASSWORD_KEY, nextHash);
+      log("Admin password changed", "settings");
+      toast("Admin password updated for this browser.");
+      refresh();
+    });
     var resetButton = $("#admin-reset");
     if (resetButton) resetButton.addEventListener("click", function () {
       if (!window.confirm("Reset all admin preview data? Users, orders, tickets and applications created in this browser stay in their own records.")) return;
@@ -1490,7 +1538,7 @@
           '<p class="small muted" style="margin-top:.7rem"><a class="link-inline" href="login.html">Sign in</a> · <a class="link-inline" href="index.html">Back to the marketplace</a></p>' +
         "</section>" +
         '<aside class="auth-side"><p class="eyebrow">Owner note</p><h2 class="display">One gate, two ways in.</h2>' +
-          "<ul><li>An account with admin access bypasses this screen</li><li>Anyone else needs the admin password</li><li>Use “Keep only my account” after unlocking to remove test accounts from this browser</li><li>This is a client-side gate on a static site, so it deters casual access but is not server-grade security</li></ul>" +
+          "<ul><li>An account with admin access bypasses this screen</li><li>Anyone else needs the admin password</li><li>Admins can change the password in Settings → Change admin password</li><li>Use “Keep only my account” after unlocking to remove test accounts from this browser</li><li>This is a client-side gate on a static site, so it deters casual access but is not server-grade security</li></ul>" +
         "</aside>" +
       "</div>";
 
@@ -1505,7 +1553,7 @@
         error.textContent = "This browser can't check the password here. Open the site over HTTPS or localhost.";
         return;
       }
-      if (hash === GATE_HASH) {
+      if (hash === adminGateHash()) {
         try { sessionStorage.setItem(GATE_KEY, "granted"); } catch (storageError) { /* private mode */ }
         renderAdminPage();
       } else {

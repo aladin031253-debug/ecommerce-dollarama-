@@ -1128,10 +1128,20 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 
 /* ── mobile account menu as a bottom sheet ────────── */
 @media (max-width: 760px) {
+  /* backdrop-filter makes the sticky header the containing block for fixed
+     children, which pushed the account sheet off the top of the screen. */
+  .site-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .site-header.account-open { z-index: 81; }
   .account-pop .menu-panel {
-    position: fixed; left: 0.5rem; right: 0.5rem; bottom: 4.6rem; top: auto;
+    position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(4.6rem + env(safe-area-inset-bottom)); top: auto;
     width: auto; max-height: 70vh; overflow-y: auto; z-index: 80;
+    box-shadow: 0 24px 60px -18px rgba(41, 41, 41, 0.55);
+    animation: sheetIn 0.18s ease;
   }
   .account-pop .menu-links { max-height: none; overflow: visible; }
   .account-pop .menu-user { position: sticky; top: 0; background: #fff; z-index: 1; }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .account-pop .menu-panel { animation: none; }
 }

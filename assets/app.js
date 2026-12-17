@@ -554,6 +554,23 @@
         toggle.setAttribute("aria-expanded", String(open));
       });
     }
+    var header = mount.querySelector(".site-header");
+    var accountPop = mount.querySelector(".account-pop");
+    if (header && accountPop) {
+      accountPop.addEventListener("toggle", function () {
+        header.classList.toggle("account-open", accountPop.open);
+      });
+      document.addEventListener("click", function (event) {
+        if (!accountPop.open || accountPop.contains(event.target)) return;
+        accountPop.open = false;
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || !accountPop.open) return;
+        accountPop.open = false;
+        var summary = accountPop.querySelector("summary");
+        if (summary) summary.focus();
+      });
+    }
     initSearchSuggest();
     updateBadges();
   }
