@@ -718,16 +718,14 @@
         if (!email) return toast("Please sign in.");
         var amount = Number($("#loan-amount").value);
         var term = $("#loan-term").value;
-        var purpose = $("#loan-purpose").value;
+         = $("#loan-purpose").value;
         var monthlyRevenue = Number($("#loan-revenue").value);
         var payoutMethod = $("#loan-payout-method").value;
         var payoutDetails = $("#loan-payout-details").value.trim();
         var reason = $("#loan-reason").value.trim();
-        var agree = $("#loan-agree");
+        var agree = $(" #loan-agree");
         if (!(amount >= 10)) return toast("Enter a loan amount of at least 10 USDT.");
-        if (!(monthlyRevenue >= 0)) return toast("Enter a valid monthly revenue.");
-        if (!payoutDetails) return toast("Enter payout details.");
-        if (reason.length < 10) return toast("Please add a clear reason (at least 10 characters).");
+        
         if (agree && !agree.checked) return toast("Please confirm the loan agreement.");
         var all = read(LOANS_KEY, []);
         var hasOpen = all.some(function (loan) { return String(loan.email||"").toLowerCase() === email && ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
