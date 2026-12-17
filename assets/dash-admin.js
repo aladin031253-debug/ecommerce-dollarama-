@@ -848,13 +848,30 @@
     if (id === "loans") {
       var loans = newestFirst(read("dollarama-preview-loans", []));
       var pending = loans.filter(function (loan) { return loan.status === "pending"; }).length;
-      return '<div class="panel"><div class="panel-head"><div><h2>Loan requests</h2><p>Seller loan requests. Approve, reject, or mark as paid.</p></div><span class="badge badge-yellow">' + pending + ' pending</span></div>' +
-        (loans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Seller</th><th>Amount</th><th>Term</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      var approved = loans.filter(function (loan) { return loan.status === "approved"; }).length;
+      var disbursed = loans.filter(function (loan) { return loan.status === "disbursed"; }).length;
+      function loanBadgeTone(status){ return status === "approved" || status === "disbursed" || status === "repaid" ? "badge-green" : status === "rejected" ? "badge-red" : "badge-yellow"; }
+      return '<div class="panel"><div class="panel-head"><div><h2>Loan requests</h2><p>Review seller loan applications, approve terms, disburse funds, and track repayment.</p></div><div class="pill-row"><span class="badge badge-yellow">' + pending + ' pending</span><span class="badge badge-green">' + approved + ' approved</span><span class="badge">' + disbursed + ' disbursed</span></div></div>' +
+        (loans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Seller</th><th>Requested</th><th>Approved / Terms</th><th>Purpose & details</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
           loans.map(function (loan) {
-            return '<tr><td>' + formatDate(loan.date) + '</td><td><span class="cell-main">' + esc(loan.sellerName || loan.store || "Seller") + '</span><span class="cell-sub">' + esc(loan.email || "") + '</span></td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + esc(loan.term || "—") + '</td><td>' + esc(loan.reason || "") + (loan.adminNote ? '<div class="small muted">Admin: ' + esc(loan.adminNote) + '</div>' : '') + '</td><td>' + badge(loan.status || "pending", loan.status === "approved" ? "badge-green" : loan.status === "rejected" ? "badge-red" : loan.status === "paid" ? "badge-green" : "badge-yellow") + '</td>' +
-              '<td><div class="table-actions">' +
+            var approvedAmt = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
+            var terms = '<div>Approved: ' + approvedAmt + '</div>' +
+              '<div class="small muted">Term: ' + esc(loan.term || "—") + '</div>' +
+              (loan.interestRate !== "" && loan.interestRate != null ? '<div class="small muted">Interest/fee: ' + esc(String(loan.interestRate)) + '%</div>' : '') +
+              (loan.dueDate ? '<div class="small muted">Due: ' + esc(loan.dueDate) + '</div>' : '') +
+              (loan.disbursedAt ? '<div class="small muted">Disbursed: ' + formatDate(loan.disbursedAt) + '</div>' : '') +
+              (loan.repaidAt ? '<div class="small muted">Repaid: ' + formatDate(loan.repaidAt) + '</div>' : '');
+            var details = '<div><strong>' + esc(loan.purpose || "Loan request") + '</strong></div>' +
+              '<div class="small muted">' + esc(loan.reason || "") + '</div>' +
+              '<div class="small muted">Revenue: ' + (loan.monthlyRevenue ? money(Math.round(Number(loan.monthlyRevenue||0)*100)) : "—") + '</div>' +
+              '<div class="small muted">Payout: ' + esc(loan.payoutMethod || "—") + (loan.payoutDetails ? " · " + esc(loan.payoutDetails) : "") + '</div>' +
+              (loan.adminNote ? '<div class="small muted">Admin note: ' + esc(loan.adminNote) + '</div>' : '');
+            return '<tr><td>' + formatDate(loan.date) + '</td><td><span class="cell-main">' + esc(loan.sellerName || loan.store || "Seller") + '</span><span class="cell-sub">' + esc(loan.email || "") + '</span></td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + terms + '</td><td>' + details + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td>' +
+              '<td><div class="table-actions" style="display:flex;gap:.35rem;flex-wrap:wrap">' +
                 (loan.status === "pending" ? '<button class="btn btn-outline btn-sm" data-loan-action="approved" data-loan-id="' + esc(String(loan.id)) + '">Approve</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
-                (loan.status === "approved" ? '<button class="btn btn-outline btn-sm" data-loan-action="paid" data-loan-id="' + esc(String(loan.id)) + '">Mark paid</button>' : '') +
+                (loan.status === "approved" ? '<button class="btn btn-dark btn-sm" data-loan-action="disbursed" data-loan-id="' + esc(String(loan.id)) + '">Disburse loan</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
+                (loan.status === "disbursed" ? '<button class="btn btn-outline btn-sm" data-loan-action="repaid" data-loan-id="' + esc(String(loan.id)) + '">Mark repaid</button>' : '') +
+                (!loan.status || loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed" ? '' : '<span class="small muted">No actions</span>') +
               '</div></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
         '</div>';
@@ -1030,12 +1047,52 @@
     var changePasswordBtn = $("#change-admin-password");
     if (changePasswordBtn) changePasswordBtn.addEventListener("click", async function () { var cur = $("#admin-current-password"); var next = $("#admin-new-password"); var conf = $("#admin-confirm-password"); if (!cur || !next || !conf) return; if (!next.value || next.value.length < 6) return toast("Password must be at least 6 characters."); if (next.value !== conf.value) return toast("Passwords do not match."); var curHash = await sha256Hex(cur.value); if (curHash !== adminGateHash()) return toast("Current password is incorrect."); var newHash = await sha256Hex(next.value); write(PASSWORD_KEY, newHash); log("Password changed", "admin"); toast("Password updated."); cur.value = next.value = conf.value = ""; });
 
-    $$("#admin-panel [data-loan-action]").forEach(function (btn) {
+    $("#admin-panel [data-loan-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var loanId = btn.getAttribute("data-loan-id");
         var action = btn.getAttribute("data-loan-action");
         var loans = read("dollarama-preview-loans", []);
-        loans = loans.map(function (loan) { if (String(loan.id) !== String(loanId)) return loan; return Object.assign({}, loan, { status: action, updatedAt: new Date().toISOString() }); });
+        var target = loans.find(function (loan) { return String(loan.id) === String(loanId); });
+        if (!target) return;
+        var patch = { status: action, updatedAt: new Date().toISOString() };
+        if (action === "approved") {
+          var approvedAmount = prompt("Approved loan amount (USDT):", String(target.amount || ""));
+          if (approvedAmount === null) return;
+          var amt = Number(approvedAmount);
+          if (!(amt > 0)) return toast("Enter a valid approved amount.");
+          var rate = prompt("Interest/fee % (optional):", target.interestRate || "0");
+          if (rate === null) return;
+          var due = prompt("Due date (YYYY-MM-DD, optional):", target.dueDate || "");
+          if (due === null) return;
+          var note = prompt("Admin note to seller (optional):", target.adminNote || "");
+          if (note === null) return;
+          patch.approvedAmount = amt;
+          patch.interestRate = String(rate || "").trim();
+          patch.dueDate = String(due || "").trim();
+          patch.adminNote = String(note || "").trim();
+        } else if (action === "rejected") {
+          var reason = prompt("Reason for rejection (optional):", target.adminNote || "");
+          if (reason === null) return;
+          patch.adminNote = String(reason || "").trim();
+        } else if (action === "disbursed") {
+          var disburseAmount = Number(target.approvedAmount || target.amount || 0);
+          if (!(disburseAmount > 0)) return toast("Approved amount is missing.");
+          if (!confirm("Disburse " + disburseAmount + " USDT to " + (target.sellerName || target.email || "seller") + "? This will credit their available balance.")) return;
+          patch.disbursedAt = new Date().toISOString();
+          patch.disbursedAmount = disburseAmount;
+          // credit seller balance
+          var bals = read("dollarama-preview-balances", {});
+          var key = String(target.email || "").toLowerCase();
+          bals[key] = Number(bals[key] || 0) + disburseAmount;
+          write("dollarama-preview-balances", bals);
+          var adjustments = read(ADJUST_KEY, []);
+          adjustments.unshift({ id: Date.now(), email: key, amount: disburseAmount, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
+          write(ADJUST_KEY, adjustments);
+        } else if (action === "repaid") {
+          if (!confirm("Mark this loan as fully repaid?")) return;
+          patch.repaidAt = new Date().toISOString();
+        }
+        loans = loans.map(function (loan) { if (String(loan.id) !== String(loanId)) return loan; return Object.assign({}, loan, patch); });
         write("dollarama-preview-loans", loans);
         toast("Loan " + action + ".");
         renderPanel("loans");
