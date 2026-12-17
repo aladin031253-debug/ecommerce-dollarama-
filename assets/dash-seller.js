@@ -23,6 +23,7 @@
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
   var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var DEPOSIT_REQUESTS_KEY = "dollarama-preview-deposit-requests";
+  var LOANS_KEY = "dollarama-preview-loans";
   var NETWORKS_KEY = "dollarama-preview-crypto-networks";
   var SPEND_KEY = "dollarama-preview-seller-spending";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
