@@ -302,6 +302,38 @@
     return list;
   }
 
+  function sellerInventoryItems(sellerEmail) {
+    var email = String(sellerEmail || "").toLowerCase();
+    if (!email) return [];
+    var catalog = read("dollarama-preview-seller-catalog", null);
+    var list = Array.isArray(catalog) ? catalog : [];
+    // Keep items that belong to this seller's catalog. In this demo the seller catalog
+    // is stored in one shared key; fall back to matching store-owned products when a
+    // catalog is absent.
+    var filtered = list.filter(function (item) {
+      if (!item) return false;
+      if (item.sellerEmail) return String(item.sellerEmail).toLowerCase() === email;
+      return true;
+    });
+    if (!filtered.length && !catalog) {
+      filtered = D.PRODUCTS.filter(function (product) {
+        var seller = adminSellers().find(function (s) { return s.email === email; });
+        if (!seller) return false;
+        return String(product.store || "").toLowerCase() === String(seller.store || "").toLowerCase();
+      });
+    }
+    // Only show items that are actually in stock / available in inventory.
+    filtered = filtered.filter(function (item) { return Number(item.stock) > 0; });
+    // Deduplicate by id
+    var seen = {};
+    return filtered.filter(function (item) {
+      var id = String(item.id || item.productId || item.name || "");
+      if (!id || seen[id]) return false;
+      seen[id] = true;
+      return true;
+    });
+  }
+
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard", "home"]] },
     { title: "Marketplace", items: [["customers", "Users & customers", "users"], ["sellers", "Sellers & applications", "store"], ["products", "Products", "box"], ["orders", "Orders", "package"], ["sendorder", "Send order", "send"], ["deliverall", "Deliver all & fees", "check-circle"], ["reviews", "Reviews", "star"], ["reports", "Reports", "alert"]] },
@@ -486,16 +518,17 @@
 
     if (id === "sendorder") {
       var sellers = adminSellers();
-      var items = D.PRODUCTS;
+      var selectedSeller = sellers[0] || null;
+      var items = selectedSeller ? sellerInventoryItems(selectedSeller.email) : [];
       var sentOrders = state.orders.filter(function (order) { return order.sellerEmail; });
-      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Assign any item to a registered seller. The seller is credited after delivery.</p></div></div>' +
+      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Assign an item from the selected seller\'s inventory. The seller is credited after delivery.</p></div></div>' +
         (!sellers.length ? notice("No registered sellers yet. Only registered sellers can be selected.", "warn") : "") +
         '<form id="assign-order-form" class="form-grid">' +
           '<div class="field"><label class="label" for="assign-seller">Seller</label><select class="select" id="assign-seller"' + (!sellers.length ? " disabled" : "") + ">" +
             (sellers.length ? sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") : '<option value="">No registered sellers</option>') +
           "</select></div>" +
-          '<div class="field"><label class="label" for="assign-item">Item</label><select class="select" id="assign-item">' +
-            items.map(function (product) { return '<option value="' + product.id + '">' + esc(product.name) + " — " + money(product.price) + " (" + esc(product.store) + ")</option>"; }).join("") +
+          '<div class="field"><label class="label" for="assign-item">Item</label><select class="select" id="assign-item"' + (!items.length ? " disabled" : "") + ">" +
+            (items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>') +
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-qty">Quantity</label><input class="input" id="assign-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>' +
           '<div class="field"><label class="label" for="assign-customer">Customer name <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer" maxlength="80" placeholder="Marketplace order"></div>' +
@@ -1092,6 +1125,17 @@
     if (id === "sendorder") {
       var assignForm = $("#assign-order-form");
       var assignTotal = $("#assign-total");
+      var assignItemSelect = $("#assign-item");
+      var refreshAssignItems = function () {
+        if (!assignItemSelect) return;
+        var sellerEmail = $("#assign-seller") ? $("#assign-seller").value : "";
+        var items = sellerInventoryItems(sellerEmail);
+        assignItemSelect.innerHTML = items.length
+          ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("")
+          : '<option value="">No items in this seller\'s inventory</option>';
+        assignItemSelect.disabled = !items.length;
+        updateAssignTotal();
+      };
       var updateAssignTotal = function () {
         if (!assignTotal || !assignForm) return;
         var product = productById($("#assign-item").value);
@@ -1101,17 +1145,21 @@
         assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(sellerNetCents(product.price * qty)) + " after delivery (" + assignFee.seller + "% seller + " + assignFee.admin + "% company commission)";
       };
       if (assignForm) {
-        $("#assign-item").addEventListener("change", updateAssignTotal);
+        if ($("#assign-seller")) $("#assign-seller").addEventListener("change", refreshAssignItems);
+        if (assignItemSelect) assignItemSelect.addEventListener("change", updateAssignTotal);
         $("#assign-qty").addEventListener("input", updateAssignTotal);
-        updateAssignTotal();
+        refreshAssignItems();
         assignForm.addEventListener("submit", function (event) {
           event.preventDefault();
           var sellerEmail = $("#assign-seller").value;
           var seller = adminSellers().filter(function (item) { return item.email === sellerEmail; })[0];
-          var product = productById($("#assign-item").value);
+          var items = sellerInventoryItems(sellerEmail);
+          var selectedId = $("#assign-item").value;
+          var product = items.find(function (item) { return String(item.id) === String(selectedId); }) || productById(selectedId);
           var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 0));
-          if (!seller) return toast("Choose a seller.");
-          if (!product) return toast("Choose an item.");
+          if (!seller) return toast("Choose a registered seller.");
+          if (!items.length) return toast("This seller has no items in inventory.");
+          if (!product) return toast("Choose an item from this seller's inventory.");
           if (!(qty > 0)) return toast("Enter a quantity of at least 1.");
           var total = product.price * qty;
           var now = new Date().toISOString();

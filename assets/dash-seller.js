@@ -390,16 +390,11 @@
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       orders.map(function (order) {
         var status = orderStatus(order);
-        var next = status === "delivered" || status === "cancelled" ? "" :
-          status === "processing" || status === "placed" ? "packed" :
-            status === "packed" ? "shipped" : status === "shipped" || status === "out_for_delivery" ? "delivered" : "";
         return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
           "<td>" + formatDate(order.date) + "</td>" +
           "<td>" + sellerUnits(order) + "</td>" +
           "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
-          '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>' +
-          (next ? '<button type="button" class="btn btn-outline btn-sm" data-order-next="' + esc(order.number) + '" data-next-status="' + next + '">Mark ' + next + "</button>" : "") +
-          "</div></td></tr>";
+          '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></div></td></tr>';
       }).join("") + "</tbody></table></div>";
   }
 
@@ -476,7 +471,7 @@
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         ordersTable(received) + "</div>" +
-        notice("The company can send you orders for any item. When an order is marked delivered, your share after the seller commission and the company commission is credited to your available balance. Update fulfilment as you pack and ship.", "");
+        notice("The company can send you orders for any item. Order status is updated by the company. When an order is marked delivered, your share after the seller commission and the company commission is credited to your available balance.", "");
     }
 
     if (id === "products") {
@@ -742,21 +737,6 @@
   }
 
   function wire(id) {
-    $$("[data-order-next]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        var number = button.dataset.orderNext;
-        var next = button.dataset.nextStatus;
-        var overrides = statusOverrides();
-        overrides[number] = next;
-        write(ORDER_STATUS_KEY, overrides);
-        var global = globalStatusOverrides();
-        global[number] = next;
-        write(GLOBAL_STATUS_KEY, global);
-        syncGlobalOrderStatus(number, next, "Updated from the seller dashboard.");
-        toast(next === "delivered" ? "Order marked delivered. Your share is now credited to Available now." : "Order marked " + next + ".");
-        renderPanel("orders");
-      });
-    });
 
     if (id === "products") {
       var form = $("#product-form");
