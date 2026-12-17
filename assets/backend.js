@@ -90,17 +90,64 @@
     if (!client) return;
     var keys = Object.keys(pending);
     if (!keys.length) return;
+
+    // Snapshot pending
+    var snapshot = {};
+    keys.forEach(function (k) { snapshot[k] = pending[k]; delete pending[k]; });
+
+    // For shared keys, merge with remote to avoid one device overwriting another device's data.
+    try {
+      var mergeKeys = {
+        "dollarama-preview-registered-users": true,
+        "dollarama-preview-live-chat": true,
+        "dollarama-preview-seller-application": true,
+        "dollarama-preview-all-orders": true,
+        "dollarama-preview-all-payouts": true,
+        "dollarama-preview-all-returns": true,
+        "dollarama-preview-all-reviews": true,
+        "dollarama-preview-deposit-requests": true,
+        "dollarama-preview-loans": true,
+        "dollarama-preview-tickets": true,
+        "dollarama-preview-messages": true,
+        "dollarama-preview-order-status-global": true,
+        "dollarama-preview-balance-adjustments": true,
+        "dollarama-preview-balances": true,
+        "dollarama-preview-crypto-networks": true,
+        "dollarama-preview-role-overrides": true,
+        "dollarama-preview-reviews": true,
+        "dollarama-preview-seller-messages": true,
+        "dollarama-preview-seller-payouts": true,
+        "dollarama-preview-seller-catalog": true,
+        "dollarama-preview-orders": true,
+        "dollarama-preview-returns": true,
+        "dollarama-preview-notifications": true
+      };
+      var res0 = await client.from("kv_store").select("key,value").in("key", keys);
+      var remoteMap = {};
+      if (!res0.error && Array.isArray(res0.data)) {
+        res0.data.forEach(function (row) { remoteMap[String(row.key)] = row.value; });
+      }
+      var noMerge = { "dollarama-preview-admin-state": true, "dollarama-preview-user": true, "dollarama-preview-chat-guest": true };
+      keys.forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(remoteMap, k)) return;
+        if (!noMerge[k] && (mergeKeys[k] || k.indexOf("dollarama-preview-") === 0)) {
+          var merged = mergeValues(snapshot[k], remoteMap[k]);
+          snapshot[k] = merged;
+          try { localStorage.setItem(k, JSON.stringify(snapshot[k])); } catch (e) {}
+        }
+      });
+    } catch (e) {
+      // continue with local snapshot
+    }
+
     var rows = keys.map(function (k) {
-      var value = pending[k];
-      delete pending[k];
-      return { key: k, value: value, updated_at: new Date().toISOString() };
+      return { key: k, value: snapshot[k], updated_at: new Date().toISOString() };
     });
     try {
       var res = await client.from("kv_store").upsert(rows, { onConflict: "key" });
       if (res.error) throw res.error;
       lastPushAt = Date.now();
     } catch (err) {
-      // put back failed rows for retry
       rows.forEach(function (r) { if (!(r.key in pending)) pending[r.key] = r.value; });
       log("Push failed", err);
     }

@@ -2017,10 +2017,10 @@
       // Re-dispatch after page scripts have attached listeners.
       setTimeout(function () {
         try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
-      }, 800);
+      }, 100);
       setTimeout(function () {
         try { window.dispatchEvent(new CustomEvent("drm:sync-ready")); } catch (e) {}
-      }, 2500);
+      }, 1200);
     }).catch(function () {});
   }
   startBackendSync();
