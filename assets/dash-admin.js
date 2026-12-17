@@ -877,7 +877,7 @@
                 (loan.status === "disbursed" ? '<button class="btn btn-outline btn-sm" data-loan-action="repaid" data-loan-id="' + esc(String(loan.id)) + '">Mark repaid</button>' : '') +
                 (!loan.status || loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed" ? '' : '<span class="small muted">No actions</span>') +
               '</div></td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
+          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests found in this browser. Loan requests are saved in this browser demo storage, so seller and admin must use the same browser/device/site.</div>') +
         '</div>';
     }
 

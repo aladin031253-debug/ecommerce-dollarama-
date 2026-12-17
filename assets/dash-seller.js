@@ -689,7 +689,7 @@
               var details = '<div><strong>' + esc(loan.term || "Loan request") + '</strong></div>' +
                 '<div class="small muted">Status: ' + esc(loan.status || "pending") + '</div>' + proofHtml;
               return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
-            }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>');
+            }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet. After you submit, your request will appear here and in the admin Loan requests section (same browser/device).</div>');
     }
 
     if (id === "reviews") {
