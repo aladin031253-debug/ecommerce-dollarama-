@@ -797,26 +797,19 @@
       var chatAll = read(LIVE_CHAT_KEY, []);
       var threads = {};
       chatAll.forEach(function (message) {
-        var entry = threads[message.thread] || (threads[message.thread] = {
-          thread: message.thread, name: message.name, email: message.email,
-          last: message.date, count: 0, unread: 0
-        });
-        entry.name = message.name || entry.name;
-        entry.email = message.email || entry.email;
-        if (String(message.date) > String(entry.last)) entry.last = message.date;
+        var entry = threads[message.thread] || (threads[message.thread] = { thread: message.thread, name: message.name, email: message.email, last: message.date, count: 0, unread: 0 });
         entry.count += 1;
+        entry.last = message.date;
+        if (message.name) entry.name = message.name;
+        if (message.email) entry.email = message.email;
         if (message.role === "customer" && !message.readByAdmin) entry.unread += 1;
       });
-      var threadList = Object.keys(threads).map(function (key) { return threads[key]; })
-        .sort(function (a, b) { return String(b.last).localeCompare(String(a.last)); });
-      if (!activeChatThread || !threads[activeChatThread]) activeChatThread = threadList[0] ? threadList[0].thread : null;
-      var activeThread = activeChatThread ? threads[activeChatThread] : null;
+      var threadList = Object.keys(threads).map(function (key) { return threads[key]; }).sort(function (a, b) { return new Date(b.last) - new Date(a.last); });
+      if (!activeChatThread && threadList.length) activeChatThread = threadList[0].thread;
+      if (activeChatThread && !threads[activeChatThread] && threadList.length) activeChatThread = threadList[0].thread;
+      var activeThread = threads[activeChatThread];
       var conversation = chatAll.filter(function (message) { return message.thread === activeChatThread; });
-      var totalUnread = threadList.reduce(function (sum, entry) { return sum + entry.unread; }, 0);
-
-      return '<div class="panel"><div class="panel-head"><div><h2>Customer service · live chat</h2><p>' + threadList.length + " conversation" + (threadList.length === 1 ? "" : "s") + " · " + totalUnread + " unread</p></div>" +
-          '<button type="button" class="btn btn-outline btn-sm" id="chat-refresh">' + icon("refresh", 13) + " Refresh</button></div>" +
-        notice("Messages sent from the Live chat button appear here. Reply below and the customer sees it in their chat widget in this browser.", "") +
+      return '<div class="panel"><div class="panel-head"><div><h2>Customer service</h2><p>Reply to customers who used the live chat button. Messages are stored in this browser for this static demo.</p></div><button class="btn btn-outline btn-sm" type="button" id="chat-refresh">Refresh</button></div>' +
         (threadList.length
           ? '<div class="admin-chat-layout' + (chatMobileShowThread ? ' mobile-show-thread' : '') + '"><div class="thread-list">' + threadList.map(function (entry) {
               return '<div class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '" role="button" tabindex="0">' +
@@ -852,746 +845,200 @@
       "</div>";
     }
 
-    if (id === "support") {
-      return '<div class="panel"><div class="panel-head"><h2>Support tickets</h2><p>' + state.tickets.length + " tickets</p></div>" +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Ticket</th><th>Customer</th><th>Status</th><th>Priority</th><th>Opened</th><th>Actions</th></tr></thead><tbody>' +
-        newestFirst(state.tickets).map(function (ticket) {
-          return "<tr><td><span class=\"cell-main\">" + esc(ticket.number) + '</span><span class="cell-sub">' + esc(ticket.subject) + "</span></td><td>" + esc(ticket.customer) + "</td><td>" + badge(ticket.status, ticket.status === "open" ? "badge-yellow" : ticket.status === "pending" ? "badge-yellow" : "badge-green") + "</td><td>" + esc(ticket.priority) + "</td><td>" + formatDate(ticket.date) + "</td>" +
-            '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="support.html">Open</a>' + (ticket.status !== "closed" ? '<button class="btn btn-outline btn-sm" data-ticket="' + ticket.id + '">Close</button>' : "") + "</div></td></tr>";
-        }).join("") + "</tbody></table></div></div>";
-    }
-
-    if (id === "pages") {
-      var legal = Object.keys(window.LEGAL_DOCS || {});
-      var company = Object.keys(window.COMPANY_PAGES || {});
-      return '<div class="panel"><div class="panel-head"><h2>Pages &amp; policies</h2><p>Content lives in assets/data.js</p></div>' +
-        '<div class="mini-grid">' + legal.concat(company).map(function (slug) {
-          var title = (window.LEGAL_DOCS[slug] || window.COMPANY_PAGES[slug]).title;
-          return '<div class="mini-card"><h3>' + esc(title) + '</h3><p>' + esc(slug) + '.html</p><a class="link-inline" href="' + slug + '.html">View page</a></div>';
-        }).join("") + "</div>" +
-        notice("This is a static site. Edit the text in assets/data.js and it updates every page on reload.", "") + "</div>";
-    }
-
-    if (id === "faqs") {
-      return '<div class="panel"><div class="panel-head"><h2>FAQ entries</h2><p>' + state.faqs.length + " questions</p></div>" +
-        state.faqs.slice(0, 40).map(function (faq) {
-          return '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.4rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:12rem"><strong style="font-size:.74rem">' + esc(faq.question) + '</strong><br><span class="small muted">' + esc(faq.category) + '</span></span>' + badge(faq.active ? "visible" : "hidden", faq.active ? "badge-green" : "badge-yellow") +
-            '<button class="btn btn-ghost btn-sm" data-faq="' + esc(faq.id) + '">' + (faq.active ? "Hide" : "Show") + "</button></div>";
-        }).join("") + "</div>";
-    }
-
-    if (id === "banners") {
-      return '<div class="panel"><div class="panel-head"><h2>Homepage banners</h2></div>' +
-        state.banners.map(function (banner) {
-          return '<div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.45rem 0;border-bottom:1px solid #f2ecdf"><span style="flex:1;min-width:12rem;font-size:.76rem;font-weight:600">' + esc(banner.title) + "</span>" + badge(banner.active ? "live" : "hidden", banner.active ? "badge-green" : "badge-yellow") +
-            '<button class="btn btn-ghost btn-sm" data-banner="' + banner.id + '">' + (banner.active ? "Hide" : "Publish") + "</button></div>";
-        }).join("") + "</div>";
-    }
-
-    if (id === "newsletter") {
-      var subscribers = read(D.keys.newsletter, []);
-      return '<div class="panel"><div class="panel-head"><h2>Newsletter subscribers</h2><p>' + subscribers.length + " saved in this browser</p></div>" +
-        (subscribers.length ? '<ul class="mini-grid">' + subscribers.map(function (email) { return '<li class="mini-card"><h3>' + esc(email) + "</h3><p>Subscribed from the footer form.</p></li>"; }).join("") + "</ul>"
-          : '<div class="empty-mini">No subscribers on this device yet. Use the footer signup to test it.</div>') + "</div>";
-    }
-
-    if (id === "settings") {
-      var customPassword = validPasswordHash(read(PASSWORD_KEY, ""));
-      return '<div class="panel"><div class="panel-head"><h2>Marketplace settings</h2><p>Saved for this browser.</p></div>' +
-        '<form id="admin-settings-form" class="form-grid">' +
-          '<div class="field"><label class="label" for="admin-site-name">Site name</label><input class="input" id="admin-site-name" value="' + esc(state.settings.site_name) + '"></div>' +
-          '<div class="field"><label class="label" for="admin-tagline">Tagline</label><input class="input" id="admin-tagline" value="' + esc(state.settings.tagline) + '"></div>' +
-          '<div class="field"><label class="label" for="admin-support-email">Support email</label><input class="input" id="admin-support-email" type="email" value="' + esc(state.settings.support_email) + '"></div>' +
-          '<div class="field full"><p class="label">Commission &amp; seller resale</p><p class="small muted" style="margin:0">Seller commission ' + fee.seller + "% + company commission " + fee.admin + "; sellers get " + fee.resaleDiscount + "% off every store item to resell. <a class=\"link-inline\" href=\"#deliverall\">Change in Deliver all &amp; fees</a></p></div>" +
-          '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save settings</button></div>' +
-        "</form>" + notice("These settings are saved for the company dashboard.", "") +
-        '<div style="margin-top:.7rem;border-top:1px solid #f2ecdf;padding-top:.7rem"><p class="small" style="font-weight:700">Fresh start</p><p class="small muted">Clear every company change, role override and audit entry, then reload from zero.</p>' +
-        '<button type="button" class="btn btn-outline btn-sm" id="admin-reset" style="margin-top:.4rem">' + icon("refresh", 13) + " Reset company dashboard data</button></div></div>" +
-        '<div class="panel"><div class="panel-head"><div><h2>Change company password</h2><p>Used on the company lock screen when someone does not have a company account.</p></div>' +
-          badge(customPassword ? "Custom password set" : "Default password in use", customPassword ? "badge-green" : "badge-yellow") + "</div>" +
-          '<form id="admin-password-form" class="form-grid">' +
-            '<div class="field full"><label class="label" for="admin-current-password">Current company password</label><input class="input" id="admin-current-password" type="password" autocomplete="current-password" required></div>' +
-            '<div class="field"><label class="label" for="admin-new-password">New password</label><input class="input" id="admin-new-password" type="password" autocomplete="new-password" minlength="8" required></div>' +
-            '<div class="field"><label class="label" for="admin-confirm-password">Confirm new password</label><input class="input" id="admin-confirm-password" type="password" autocomplete="new-password" minlength="8" required></div>' +
-            '<p class="small" id="admin-password-msg" role="status" hidden></p>' +
-            '<div class="full"><button class="btn btn-dark btn-sm" type="submit">' + icon("lock", 13) + ' Update company password</button> <span class="small muted">At least 8 characters. Saved as a SHA-256 hash in this browser only.</span></div>' +
-          "</form>" +
-          notice("This updates the company password for this browser. Accounts with company access still bypass the lock screen, and the new password is required the next time the lock screen is shown.", "") +
-        "</div>";
-    }
-
-    if (id === "audit") {
-      return '<div class="panel"><div class="panel-head"><h2>Audit logs</h2><p>Newest first</p></div><div class="timeline">' +
-        state.logs.map(function (entry) {
-          return '<div class="timeline-item done"><span class="timeline-dot"></span><div><p>' + esc(entry.action) + ' <span class="muted">· ' + esc(entry.entity) + "</span></p><span>" + esc(entry.actor) + " · " + formatDateTime(entry.date) + "</span></div></div>";
-        }).join("") + "</div></div>";
-    }
-
-    return '<div class="empty-mini">Section not available.</div>';
+    return '<div class="panel"><div class="empty-mini">This section is not available.</div></div>';
   }
 
-  function renderPanel(id) {
-    var mount = $("#admin-panel");
-    if (!mount) return;
-    mount.innerHTML = panel(id);
-    $$(".data-table", mount).forEach(function (table) {
-      var tbody = table.querySelector("tbody");
-      if (tbody && !tbody.children.length) {
-        var cols = table.querySelectorAll("thead th").length || 1;
-        tbody.innerHTML = emptyRow(cols, "No records yet.");
-      }
-    });
-    $$(".timeline", mount).forEach(function (timeline) {
-      if (!timeline.children.length) timeline.innerHTML = '<div class="empty-mini">No activity recorded yet.</div>';
-    });
-    $$("[data-admin-panel]").forEach(function (link) {
-      if (link.dataset.adminPanel === id) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
-    });
-    wire(id);
-    D.reveal(mount);
-  }
-
-  function wire(id) {
-    function refresh() { save(); renderPanel(id); }
-
-    $$("[data-user]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.customers = state.customers.map(function (user) {
-          return user.id === Number(button.dataset.user) ? Object.assign({}, user, { status: user.status === "active" ? "suspended" : "active" }) : user;
-        });
-        log("Customer account status changed", "user #" + button.dataset.user);
-        refresh();
-      });
-    });
-    var userSearch = $("#admin-user-search");
-    if (userSearch) {
-      var roleFilter = "all";
-      var suspendedOnly = false;
-      var applyUserFilters = function () {
-        var query = userSearch.value.trim().toLowerCase();
-        var shown = 0;
-        $$("[data-user-row]").forEach(function (row) {
-          var matchesText = !query || row.dataset.userRow.indexOf(query) !== -1;
-          var matchesRole = roleFilter === "all" || row.dataset.role === roleFilter;
-          var matchesStatus = !suspendedOnly || row.dataset.status !== "active";
-          var visible = matchesText && matchesRole && matchesStatus;
-          row.hidden = !visible;
-          if (visible) shown += 1;
-        });
-        var counter = $("#admin-user-shown");
-        if (counter) counter.textContent = shown + " shown";
-      };
-      userSearch.addEventListener("input", applyUserFilters);
-      $$("[data-user-role]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          roleFilter = button.dataset.userRole;
-          $$("[data-user-role]").forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
-          applyUserFilters();
-        });
-      });
-      $$("[data-user-status]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          suspendedOnly = !suspendedOnly;
-          button.setAttribute("aria-pressed", String(suspendedOnly));
-          applyUserFilters();
-        });
-      });
-      $$("[data-user-view]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userView); });
-          if (!account) return;
-          var dialog = $("#user-dialog");
-          var mount = $("#user-dialog-body");
-          if (!dialog || !mount) return;
-          var initials = account.name.split(/\s+/).map(function (part) { return part[0]; }).slice(0, 2).join("").toUpperCase();
-          mount.innerHTML = '<div style="display:flex;gap:.7rem;align-items:center">' +
-            '<span class="avatar" style="display:grid;place-items:center;width:3rem;height:3rem;border-radius:999px;background:var(--yellow);font-weight:800">' + esc(initials) + "</span>" +
-            '<div><p style="font-weight:800">' + esc(account.name) + '</p><p class="small muted">' + esc(account.email) + "</p></div></div>" +
-            '<div class="mini-grid" style="margin-top:.7rem">' +
-              '<div class="mini-card"><h3>Role</h3><p style="text-transform:capitalize">' + esc(account.role) + "</p></div>" +
-              '<div class="mini-card"><h3>Status</h3><p style="text-transform:capitalize">' + esc(account.status) + "</p></div>" +
-              '<div class="mini-card"><h3>Orders</h3><p>' + account.orders + "</p></div>" +
-              '<div class="mini-card"><h3>Lifetime spend</h3><p>' + money(account.spent) + "</p></div>" +
-              (account.store ? '<div class="mini-card"><h3>Store</h3><p>' + esc(account.store) + "</p></div>" : "") +
-              (account.sellerPending ? '<div class="mini-card"><h3>Seller application</h3><p>' + esc(account.sellerPending) + " · pending</p></div>" : "") +
-              '<div class="mini-card"><h3>Joined</h3><p>' + formatDate(account.joined) + "</p></div>" +
-            "</div>" +
-            '<div class="pill-row" style="margin-top:.7rem;justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" data-dialog-close>Close</button>' +
-              '<button type="button" class="btn btn-outline btn-sm" data-dialog-balance="' + account.id + '">Adjust balance</button>' +
-              '<button type="button" class="btn btn-dark btn-sm" data-dialog-user="' + account.id + '">' + (account.status === "active" ? "Suspend account" : "Activate account") + "</button></div>";
-          $("[data-dialog-balance]", mount).addEventListener("click", function () {
-            balanceTargetEmail = account.email;
-            dialog.close();
-            location.hash = "balances";
-          });
-          $("[data-dialog-user]", mount).addEventListener("click", function () {
-            state.customers = state.customers.map(function (item) {
-              return item.id === account.id ? Object.assign({}, item, { status: item.status === "active" ? "suspended" : "active" }) : item;
-            });
-            log("Account status changed", "user #" + account.id);
-            save();
-            dialog.close();
-            renderPanel("customers");
-          });
-          if (typeof dialog.showModal === "function") dialog.showModal();
-        });
-      });
-      $$("[data-user-admin]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userAdmin); });
-          if (!account) return;
-          var email = String(account.email).toLowerCase();
-          var overrides = read("dollarama-preview-role-overrides", {});
-          var nextRole = account.role === "admin" ? (account.store ? "seller" : "customer") : "admin";
-          overrides[email] = nextRole;
-          write("dollarama-preview-role-overrides", overrides);
-          state.customers = state.customers.map(function (item) {
-            return item.id === account.id ? Object.assign({}, item, { role: nextRole }) : item;
-          });
-          var session = D.currentUser();
-          if (session && String(session.email).toLowerCase() === email) {
-            D.setUser(Object.assign({}, session, { role: nextRole }));
-          }
-          log("User role changed to " + nextRole, email);
-          toast(account.name + " is now " + (nextRole === "admin" ? "a company account" : nextRole) + ".");
-          save();
-          renderPanel("customers");
-        });
-      });
-      $$("[data-user-delete]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var account = state.customers.find(function (item) { return item.id === Number(button.dataset.userDelete); });
-          if (!account) return;
-          var email = String(account.email).toLowerCase();
-          if (!window.confirm("Delete " + account.name + " (" + account.email + ")?\n\nThis removes the account, its saved data and its role. It cannot be undone.")) return;
-          state.customers = state.customers.filter(function (item) { return item.id !== account.id; });
-          write("dollarama-preview-registered-users", read("dollarama-preview-registered-users", []).filter(function (entry) {
-            return String(entry.email).toLowerCase() !== email;
-          }));
-          var overrides = read("dollarama-preview-role-overrides", {});
-          delete overrides[email];
-          write("dollarama-preview-role-overrides", overrides);
-          Object.keys(localStorage).forEach(function (key) {
-            if (key.endsWith("@@" + email)) localStorage.removeItem(key);
-          });
-          var application = read("dollarama-preview-seller-application", null);
-          if (application && String(application.email).toLowerCase() === email) write("dollarama-preview-seller-application", null);
-          log("User deleted", email);
-          save();
-          toast(account.name + " deleted.");
-          var session = D.currentUser();
-          if (session && String(session.email).toLowerCase() === email) {
-            D.signOut();
-            location.href = "index.html";
-            return;
-          }
-          renderPanel("customers");
-        });
-      });
-      var keepOnly = $("#keep-only-me");
-      if (keepOnly) keepOnly.addEventListener("click", function () {
-        var session = D.currentUser();
-        if (!session) return;
-        var email = String(session.email).toLowerCase();
-        if (!window.confirm("Remove every other account from this browser? Their saved carts, orders, addresses and roles will be deleted. This cannot be undone.")) return;
-        state.customers = state.customers.filter(function (item) { return String(item.email).toLowerCase() === email; });
-        write("dollarama-preview-registered-users", read("dollarama-preview-registered-users", []).filter(function (entry) {
-          return String(entry.email).toLowerCase() === email;
-        }));
-        var overrides = read("dollarama-preview-role-overrides", {});
-        Object.keys(overrides).forEach(function (key) { if (key !== email) delete overrides[key]; });
-        write("dollarama-preview-role-overrides", overrides);
-        Object.keys(localStorage).forEach(function (key) {
-          if (key.indexOf("dollarama-preview-") === 0 && key.indexOf("@@") !== -1 && !key.endsWith("@@" + email)) localStorage.removeItem(key);
-        });
-        state.applications = state.applications.filter(function (application) {
-          return String(application.email).toLowerCase() === email;
-        });
-        var application = read("dollarama-preview-seller-application", null);
-        if (application && String(application.email).toLowerCase() !== email) write("dollarama-preview-seller-application", null);
-        log("Removed other accounts", email);
-        save();
-        toast("Only " + session.name + "'s account remains in this browser.");
-        renderPanel("customers");
-      });
-      applyUserFilters();
-    }
-    var productSearch = $("#admin-product-search");
-    if (productSearch) productSearch.addEventListener("input", function () {
-      var query = productSearch.value.trim().toLowerCase();
-      $$("[data-product-row]").forEach(function (row) { row.hidden = query && row.dataset.productRow.indexOf(query) === -1; });
-    });
-
-    $$("[data-application]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        var status = button.dataset.applicationAction;
-        state.applications = state.applications.map(function (application) {
-          return application.id === Number(button.dataset.application) ? Object.assign({}, application, { status: status }) : application;
-        });
-        var reviewed = state.applications.find(function (application) { return application.id === Number(button.dataset.application); });
-        var reviewedEmail = reviewed ? String(reviewed.email).toLowerCase() : "";
-        if (reviewed && status === "approved") {
-          var matched = false;
-          state.customers = state.customers.map(function (user) {
-            if (String(user.email).toLowerCase() !== reviewedEmail) return user;
-            matched = true;
-            return Object.assign({}, user, { role: "seller", store: reviewed.store, sellerPending: null });
-          });
-          if (!matched) {
-            state.customers.push({
-              id: 8000 + Number(reviewed.id), name: reviewed.applicant, email: reviewed.email, role: "seller",
-              status: "active", joined: reviewed.date, orders: 0, spent: 0, store: reviewed.store
-            });
-          }
-          var sellerRegistry = read("dollarama-preview-registered-users", []);
-          write("dollarama-preview-registered-users", sellerRegistry.map(function (entry) {
-            return String(entry.email).toLowerCase() === reviewedEmail
-              ? Object.assign({}, entry, { role: "seller", store: reviewed.store })
-              : entry;
-          }));
-          var sellerRoles = read("dollarama-preview-role-overrides", {});
-          sellerRoles[reviewedEmail] = "seller";
-          write("dollarama-preview-role-overrides", sellerRoles);
-        } else if (reviewed && status === "rejected") {
-          state.customers = state.customers.map(function (user) {
-            return String(user.email).toLowerCase() === reviewedEmail ? Object.assign({}, user, { sellerPending: null }) : user;
-          });
-        }
+  function wireAdminPanel(id) {
+    // Generic/admin actions
+    $$("#admin-panel [data-application-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idNum = Number(btn.getAttribute("data-application"));
+        var action = btn.getAttribute("data-application-action");
+        var app = state.applications.find(function (a) { return Number(a.id) === idNum; });
+        if (!app) return;
+        app.status = action;
         var local = read(APPLICATION_KEY, null);
-        if (local && status === "approved") { local.status = "approved"; write(APPLICATION_KEY, local); }
-        if (local && status === "rejected") { local.status = "rejected"; local.note = "Rejected after company review."; write(APPLICATION_KEY, local); }
-        log("Seller application " + status, "application #" + button.dataset.application);
-        toast("Application " + status + ".");
-        refresh();
-      });
-    });
-
-    $$("[data-product]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        var action = button.dataset.productAction;
-        state.products = state.products.map(function (product) {
-          if (product.id !== Number(button.dataset.product)) return product;
-          return action === "feature" ? Object.assign({}, product, { featured: !product.featured }) : Object.assign({}, product, { status: "archived" });
-        });
-        log(action === "feature" ? "Product feature toggled" : "Product archived", "product #" + button.dataset.product);
-        refresh();
-      });
-    });
-
-    $$("[data-order-save]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        var number = button.dataset.orderSave;
-        var select = $("[data-order-select='" + number + "']");
-        var status = select ? select.value : "processing";
-        var target = state.orders.filter(function (order) { return order.number === number; })[0];
-        applyOrderStatus(number, status, "Status updated by the company.");
-        log("Order status updated to " + status, number);
-        toast(status === "delivered" && target && target.sellerEmail
-          ? "Order " + number + " delivered. " + money(sellerNetCents(orderTotal(target))) + " credited to " + (target.sellerName || target.sellerEmail) + "."
-          : "Order " + number + " marked " + status.replace(/_/g, " ") + ".");
-        refresh();
-      });
-    });
-
-    if (id === "sendorder") {
-      var assignForm = $("#assign-order-form");
-      var assignTotal = $("#assign-total");
-      var assignItemSelect = $("#assign-item");
-      var refreshAssignItems = function () {
-        if (!assignItemSelect) return;
-        var sellerEmail = $("#assign-seller") ? $("#assign-seller").value : "";
-        var items = sellerInventoryItems(sellerEmail);
-        assignItemSelect.innerHTML = items.length
-          ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("")
-          : '<option value="">No items in this seller\'s inventory</option>';
-        assignItemSelect.disabled = !items.length;
-        updateAssignTotal();
-      };
-      var updateAssignTotal = function () {
-        if (!assignTotal || !assignForm) return;
-        var product = productById($("#assign-item").value);
-        var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 1));
-        if (!product) { assignTotal.textContent = ""; return; }
-        var assignFee = feeSummary();
-        assignTotal.textContent = "Order total: " + money(product.price * qty) + " · seller receives " + money(sellerNetCents(product.price * qty)) + " after delivery (" + assignFee.seller + "% seller + " + assignFee.admin + "% company commission)";
-      };
-      if (assignForm) {
-        if ($("#assign-seller")) $("#assign-seller").addEventListener("change", refreshAssignItems);
-        if (assignItemSelect) assignItemSelect.addEventListener("change", updateAssignTotal);
-        $("#assign-qty").addEventListener("input", updateAssignTotal);
-        refreshAssignItems();
-        assignForm.addEventListener("submit", function (event) {
-          event.preventDefault();
-          var sellerEmail = $("#assign-seller").value;
-          var seller = adminSellers().filter(function (item) { return item.email === sellerEmail; })[0];
-          var items = sellerInventoryItems(sellerEmail);
-          var selectedId = $("#assign-item").value;
-          var product = items.find(function (item) { return String(item.id) === String(selectedId); }) || productById(selectedId);
-          var qty = Math.max(1, Math.round(Number($("#assign-qty").value) || 0));
-          if (!seller) return toast("Choose a registered seller.");
-          if (!items.length) return toast("This seller has no items in inventory.");
-          if (!product) return toast("Choose an item from this seller's inventory.");
-          if (!(qty > 0)) return toast("Enter a quantity of at least 1.");
-          var total = product.price * qty;
-          var now = new Date().toISOString();
-          var number = "DRM-" + now.slice(2, 10).replace(/-/g, "") + "-" + String(Math.floor(Math.random() * 90000 + 10000));
-          var customerName = $("#assign-customer").value.trim() || "Marketplace order";
-          var note = $("#assign-note").value.trim();
-          var order = {
-            id: Date.now(), number: number, date: now.slice(0, 10),
-            status: "processing", paymentStatus: "paid", paymentMethod: "admin",
-            items: [{ productId: product.id, name: product.name, qty: qty, price: product.price }],
-            subtotal: total, discount: 0, shipping: 0, tax: 0, total: total,
-            customer: { name: customerName, email: "" },
-            sellerEmail: seller.email, sellerName: seller.store, assignedByAdmin: true,
-            notes: note,
-            timeline: [
-              { status: "placed", message: "Order created by the company.", date: now },
-              { status: "processing", message: "Order sent to " + seller.store + " by the company.", date: now }
-            ]
-          };
-          var globalOrders = read("dollarama-preview-all-orders", []);
-          globalOrders.unshift(order);
-          write("dollarama-preview-all-orders", globalOrders);
-          state.orders.unshift(Object.assign({}, order, { adminStatus: "processing" }));
-          var overrides = read(GLOBAL_STATUS_KEY, {});
-          overrides[number] = "processing";
-          write(GLOBAL_STATUS_KEY, overrides);
-          log("Order sent to seller", number + " → " + seller.email);
-          toast("Order " + number + " sent to " + seller.store + ". Seller is credited after delivery.");
-          refresh();
-        });
-      }
-      $$("[data-send-deliver]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var number = button.dataset.sendDeliver;
-          var target = state.orders.filter(function (order) { return order.number === number; })[0];
-          applyOrderStatus(number, "delivered", "Delivered by the company.");
-          log("Order delivered", number);
-          toast(target && target.sellerEmail
-            ? "Order " + number + " delivered. " + money(sellerNetCents(orderTotal(target))) + " credited to " + (target.sellerName || target.sellerEmail) + "."
-            : "Order " + number + " marked delivered.");
-          refresh();
-        });
-      });
-    }
-
-    if (id === "deliverall") {
-      var deliverAllButton = $("#admin-deliver-all");
-      if (deliverAllButton) deliverAllButton.addEventListener("click", function () {
-        var result = markAllOrdersDelivered();
-        if (!result.count) return toast("No orders are waiting for delivery.");
-        log("Pending orders marked delivered", result.count + " order" + (result.count === 1 ? "" : "s"));
-        toast(result.count + " order" + (result.count === 1 ? "" : "s") + " marked delivered." + (result.credited > 0 ? " " + money(result.credited) + " credited to sellers." : ""));
-        refresh();
-      });
-      var commissionForm = $("#commission-form");
-      if (commissionForm) commissionForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var readPercent = function (selector) {
-          var raw = $(selector).value.trim();
-          return raw === "" ? NaN : Number(raw);
-        };
-        var sellerPct = readPercent("#commission-seller");
-        var adminPct = readPercent("#commission-admin");
-        var resalePct = readPercent("#commission-resale");
-        if (!isFinite(sellerPct) || sellerPct < 0 || sellerPct > 60) return toast("Seller commission must be between 0 and 60%.");
-        if (!isFinite(adminPct) || adminPct < 0 || adminPct > 60) return toast("Company commission must be between 0 and 60%.");
-        if (sellerPct + adminPct > 95) return toast("Seller and company commission can't add up to more than 95%.");
-        if (!isFinite(resalePct) || resalePct < 0 || resalePct > 90) return toast("Seller resale discount must be between 0 and 90%.");
-        if (D.saveCommissionSettings) D.saveCommissionSettings({ seller: sellerPct, admin: adminPct, resaleDiscount: resalePct });
-        log("Commission settings saved", "seller " + sellerPct + "%, company " + adminPct + "%, resale discount " + resalePct + "%");
-        toast("Commission saved: seller " + sellerPct + "% + company " + adminPct + "%, seller resale discount " + resalePct + "%.");
-        refresh();
-      });
-    }
-
-    if (id === "deposits") {
-      $$("[data-deposit]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var depositId = Number(button.dataset.deposit);
-          var action = button.dataset.depositAction;
-          var note = action === "rejected" ? (window.prompt("Reason for rejection", "Transaction could not be verified") || "") : "";
-          var requests = read("dollarama-preview-deposit-requests", []);
-          var target = requests.filter(function (request) { return request.id === depositId; })[0];
-          write("dollarama-preview-deposit-requests", requests.map(function (request) {
-            return request.id === depositId
-              ? Object.assign({}, request, { status: action, adminNote: note || "Approved", reviewedAt: new Date().toISOString() })
-              : request;
-          }));
-          log("Deposit " + action, "request #" + depositId);
-          toast(action === "approved" && target
-            ? "Deposit approved. " + adminUsdt(target.amount) + " credited to the seller wallet."
-            : "Deposit " + action + ".");
-          renderPanel("deposits");
-        });
-      });
-    }
-
-    if (id === "balances") {
-      var balanceForm = $("#balance-form");
-      if (balanceForm) balanceForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var email = $("#balance-user").value;
-        var amount = Math.round(Number($("#balance-amount").value) * 100);
-        var note = $("#balance-note").value.trim();
-        if (!email) return toast("Choose a user.");
-        if (!amount) return toast("Enter an amount other than zero.");
-        var account = state.customers.find(function (user) { return user.email === email; });
-        var list = read(ADJUST_KEY, []);
-        list.unshift({
-          id: Date.now(), email: email, name: account ? account.name : email, amount: amount,
-          note: note || "Manual adjustment", date: new Date().toISOString(), admin: "Alex Company"
-        });
-        write(ADJUST_KEY, list);
-        log("Balance adjusted " + (amount > 0 ? "+" : "") + (amount / 100).toFixed(2), email);
-        toast("Balance adjusted.");
-        renderPanel("balances");
-      });
-      $$("[data-adjust-reverse]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var list = read(ADJUST_KEY, []);
-          var entry = list.find(function (item) { return item.id === Number(button.dataset.adjustReverse); });
-          if (!entry) return;
-          if (!window.confirm("Reverse this adjustment?")) return;
-          list.unshift({
-            id: Date.now(), email: entry.email, name: entry.name, amount: -Number(entry.amount),
-            note: "Reversal: " + (entry.note || "adjustment"), date: new Date().toISOString(), admin: "Alex Company"
-          });
-          write(ADJUST_KEY, list);
-          log("Balance adjustment reversed", entry.email);
-          renderPanel("balances");
-        });
-      });
-    }
-
-    if (id === "crypto") {
-      $$("[data-network-save]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var index = Number(button.dataset.networkSave);
-          var list = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).slice();
-          var name = $("[data-network-name='" + index + "']").value.trim();
-          var address = $("[data-network-address='" + index + "']").value.trim();
-          if (!name || !address) return toast("Enter both a network name and an address.");
-          list[index] = Object.assign({}, list[index], { name: name, address: address });
-          write("dollarama-preview-crypto-networks", list);
-          toast("Network saved.");
-          renderPanel("crypto");
-        });
-      });
-      $$("[data-network-remove]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          if (!window.confirm("Remove this deposit network?")) return;
-          var list = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).slice();
-          list.splice(Number(button.dataset.networkRemove), 1);
-          write("dollarama-preview-crypto-networks", list);
-          toast("Network removed.");
-          renderPanel("crypto");
-        });
-      });
-      var networkForm = $("#network-form");
-      if (networkForm) networkForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var name = $("#network-new-name").value.trim();
-        var address = $("#network-new-address").value.trim();
-        if (!name || !address) return toast("Enter both a network name and an address.");
-        var list = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).slice();
-        list.push({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: name, address: address });
-        write("dollarama-preview-crypto-networks", list);
-        toast("Network added.");
-        renderPanel("crypto");
-      });
-    }
-
-    $$("[data-payout]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.payouts = state.payouts.map(function (payout) {
-          return payout.id === Number(button.dataset.payout) ? Object.assign({}, payout, { status: button.dataset.payoutAction }) : payout;
-        });
-        write("dollarama-preview-all-payouts", read("dollarama-preview-all-payouts", []).map(function (payout) {
-          return payout.id === Number(button.dataset.payout) ? Object.assign({}, payout, { status: button.dataset.payoutAction }) : payout;
-        }));
-        log("Payout " + button.dataset.payoutAction, "payout #" + button.dataset.payout);
-        refresh();
-        var payoutNav = document.querySelector('.dash-side a[data-admin-panel="payouts"]');
-        if (payoutNav) {
-          var remaining = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
-          var navBadge = payoutNav.querySelector(".badge");
-          if (remaining) {
-            if (!navBadge) {
-              navBadge = document.createElement("span");
-              navBadge.className = "badge badge-yellow";
-              navBadge.style.marginLeft = "auto";
-              payoutNav.appendChild(navBadge);
-            }
-            navBadge.textContent = String(remaining);
-          } else if (navBadge) {
-            navBadge.remove();
-          }
+        if (local && (String(local.email||'').toLowerCase() === String(app.email||'').toLowerCase() || local.store === app.store)) { local.status = action; write(APPLICATION_KEY, local); }
+        if (action === "approved") {
+          var email = String(app.email || "").toLowerCase();
+          var match = state.customers.find(function (u) { return String(u.email).toLowerCase() === email; });
+          if (match) { match.role = "seller"; match.store = app.store; match.sellerPending = null; }
+          else state.customers.push({ id: 8000 + Number(app.id), uid: (D.uidForEmail ? D.uidForEmail(app.email) : ""), name: app.applicant, email: app.email, role: "seller", status: "active", joined: app.date, orders: 0, spent: 0, store: app.store });
         }
+        log("Seller application " + action, app.store || app.email); save(); toast("Application " + action + "."); renderPanel(id);
       });
     });
-
-    $$("[data-refund]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.refunds = state.refunds.map(function (refund) {
-          return refund.id === Number(button.dataset.refund) ? Object.assign({}, refund, { status: button.dataset.refundAction }) : refund;
-        });
-        write("dollarama-preview-all-returns", read("dollarama-preview-all-returns", []).map(function (item) {
-          return item.id === Number(button.dataset.refund) ? Object.assign({}, item, { status: button.dataset.refundAction }) : item;
-        }));
-        log("Refund " + button.dataset.refundAction, "refund #" + button.dataset.refund);
-        refresh();
+    $$("#admin-panel [data-user-status]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var uid = btn.getAttribute("data-user-status");
+        var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
+        if (!user) return; user.status = user.status === "suspended" ? "active" : "suspended";
+        log("User " + user.status, user.email); save(); renderPanel(id);
       });
     });
-
-    $$("[data-coupon]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.coupons = state.coupons.map(function (coupon) {
-          return coupon.id === Number(button.dataset.coupon) ? Object.assign({}, coupon, { active: !coupon.active }) : coupon;
-        });
-        log("Coupon status toggled", "coupon #" + button.dataset.coupon);
-        refresh();
+    $$("#admin-panel [data-user-role]").forEach(function (sel) {
+      sel.addEventListener("change", function () {
+        var uid = sel.getAttribute("data-user-role");
+        var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
+        if (!user) return; user.role = sel.value;
+        var overrides = read("dollarama-preview-role-overrides", {}); overrides[String(user.email||'').toLowerCase()] = sel.value; write("dollarama-preview-role-overrides", overrides);
+        log("User role changed", user.email + " -> " + sel.value); save(); renderPanel(id);
       });
     });
-
-    $$("[data-category]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.categories = state.categories.map(function (category) {
-          return category.slug === button.dataset.category ? Object.assign({}, category, { active: !category.active }) : category;
-        });
-        log("Category visibility toggled", button.dataset.category);
-        refresh();
+    $$("#admin-panel [data-user-delete]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var uid = btn.getAttribute("data-user-delete");
+        var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
+        if (!user || !confirm("Delete this user record?")) return;
+        state.customers = state.customers.filter(function (u) { return String(u.id) !== String(uid); });
+        log("User deleted", user.email); save(); renderPanel(id);
       });
     });
-
-    $$("[data-review]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.reviews = state.reviews.map(function (review) {
-          return review.id === Number(button.dataset.review) ? Object.assign({}, review, { status: button.dataset.reviewAction }) : review;
-        });
-        write("dollarama-preview-all-reviews", read("dollarama-preview-all-reviews", []).map(function (review) {
-          return review.id === Number(button.dataset.review) ? Object.assign({}, review, { status: button.dataset.reviewAction }) : review;
-        }));
-        log("Review " + button.dataset.reviewAction, "review #" + button.dataset.review);
-        refresh();
+    $$("#admin-panel [data-order-save]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var number = btn.getAttribute("data-order-save");
+        var sel = document.querySelector('[data-order-select="' + CSS.escape(number) + '"]');
+        if (!sel) return;
+        applyOrderStatus(number, sel.value, "Order marked " + sel.value.replace(/_/g,' ') + " by company.");
+        log("Order status updated", number + " -> " + sel.value); save(); toast("Order updated."); renderPanel(id);
       });
     });
-
-    $$("[data-report]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.reports = state.reports.map(function (report) {
-          return report.id === Number(button.dataset.report) ? Object.assign({}, report, { status: button.dataset.reportAction }) : report;
-        });
-        log("Report " + button.dataset.reportAction, "report #" + button.dataset.report);
-        refresh();
+    $$("#admin-panel [data-send-deliver]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var number = btn.getAttribute("data-send-deliver");
+        applyOrderStatus(number, "delivered", "Delivered by the company.");
+        log("Order delivered", number); save(); toast("Order marked delivered."); renderPanel(id);
       });
     });
-
-    $$("[data-ticket]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.tickets = state.tickets.map(function (ticket) {
-          return ticket.id === Number(button.dataset.ticket) ? Object.assign({}, ticket, { status: "closed" }) : ticket;
-        });
-        write(TICKETS_KEY, read(TICKETS_KEY, []).map(function (ticket) {
-          return ticket.id === Number(button.dataset.ticket) ? Object.assign({}, ticket, { status: "closed" }) : ticket;
-        }));
-        log("Support ticket closed", "ticket #" + button.dataset.ticket);
-        refresh();
+    var deliverAllBtn = $("#deliver-all-btn");
+    if (deliverAllBtn) deliverAllBtn.addEventListener("click", function () {
+      if (!confirm("Mark all non-delivered orders as delivered and credit sellers?")) return;
+      var result = markAllOrdersDelivered();
+      log("Delivered all orders", result.count + " orders"); save(); toast(result.count ? (result.count + " order(s) marked delivered.") : "No orders to deliver."); renderPanel("deliverall");
+    });
+    $$("#admin-panel [data-payout-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pid = Number(btn.getAttribute("data-payout")); var action = btn.getAttribute("data-payout-action");
+        state.payouts = state.payouts.map(function (p) { return Number(p.id) === pid ? Object.assign({}, p, { status: action, updatedAt: new Date().toISOString() }) : p; });
+        write("dollarama-preview-all-payouts", state.payouts); log("Payout " + action, "#" + pid); save(); toast("Payout " + action + "."); renderPanel(id);
       });
     });
-
-    $$("[data-faq]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.faqs = state.faqs.map(function (faq) {
-          return faq.id === button.dataset.faq ? Object.assign({}, faq, { active: !faq.active }) : faq;
-        });
-        refresh();
+    $$("#admin-panel [data-deposit-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var did = Number(btn.getAttribute("data-deposit")); var action = btn.getAttribute("data-deposit-action");
+        var list = read("dollarama-preview-deposit-requests", []);
+        list = list.map(function (r) { return Number(r.id) === did ? Object.assign({}, r, { status: action, reviewedAt: new Date().toISOString() }) : r; });
+        write("dollarama-preview-deposit-requests", list);
+        if (action === "approved") { var dep = list.find(function (r) { return Number(r.id) === did; }); if (dep && dep.email) { var bals = read("dollarama-preview-balances", {}); var k = String(dep.email).toLowerCase(); bals[k] = Number(bals[k] || 0) + (Number(dep.amount) || 0); write("dollarama-preview-balances", bals); } }
+        log("Deposit " + action, "#" + did); save(); toast("Deposit " + action + "."); renderPanel(id);
       });
     });
-
-    $$("[data-banner]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.banners = state.banners.map(function (banner) {
-          return banner.id === Number(button.dataset.banner) ? Object.assign({}, banner, { active: !banner.active }) : banner;
-        });
-        refresh();
+    $$("#admin-panel [data-refund-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var rid = Number(btn.getAttribute("data-refund")); var action = btn.getAttribute("data-refund-action");
+        state.refunds = state.refunds.map(function (r) { return Number(r.id) === rid ? Object.assign({}, r, { status: action }) : r; });
+        write("dollarama-preview-all-returns", read("dollarama-preview-all-returns", []).map(function (r) { return Number(r.id) === rid ? Object.assign({}, r, { status: action }) : r; }));
+        log("Refund " + action, "#" + rid); save(); toast("Refund " + action + "."); renderPanel(id);
       });
     });
-
-    var settingsForm = $("#admin-settings-form");
-    if (settingsForm) settingsForm.addEventListener("submit", function (event) {
+    $$("#admin-panel [data-review-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var rid = Number(btn.getAttribute("data-review")); var action = btn.getAttribute("data-review-action");
+        state.reviews = state.reviews.map(function (r) { return Number(r.id) === rid ? Object.assign({}, r, { status: action }) : r; });
+        write("dollarama-preview-all-reviews", read("dollarama-preview-all-reviews", []).map(function (r) { return Number(r.id) === rid ? Object.assign({}, r, { status: action }) : r; }));
+        log("Review " + action, "#" + rid); save(); toast("Review " + action + "."); renderPanel(id);
+      });
+    });
+    $$("#admin-panel [data-report-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var rid = Number(btn.getAttribute("data-report")); var action = btn.getAttribute("data-report-action");
+        state.reports = state.reports.map(function (r) { return Number(r.id) === rid ? Object.assign({}, r, { status: action }) : r; });
+        log("Report " + action, "#" + rid); save(); toast("Report " + action + "."); renderPanel(id);
+      });
+    });
+    $$("#admin-panel [data-coupon]").forEach(function (btn) { btn.addEventListener("click", function () { var cid = Number(btn.getAttribute("data-coupon")); state.coupons = state.coupons.map(function (c) { return Number(c.id) === cid ? Object.assign({}, c, { active: !c.active }) : c; }); save(); toast("Coupon updated."); renderPanel(id); }); });
+    $$("#admin-panel [data-category]").forEach(function (btn) { btn.addEventListener("click", function () { var slug = btn.getAttribute("data-category"); state.categories = state.categories.map(function (c) { return c.slug === slug ? Object.assign({}, c, { active: !c.active }) : c; }); save(); toast("Category updated."); renderPanel(id); }); });
+    $$("#admin-panel [data-product-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pid = Number(btn.getAttribute("data-product")); var action = btn.getAttribute("data-product-action");
+        state.products = state.products.map(function (p) { if (Number(p.id) !== pid) return p; if (action === "toggle") return Object.assign({}, p, { status: p.status === "active" ? "paused" : "active" }); if (action === "feature") return Object.assign({}, p, { featured: !p.featured }); return p; });
+        log("Product " + action, "#" + pid); save(); renderPanel(id);
+      });
+    });
+    // send order
+    var assignSeller = $("#assign-seller"); var assignItem = $("#assign-item"); var assignQty = $("#assign-qty"); var assignTotal = $("#assign-total");
+    function refreshAssignItems() { if (!assignSeller || !assignItem) return; var items = sellerInventoryItems(assignSeller.value); assignItem.innerHTML = items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>'; assignItem.disabled = !items.length; updateAssignTotal(); }
+    function updateAssignTotal() { if (!assignItem || !assignTotal) return; var items = sellerInventoryItems(assignSeller ? assignSeller.value : ""); var selected = items.find(function (p) { return String(p.id) === String(assignItem.value); }); var qty = Math.max(1, Number(assignQty && assignQty.value) || 1); if (!selected) { assignTotal.textContent = ""; return; } var total = Math.round(Number(selected.price || 0) * qty * 100); assignTotal.textContent = "Order total: " + money(total) + " · Seller receives: " + money(sellerNetCents(total)) + " after commissions."; }
+    if (assignSeller) assignSeller.addEventListener("change", refreshAssignItems);
+    if (assignItem) assignItem.addEventListener("change", updateAssignTotal);
+    if (assignQty) assignQty.addEventListener("input", updateAssignTotal);
+    if (assignSeller && assignItem) updateAssignTotal();
+    var assignForm = $("#assign-order-form");
+    if (assignForm) assignForm.addEventListener("submit", function (event) {
       event.preventDefault();
-      state.settings = {
-        site_name: $("#admin-site-name").value.trim() || "DOLLARAMA",
-        tagline: $("#admin-tagline").value.trim(),
-        support_email: $("#admin-support-email").value.trim(),
-        commission: state.settings.commission
-      };
-      log("Marketplace settings saved", "settings");
-      toast("Settings saved in this browser.");
-      refresh();
+      var sellerEmail = assignSeller ? assignSeller.value : "";
+      var seller = adminSellers().find(function (s) { return s.email === sellerEmail; });
+      var items = sellerInventoryItems(sellerEmail);
+      var product = items.find(function (p) { return String(p.id) === String(assignItem.value); });
+      var qty = Math.max(1, Math.floor(Number(assignQty.value) || 1));
+      if (!seller) return toast("Select a registered seller.");
+      if (!product) return toast("Select an item from this seller's inventory.");
+      var total = Math.round(Number(product.price || 0) * qty * 100);
+      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "processing", adminStatus: "processing", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "processing", message: "Order assigned to seller by company.", date: new Date().toISOString() }] };
+      var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
+      log("Order sent to seller", order.number + " -> " + seller.email); save(); toast("Order sent to seller."); renderPanel("sendorder");
     });
-    var passwordForm = $("#admin-password-form");
-    if (passwordForm) passwordForm.addEventListener("submit", async function (event) {
-      event.preventDefault();
-      var msg = $("#admin-password-msg");
-      var currentField = $("#admin-current-password");
-      var newField = $("#admin-new-password");
-      var confirmField = $("#admin-confirm-password");
-      function problem(text) {
-        if (msg) { msg.hidden = false; msg.style.color = "var(--red)"; msg.textContent = text; }
-        toast(text);
-      }
-      var current = currentField.value;
-      var next = newField.value;
-      if (!current) return problem("Enter your current company password.");
-      if (next.length < 8) return problem("New password must be at least 8 characters.");
-      if (next !== confirmField.value) return problem("New password and confirmation do not match.");
-      var currentHash = await sha256Hex(current);
-      var nextHash = await sha256Hex(next);
-      if (!currentHash || !nextHash) return problem("This browser can't check passwords here. Open the site over HTTPS or localhost.");
-      if (currentHash !== adminGateHash()) {
-        currentField.value = "";
-        currentField.focus();
-        return problem("Current company password is not correct.");
-      }
-      if (nextHash === currentHash) return problem("Choose a new password that is different from the current one.");
-      write(PASSWORD_KEY, nextHash);
-      log("Company password changed", "settings");
-      toast("Company password updated for this browser.");
-      refresh();
+    // balance
+    var balanceApply = $("#balance-apply");
+    if (balanceApply) balanceApply.addEventListener("click", function () {
+      var balanceUser = $("#balance-user"); var balanceAmount = $("#balance-amount"); var balanceReason = $("#balance-reason");
+      var email = String(balanceUser ? balanceUser.value : "").toLowerCase(); var amount = Number(balanceAmount && balanceAmount.value);
+      if (!email) return toast("Select a user."); if (!isFinite(amount) || amount === 0) return toast("Enter a non-zero amount.");
+      var bals = read("dollarama-preview-balances", {}); bals[email] = Number(bals[email] || 0) + amount; write("dollarama-preview-balances", bals);
+      var adjustments = read(ADJUST_KEY, []); adjustments.unshift({ id: Date.now(), email: email, amount: amount, reason: (balanceReason && balanceReason.value.trim()) || "", date: new Date().toISOString(), actor: "Company" }); write(ADJUST_KEY, adjustments);
+      log("Balance adjusted", email + " " + (amount > 0 ? "+" : "") + amount); save(); toast("Balance updated."); renderPanel("balances");
     });
-    var resetButton = $("#admin-reset");
-    if (resetButton) resetButton.addEventListener("click", function () {
-      if (!window.confirm("Reset all company dashboard data? Users, orders, tickets and applications created in this browser stay in their own records.")) return;
-      localStorage.removeItem(STATE_KEY);
-      location.reload();
-    });
+    // crypto
+    $$("#admin-panel [data-network-save]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-save"); var nameEl = document.querySelector('[data-network-name="' + CSS.escape(net) + '"]'); var addrEl = document.querySelector('[data-network-address="' + CSS.escape(net) + '"]'); var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []); nets = nets.map(function (n) { return n.id === net ? Object.assign({}, n, { name: (nameEl ? nameEl.value : n.name), address: (addrEl ? addrEl.value : n.address) }) : n; }); write("dollarama-preview-crypto-networks", nets); toast("Network saved."); renderPanel("crypto"); }); });
+    $$("#admin-panel [data-network-remove]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-remove"); if (!confirm("Remove this network?")) return; var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).filter(function (n) { return n.id !== net; }); write("dollarama-preview-crypto-networks", nets); toast("Network removed."); renderPanel("crypto"); }); });
+    var addNetworkBtn = $("#add-network-btn");
+    if (addNetworkBtn) addNetworkBtn.addEventListener("click", function () { var name = (($("#new-network-name") || {}).value || "").trim(); var address = (($("#new-network-address") || {}).value || "").trim(); if (!name || !address) return toast("Enter network name and address."); var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []); nets.push({ id: "net-" + Date.now(), name: name, address: address }); write("dollarama-preview-crypto-networks", nets); toast("Network added."); renderPanel("crypto"); });
+    // tickets
+    $$("#admin-panel [data-ticket]").forEach(function (btn) { btn.addEventListener("click", function () { var tid = Number(btn.getAttribute("data-ticket")); var action = btn.getAttribute("data-ticket-action"); if (action === "close" || action === "closed") { state.tickets = state.tickets.map(function (x) { return Number(x.id) === tid ? Object.assign({}, x, { status: "closed" }) : x; }); write(TICKETS_KEY, read(TICKETS_KEY, []).map(function (x) { return Number(x.id) === tid ? Object.assign({}, x, { status: "closed" }) : x; })); log("Ticket closed", "#" + tid); save(); toast("Ticket closed."); renderPanel(id); } }); });
+    // settings
+    var saveSettings = $("#save-settings");
+    if (saveSettings) saveSettings.addEventListener("click", function () { var siteName = $("#setting-site-name"); var supportEmail = $("#setting-support-email"); var commission = $("#setting-commission"); if (siteName) state.settings.site_name = siteName.value; if (supportEmail) state.settings.support_email = supportEmail.value; if (commission) state.settings.commission = Number(commission.value) || 0; log("Settings updated", "settings"); save(); toast("Settings saved."); });
+    // banners/faq
+    $$("#admin-panel [data-banner]").forEach(function (btn) { btn.addEventListener("click", function () { var bid = Number(btn.getAttribute("data-banner")); state.banners = state.banners.map(function (b) { return Number(b.id) === bid ? Object.assign({}, b, { active: !b.active }) : b; }); save(); renderPanel(id); }); });
+    $$("#admin-panel [data-faq]").forEach(function (btn) { btn.addEventListener("click", function () { var fid = btn.getAttribute("data-faq"); state.faqs = state.faqs.map(function (f) { return String(f.id) === String(fid) ? Object.assign({}, f, { active: !f.active }) : f; }); save(); renderPanel(id); }); });
+    // password
+    var changePasswordBtn = $("#change-admin-password");
+    if (changePasswordBtn) changePasswordBtn.addEventListener("click", async function () { var cur = $("#admin-current-password"); var next = $("#admin-new-password"); var conf = $("#admin-confirm-password"); if (!cur || !next || !conf) return; if (!next.value || next.value.length < 6) return toast("Password must be at least 6 characters."); if (next.value !== conf.value) return toast("Passwords do not match."); var curHash = await sha256Hex(cur.value); if (curHash !== adminGateHash()) return toast("Current password is incorrect."); var newHash = await sha256Hex(next.value); write(PASSWORD_KEY, newHash); log("Password changed", "admin"); toast("Password updated."); cur.value = next.value = conf.value = ""; });
 
     if (id === "livechat") {
       var showThreadNow = chatMobileShowThread || window.innerWidth > 760;
       if (activeChatThread && showThreadNow) {
-        var chatAll = read(LIVE_CHAT_KEY, []);
-        var changed = false;
-        chatAll.forEach(function (message) {
+        var chatAllRead = read(LIVE_CHAT_KEY, []);
+        var changedRead = false;
+        chatAllRead.forEach(function (message) {
           if (message.thread === activeChatThread && message.role === "customer" && !message.readByAdmin) {
             message.readByAdmin = true;
-            changed = true;
+            changedRead = true;
           }
         });
-        if (changed) {
-          write(LIVE_CHAT_KEY, chatAll);
+        if (changedRead) {
+          write(LIVE_CHAT_KEY, chatAllRead);
           renderPanel("livechat");
           return;
         }
       }
+
       var chatBack = $("#admin-chat-back");
       if (chatBack) chatBack.addEventListener("click", function () {
         chatMobileShowThread = false;
         renderPanel("livechat");
       });
+
       var deleteThreadBtn = $("#admin-chat-delete-thread");
       if (deleteThreadBtn) deleteThreadBtn.addEventListener("click", function () {
         var thread = deleteThreadBtn.getAttribute("data-delete-thread");
@@ -1599,67 +1046,40 @@
         if (!confirm("Delete this entire conversation?")) return;
         var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
         write(LIVE_CHAT_KEY, all);
-        if (activeChatThread === thread) activeChatThread = null;
-        chatMobileShowThread = false;
+        if (activeChatThread === thread) { activeChatThread = null; chatMobileShowThread = false; }
         toast("Conversation deleted.");
         renderPanel("livechat");
       });
-      $("[data-delete-chat-msg]").forEach(function (btn) {
+
+      $$("#admin-panel [data-delete-chat-msg]").forEach(function (btn) {
         btn.addEventListener("click", function (event) {
           event.preventDefault();
           event.stopPropagation();
-          var id = btn.getAttribute("data-delete-chat-msg");
-          if (!id) return;
+          var idMsg = btn.getAttribute("data-delete-chat-msg");
+          if (!idMsg) return;
           if (!confirm("Delete this message?")) return;
-          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return String(message.id) !== String(id); });
+          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return String(message.id) !== String(idMsg); });
           write(LIVE_CHAT_KEY, all);
           toast("Message deleted.");
           renderPanel("livechat");
         });
       });
-      var chatBack = $("#admin-chat-back");
-      if (chatBack) chatBack.addEventListener("click", function () {
-        chatMobileShowThread = false;
-        renderPanel("livechat");
-      });
-      var deleteThreadBtn = $("#admin-chat-delete-thread");
-      if (deleteThreadBtn) deleteThreadBtn.addEventListener("click", function () {
-        var thread = deleteThreadBtn.getAttribute("data-delete-thread");
-        if (!thread) return;
-        if (!confirm("Delete this entire conversation?")) return;
-        var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
-        write(LIVE_CHAT_KEY, all);
-        if (activeChatThread === thread) activeChatThread = null;
-        chatMobileShowThread = false;
-        toast("Conversation deleted.");
-        renderPanel("livechat");
-      });
-      $("[data-delete-chat-msg]").forEach(function (btn) {
-        btn.addEventListener("click", function (event) {
-          event.preventDefault();
-          event.stopPropagation();
-          var id = btn.getAttribute("data-delete-chat-msg");
-          if (!id) return;
-          if (!confirm("Delete this message?")) return;
-          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return String(message.id) !== String(id); });
-          write(LIVE_CHAT_KEY, all);
-          toast("Message deleted.");
-          renderPanel("livechat");
-        });
-      });
-      $("[data-thread-menu]").forEach(function (btn) {
+
+      $$("#admin-panel [data-thread-menu]").forEach(function (btn) {
         btn.addEventListener("click", function (event) {
           event.preventDefault();
           event.stopPropagation();
           var thread = btn.getAttribute("data-thread-menu");
-          var panelMenu = btn.parentElement ? btn.parentElement.querySelector('[data-thread-menu-panel="' + thread + '"]') : null;
+          var panelMenu = btn.closest("[data-chat-thread]");
+          panelMenu = panelMenu ? panelMenu.querySelector('[data-thread-menu-panel="' + thread + '"]') : null;
           if (!panelMenu) return;
           var wasHidden = panelMenu.hidden;
-          $("[data-thread-menu-panel]").forEach(function (p) { p.hidden = true; });
-          panelMenu.hidden = !wasHidden ? true : false;
+          $$("#admin-panel [data-thread-menu-panel]").forEach(function (p) { p.hidden = true; });
+          panelMenu.hidden = wasHidden ? false : true;
         });
       });
-      $("[data-delete-thread-list]").forEach(function (btn) {
+
+      $$("#admin-panel [data-delete-thread-list]").forEach(function (btn) {
         btn.addEventListener("click", function (event) {
           event.preventDefault();
           event.stopPropagation();
@@ -1668,34 +1088,35 @@
           if (!confirm("Delete this entire conversation?")) return;
           var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
           write(LIVE_CHAT_KEY, all);
-          if (activeChatThread === thread) activeChatThread = null;
-          chatMobileShowThread = false;
+          if (activeChatThread === thread) { activeChatThread = null; chatMobileShowThread = false; }
           toast("Conversation deleted.");
           renderPanel("livechat");
         });
       });
-      $("[data-chat-thread]").forEach(function (button) {
-        button.addEventListener("click", function (event) {
-          if (event.target.closest('[data-thread-menu]') || event.target.closest('[data-thread-menu-panel]')) return;
+
+      $$("#admin-panel [data-chat-thread]").forEach(function (button) {
+        function openThread(event) {
+          if (event && event.target && (event.target.closest('[data-thread-menu]') || event.target.closest('[data-thread-menu-panel]'))) return;
           activeChatThread = button.getAttribute("data-chat-thread");
           chatMobileShowThread = true;
           renderPanel("livechat");
-        });
+        }
+        button.addEventListener("click", openThread);
         button.addEventListener("keydown", function (event) {
           if (event.key !== "Enter" && event.key !== " ") return;
-          if (event.target.closest('[data-thread-menu]') || event.target.closest('[data-thread-menu-panel]')) return;
           event.preventDefault();
-          activeChatThread = button.getAttribute("data-chat-thread");
-          chatMobileShowThread = true;
-          renderPanel("livechat");
+          openThread(event);
         });
       });
+
       var chatRefresh = $("#chat-refresh");
       if (chatRefresh) chatRefresh.addEventListener("click", function () { renderPanel("livechat"); });
+
       var adminChatForm = $("#admin-chat-form");
       var adminChatInput = $("#admin-chat-input");
       var adminChatAttachment = $("#admin-chat-attachment");
       var adminChatAttachmentName = $("#admin-chat-attachment-name");
+
       function readAdminChatAttachment(input) {
         var file = input && input.files && input.files[0];
         if (!file || !/^image\//.test(file.type)) return Promise.resolve(null);
@@ -1720,6 +1141,7 @@
           reader.readAsDataURL(file);
         });
       }
+
       if (adminChatAttachment && adminChatAttachmentName) {
         adminChatAttachment.addEventListener("change", function () {
           var file = adminChatAttachment.files && adminChatAttachment.files[0];
@@ -1727,6 +1149,7 @@
           else { adminChatAttachmentName.textContent = ""; adminChatAttachmentName.style.display = "none"; }
         });
       }
+
       var adminSendSellerFormBtn = $("#admin-chat-send-seller-form");
       if (adminSendSellerFormBtn) adminSendSellerFormBtn.addEventListener("click", function () {
         if (!activeChatThread) return toast("Select a conversation first.");
@@ -1744,12 +1167,14 @@
         toast("Seller application form sent.");
         renderPanel("livechat");
       });
+
       if (adminChatInput) adminChatInput.addEventListener("keydown", function (event) {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (adminChatForm) adminChatForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
         }
       });
+
       if (adminChatForm) adminChatForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var input = $("#admin-chat-input");
@@ -1776,6 +1201,13 @@
         }
       });
     }
+  }
+
+  function renderPanel(id) {
+    var mount = $("#admin-panel");
+    if (!mount) return;
+    mount.innerHTML = panel(id);
+    wireAdminPanel(id);
   }
 
   function renderAdminPage() {
