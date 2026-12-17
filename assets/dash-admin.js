@@ -62,6 +62,14 @@
   function adminUsdt(cents) {
     return Number(Number(cents || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USDT";
   }
+  function newestFirst(list, getDate) {
+    return (list || []).slice().sort(function (a, b) {
+      var da = new Date(getDate ? getDate(a) : (a && (a.date || a.createdAt || a.joined || a.requestedAt || a.updatedAt || 0)) || 0).getTime() || 0;
+      var db = new Date(getDate ? getDate(b) : (b && (b.date || b.createdAt || b.joined || b.requestedAt || b.updatedAt || 0)) || 0).getTime() || 0;
+      if (db !== da) return db - da;
+      return (Number(b && b.id) || 0) - (Number(a && a.id) || 0);
+    });
+  }
   function formatDate(value) {
     if (!value) return "—";
     var date = new Date(String(value).replace(" ", "T"));
@@ -256,7 +264,7 @@
     var scoped = read(ORDER_STATUS_KEY, {});
     scoped[number] = status;
     write(ORDER_STATUS_KEY, scoped);
-    state.orders = state.orders.map(function (order) {
+    state.orders = newestFirst(state.orders).map(function (order) {
       return order.number === number ? Object.assign({}, order, { adminStatus: status }) : order;
     });
     syncGlobalOrderStatus(number, status, message);
@@ -468,7 +476,7 @@
           '<span class="small muted" id="admin-user-shown" style="margin-left:auto"></span>' +
         "</div>" +
         '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>UID</th><th>Role</th><th>Orders</th><th>Spent</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
-        customers.map(function (user) {
+        newestFirst(customers).map(function (user) {
           var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
           var uid = user.uid || (D.uidForEmail ? D.uidForEmail(user.email) : "") || "—";
           return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "") + " " + uid).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
@@ -490,7 +498,7 @@
 
     if (id === "sellers") {
       return '<div class="panel"><div class="panel-head"><h2>Seller applications</h2><p>' + state.applications.filter(function (a) { return a.status === "pending"; }).length + " waiting</p></div>" +
-        state.applications.map(function (application) {
+        newestFirst(state.applications).map(function (application) {
           return '<article class="address-card" style="margin-bottom:.5rem"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:start"><div style="flex:1;min-width:12rem"><p style="font-weight:800">' + esc(application.store) + " " + badge(application.status, application.status === "approved" ? "badge-green" : application.status === "pending" ? "badge-yellow" : "badge-yellow") + "</p>" +
             '<p class="muted">' + esc(application.applicant) + " · " + esc(application.email) + " · " + esc(application.country) + "</p>" +
             (application.verification ? '<div class="doc-thumbs">' +
@@ -659,7 +667,7 @@
       return '<div class="panel"><div class="panel-head"><div><h2>Deposit requests</h2><p>' + waiting + ' waiting for approval</p></div><span class="badge badge-yellow">' + depositRequests.length + ' total</span></div>' +
         notice("Approving credits the seller wallet with the USDT value shown. That value was converted from the coin amount at the live price when the seller submitted the deposit.", "") +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Seller</th><th>Deposit</th><th>Rate at deposit</th><th>USDT to credit</th><th>Proof of deposit</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
-        (depositRequests.length ? depositRequests.map(function (request) {
+        (depositRequests.length ? newestFirst(depositRequests).map(function (request) {
           var sourceLabel = request.priceSource === "live" ? "Live" : request.priceSource === "cache" ? "Recent" : "Estimate";
           var depositCell = request.coin
             ? '<span class="cell-main">' + esc(adminCoinAmount(request.coinAmount)) + " " + esc(request.coin) + '</span><span class="cell-sub">' + esc(request.network) + "</span>"
@@ -700,7 +708,7 @@
           '<div class="field"><button class="btn btn-dark btn-sm" type="submit">Apply adjustment</button></div>' +
         "</form>" +
         '<div class="table-wrap" style="margin-top:.7rem"><table class="data-table"><thead><tr><th>Date</th><th>User</th><th>Amount</th><th>Reason</th><th>By</th><th>Action</th></tr></thead><tbody>' +
-        (adjustments.length ? adjustments.map(function (adjustment) {
+        (adjustments.length ? newestFirst(adjustments).map(function (adjustment) {
           var value = Number(adjustment.amount);
           return "<tr><td>" + formatDate(adjustment.date) + '</td><td><span class="cell-main">' + esc(adjustment.name || adjustment.email) + '</span><span class="cell-sub">' + esc(adjustment.email) + "</span></td>" +
             '<td style="font-weight:700;color:' + (value < 0 ? "var(--red)" : "var(--green)") + '">' + (value < 0 ? "−" : "+") + money(Math.abs(value)) + "</td>" +
@@ -731,7 +739,7 @@
         ["Processing", money(state.payouts.filter(function (p) { return p.status === "processing"; }).reduce(function (s, p) { return s + p.amount; }, 0)), "clock"],
         ["Paid", money(state.payouts.filter(function (p) { return p.status === "paid"; }).reduce(function (s, p) { return s + p.amount; }, 0)), "check-circle"]]) +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Seller payouts &amp; withdrawals</h2><p>Requests sent from seller dashboards appear here.</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Store</th><th>Seller</th><th>Amount</th><th>Method</th><th>Status</th><th>Requested</th><th>Actions</th></tr></thead><tbody>' +
-        (state.payouts.length ? state.payouts.map(function (payout) {
+        (state.payouts.length ? newestFirst(state.payouts).map(function (payout) {
           var methodCell = payout.method === "crypto"
             ? '<span class="cell-main">Crypto</span><span class="cell-sub">' + esc(payout.network || "Network") + '</span><span class="cell-sub" style="word-break:break-all">' + esc(payout.address || "No wallet address") + "</span>"
             : esc(String(payout.method || "bank_transfer").replace(/_/g, " ")) + (payout.note ? '<span class="cell-sub">' + esc(payout.note) + "</span>" : "");
@@ -743,7 +751,7 @@
     if (id === "refunds") {
       return '<div class="panel"><div class="panel-head"><h2>Refunds &amp; returns</h2><p>' + state.refunds.filter(function (r) { return r.status === "requested"; }).length + " waiting</p></div>" +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Amount</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
-        state.refunds.map(function (refund) {
+        newestFirst(state.refunds).map(function (refund) {
           return "<tr><td>" + esc(refund.order) + '</td><td><span class="cell-main">' + esc(refund.customer) + '</span><span class="cell-sub">' + esc(refund.kind) + "</span></td><td>" + money(refund.amount) + "</td><td>" + esc(refund.reason) + "</td><td>" + badge(refund.status, refund.status === "refunded" ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions">' + (refund.status === "requested" ? '<button class="btn btn-outline btn-sm" data-refund="' + refund.id + '" data-refund-action="approved">Approve</button><button class="btn btn-dark btn-sm" data-refund="' + refund.id + '" data-refund-action="refunded">Refund</button><button class="btn btn-ghost btn-sm" data-refund="' + refund.id + '" data-refund-action="rejected">Decline</button>' : "") + "</div></td></tr>";
         }).join("") + "</tbody></table></div></div>";
@@ -843,7 +851,7 @@
     if (id === "support") {
       return '<div class="panel"><div class="panel-head"><h2>Support tickets</h2><p>' + state.tickets.length + " tickets</p></div>" +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Ticket</th><th>Customer</th><th>Status</th><th>Priority</th><th>Opened</th><th>Actions</th></tr></thead><tbody>' +
-        state.tickets.map(function (ticket) {
+        newestFirst(state.tickets).map(function (ticket) {
           return "<tr><td><span class=\"cell-main\">" + esc(ticket.number) + '</span><span class="cell-sub">' + esc(ticket.subject) + "</span></td><td>" + esc(ticket.customer) + "</td><td>" + badge(ticket.status, ticket.status === "open" ? "badge-yellow" : ticket.status === "pending" ? "badge-yellow" : "badge-green") + "</td><td>" + esc(ticket.priority) + "</td><td>" + formatDate(ticket.date) + "</td>" +
             '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="support.html">Open</a>' + (ticket.status !== "closed" ? '<button class="btn btn-outline btn-sm" data-ticket="' + ticket.id + '">Close</button>' : "") + "</div></td></tr>";
         }).join("") + "</tbody></table></div></div>";

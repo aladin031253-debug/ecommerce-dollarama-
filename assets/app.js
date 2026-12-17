@@ -1515,7 +1515,7 @@
         }).join("");
         if (current && String(current.email || "").toLowerCase() === String(identity.email || "").toLowerCase()) {
           var status = escapeHtml(current.status || "pending");
-          return '<div class="chat-msg"><strong>Seller application form</strong><p style="margin:.35rem 0 0">Application status for <b>' + escapeHtml(current.store || "your store") + '</b>: <b>' + status + '</b>.</p><p style="margin:.25rem 0 0">You can also open the full page: <a href="seller-apply.html" style="text-decoration:underline">seller-apply.html</a></p></div>';
+          return '<div class="chat-msg"><strong>Seller application form</strong><p style="margin:.35rem 0 0">Application status for <b>' + escapeHtml(current.store || "your store") + '</b>: <b>' + status + '</b>.</p></div>';
         }
         return '<div class="chat-msg" style="max-width:100%">' +
           '<strong>Seller application form</strong>' +
@@ -1771,12 +1771,18 @@
         });
         saveChatMessages(all);
         toast("Seller application submitted.");
+        var staleForm = document.querySelector('[data-chat-seller-form]');
+        if (staleForm) staleForm.remove();
         renderChat(true);
       }).catch(function () {
         toast("Could not read the document images. Please try again.");
       });
     });
 
+    window.addEventListener("storage", function (event) {
+      if (!event || event.key !== CHAT_KEY) return;
+      renderChat();
+    });
     chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 3000);
   }
 
