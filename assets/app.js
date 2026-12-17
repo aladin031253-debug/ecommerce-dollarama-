@@ -1459,7 +1459,7 @@
         '<label class="sr-only" for="live-chat-input">Message</label>' +
         '<textarea id="live-chat-input" class="input" rows="2" placeholder="Write a message… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 10rem"></textarea>' +
         '<div style="display:flex;gap:.35rem;align-items:center">' +
-          '<label class="btn btn-outline btn-sm" for="live-chat-attachment" style="cursor:pointer;margin:0">Attach</label>' +
+          '<label class="btn btn-outline btn-sm" for="live-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
           '<input id="live-chat-attachment" type="file" accept="image/*" class="sr-only">' +
           '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
         '</div>' +
@@ -1474,7 +1474,7 @@
       var src = message.attachment || message.image || "";
       if (!src) return "";
       var name = escapeHtml(message.attachmentName || "Attachment");
-      return '<div style="margin-top:.35rem"><a href="' + escapeHtml(src) + '" target="_blank" rel="noopener" title="Open attachment"><img src="' + escapeHtml(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid rgba(0,0,0,.08);display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem;opacity:.85">' + name + "</span></div>";
+      return '<div style="margin-top:.35rem"><a href="' + escapeHtml(src) + '" data-open-image="' + escapeHtml(src) + '" title="Open attachment"><img src="' + escapeHtml(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid rgba(0,0,0,.08);display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem;opacity:.85">' + name + "</span></div>";
     }
     function renderChat() {
       var log = $("#live-chat-log");
@@ -1657,6 +1657,26 @@
   }
 
   /* ── boot ──────────────────────────────────────── */
+  function openImageSrc(src) {
+    if (!src) return;
+    if (src.indexOf("data:") === 0) {
+      try {
+        var comma = src.indexOf(",");
+        var meta = src.slice(0, comma);
+        var b64 = src.slice(comma + 1);
+        var mime = (meta.match(/data:([^;]+)/) || [null, "image/png"])[1];
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        window.open(url, "_blank", "noopener");
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    window.open(src, "_blank", "noopener");
+  }
+
   function ensureAccountUids() {
     var registry = read("dollarama-preview-registered-users", []);
     var changed = false;
@@ -1701,6 +1721,12 @@
     if (bootPage !== "admin" && bootPage !== "seller-dashboard") mountLiveChat();
 
     document.addEventListener("click", function (event) {
+      var openImg = event.target.closest("[data-open-image]");
+      if (openImg) {
+        event.preventDefault();
+        openImageSrc(openImg.getAttribute("data-open-image") || openImg.getAttribute("href") || openImg.querySelector("img") && openImg.querySelector("img").src || "");
+        return;
+      }
       var add = event.target.closest("[data-add]");
       if (add) { addToCart(Number(add.dataset.add), 1); return; }
       var wish = event.target.closest("[data-wish]");
@@ -1739,7 +1765,8 @@
     $: $, $$: $$,
     money: money,
     ensureAccountUids: ensureAccountUids,
-    uidForEmail: uidForEmail, escapeHtml: escapeHtml, icon: icon, stars: stars,
+    uidForEmail: uidForEmail,
+    openImageSrc: openImageSrc, escapeHtml: escapeHtml, icon: icon, stars: stars,
     discountPercent: discountPercent, productImage: productImage, productCard: productCard,
     toast: toast, read: read, write: write,
     commissionSettings: commissionSettings, saveCommissionSettings: saveCommissionSettings,

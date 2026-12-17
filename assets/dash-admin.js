@@ -33,7 +33,7 @@
     else if (proof && proof.proofImage) images = [proof.proofImage];
     if (!images.length) return '<span class="small muted">No proof attached</span>';
     return '<div style="display:flex;gap:.3rem;flex-wrap:wrap">' + images.map(function (src, i) {
-      return '<a href="' + esc(src) + '" target="_blank" rel="noopener" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
+      return '<a href="' + esc(src) + '" data-open-image="' + esc(src) + '" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
     }).join("") + '</div>';
   }
 
@@ -500,7 +500,7 @@
                 var data = application.verification[key + "Data"];
                 var name = application.verification[key];
                 return "<details><summary>" + (data ? '<img class="doc-thumb" src="' + data + '" alt="' + label + ' of ' + esc(application.verification.type) + '">' : '<span class="doc-missing">No image</span>') + "</summary>" +
-                  (data ? '<img class="doc-large" src="' + data + '" alt="' + label + ' of ' + esc(application.verification.type) + '">' : "") +
+                  (data ? '<a href="' + esc(data) + '" data-open-image="' + esc(data) + '" title="Open full image"><img class="doc-large" src="' + data + '" alt="' + label + ' of ' + esc(application.verification.type) + '"></a>' : "") +
                   '<p class="doc-label">' + label + " · " + esc(name || "not provided") + "</p></details>";
               }).join("") +
             "</div>" : "") +
@@ -817,7 +817,7 @@
             }).join("") + "</div>" +
             '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><div><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div></div>" +
               '<div class="chat-log" id="admin-chat-log" style="min-height:24rem">' + conversation.map(function (message) {
-                var attach = (message.attachment || message.image) ? '<div style="margin-top:.35rem"><a href="' + esc(message.attachment || message.image) + '" target="_blank" rel="noopener" title="Open attachment"><img src="' + esc(message.attachment || message.image) + '" alt="' + esc(message.attachmentName || "Attachment") + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem">' + esc(message.attachmentName || "Attachment") + '</span></div>' : '';
+                var attach = (message.attachment || message.image) ? '<div style="margin-top:.35rem"><a href="' + esc(message.attachment || message.image) + '" data-open-image="' + esc(message.attachment || message.image) + '" title="Open attachment"><img src="' + esc(message.attachment || message.image) + '" alt="' + esc(message.attachmentName || "Attachment") + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem">' + esc(message.attachmentName || "Attachment") + '</span></div>' : '';
                 return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + esc(message.body || "") + attach +
                   '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + "</span></div>";
               }).join("") + "</div>" +
@@ -825,7 +825,7 @@
                 '<label class="sr-only" for="admin-chat-input">Reply</label>' +
                 '<textarea id="admin-chat-input" class="input" rows="2" placeholder="Reply as DOLLARAMA support… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
                 '<div style="display:flex;gap:.35rem;align-items:center">' +
-                  '<label class="btn btn-outline btn-sm" for="admin-chat-attachment" style="cursor:pointer;margin:0">Attach</label>' +
+                  '<label class="btn btn-outline btn-sm" for="admin-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
                   '<input id="admin-chat-attachment" type="file" accept="image/*" class="sr-only">' +
                   '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
                 '</div>' +

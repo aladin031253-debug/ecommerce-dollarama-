@@ -34,7 +34,7 @@
     else if (proof && proof.proofImage) images = [proof.proofImage];
     if (!images.length) return '<span class="small muted">No proof attached</span>';
     return '<div style="display:flex;gap:.3rem;flex-wrap:wrap">' + images.map(function (src, i) {
-      return '<a href="' + esc(src) + '" target="_blank" rel="noopener" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
+      return '<a href="' + esc(src) + '" data-open-image="' + esc(src) + '" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
     }).join("") + '</div>';
   }
 
@@ -663,7 +663,7 @@
         var src = message.attachment || message.image || "";
         if (!src) return "";
         var name = esc(message.attachmentName || "Attachment");
-        return '<div style="margin-top:.35rem"><a href="' + esc(src) + '" target="_blank" rel="noopener" title="Open attachment"><img src="' + esc(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="small muted" style="display:block;margin-top:.15rem">' + name + '</span></div>';
+        return '<div style="margin-top:.35rem"><a href="' + esc(src) + '" data-open-image="' + esc(src) + '" title="Open attachment"><img src="' + esc(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="small muted" style="display:block;margin-top:.15rem">' + name + '</span></div>';
       }
       return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Preview thread with Jordan Blake.</p></div>' +
         '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:999px;font-weight:800;font-size:.65rem">JB</span><div><strong>Jordan Blake</strong><span>customer@dollarama.com</span></div></div>' +
@@ -674,7 +674,7 @@
           '<label class="sr-only" for="seller-message-input">Reply</label>' +
           '<textarea id="seller-message-input" class="input" rows="2" placeholder="Reply to the customer… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
           '<div style="display:flex;gap:.35rem;align-items:center">' +
-            '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0">Attach</label>' +
+            '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
             '<input id="seller-message-attachment" type="file" accept="image/*" class="sr-only">' +
             '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
           '</div>' +
