@@ -1208,6 +1208,43 @@
     if (!mount) return;
     mount.innerHTML = panel(id);
     wireAdminPanel(id);
+    // sync bottom nav active/counts
+    var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
+    var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
+    var pendingApps = state.applications.filter(function (a) { return a.status === "pending"; }).length;
+    $$(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
+      var key = a.getAttribute("data-admin-bottom");
+      a.classList.toggle("active", key === id);
+      var count = key === "livechat" ? chatUnread : key === "deposits" ? pendingDeposits : key === "sellers" ? pendingApps : 0;
+      var badgeEl = a.querySelector(".admin-bottom-nav-badge");
+      if (count) {
+        if (!badgeEl) { badgeEl = document.createElement("span"); badgeEl.className = "admin-bottom-nav-badge"; a.querySelector(".admin-bottom-nav-icon").appendChild(badgeEl); }
+        badgeEl.textContent = String(count);
+      } else if (badgeEl) {
+        badgeEl.remove();
+      }
+    });
+  }
+
+  function adminBottomNav(active) {
+    var items = [
+      ["overview", "Dashboard", "home"],
+      ["customers", "Users", "users"],
+      ["sellers", "Sellers", "store"],
+      ["sendorder", "Send order", "send"],
+      ["deposits", "Deposits", "wallet"],
+      ["livechat", "Service", "message"]
+    ];
+    var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
+    var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
+    var pendingApps = state.applications.filter(function (a) { return a.status === "pending"; }).length;
+    return '<nav class="admin-bottom-nav" aria-label="Admin quick navigation">' + items.map(function (item) {
+      var count = item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : item[0] === "sellers" ? pendingApps : 0;
+      return '<a class="admin-bottom-nav-item' + (item[0] === active ? ' active' : '') + '" href="#' + item[0] + '" data-admin-bottom="' + item[0] + '">' +
+        '<span class="admin-bottom-nav-icon">' + icon(item[2], 16) + (count ? '<span class="admin-bottom-nav-badge">' + count + '</span>' : '') + '</span>' +
+        '<span class="admin-bottom-nav-label">' + esc(item[1]) + '</span>' +
+      '</a>';
+    }).join("") + '</nav>';
   }
 
   function renderAdminPage() {
@@ -1219,7 +1256,7 @@
       '<div class="dash-layout">' + sidebar(id) +
         '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Control room</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>Moderation, finance, content and support in one place.</p></div>' +
           '<div class="pill-row"><a class="btn btn-outline btn-sm" href="index.html">' + icon("external", 13) + ' View storefront</a><a class="btn btn-dark btn-sm" href="support.html">' + icon("help", 13) + " Support queue</a></div></div>" +
-        '<div id="admin-panel"></div></div></div>';
+        '<div id="admin-panel"></div></div></div>' + adminBottomNav(id);
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
     var liveAdminRefresh = function () {
@@ -1241,6 +1278,9 @@
       if (!TITLES[next]) next = "overview";
       var heading = $(".dash-head h1");
       if (heading) heading.textContent = TITLES[next];
+      $(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
+        a.classList.toggle("active", a.getAttribute("data-admin-bottom") === next);
+      });
       renderPanel(next);
     });
   }
