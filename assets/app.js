@@ -1566,7 +1566,7 @@
             '<span class="chat-time">' + (message.role === "admin" ? "Support · " : "") + chatTime(message.date) + "</span></div>";
         }).join("");
       function wireChatSellerUploads(root) {
-        $(".upload-card", root).forEach(function (card) {
+        $$(".upload-card", root).forEach(function (card) {
           if (card.dataset.wired === "1") return;
           card.dataset.wired = "1";
           var input = card.querySelector(".upload-input");
