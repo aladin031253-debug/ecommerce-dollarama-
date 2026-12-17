@@ -32,9 +32,15 @@
     var images = [];
     if (proof && proof.proofImages && proof.proofImages.length) images = proof.proofImages;
     else if (proof && proof.proofImage) images = [proof.proofImage];
+    images = (images || []).map(function (img) {
+      if (typeof img === "string") return img;
+      if (img && typeof img === "object") return img.dataUrl || img.url || (img.data ? ('data:image/jpeg;base64,' + img.data) : "");
+      return "";
+    }).filter(Boolean);
     if (!images.length) return '<span class="small muted">No proof attached</span>';
     return '<div style="display:flex;gap:.3rem;flex-wrap:wrap">' + images.map(function (src, i) {
-      return '<a href="' + esc(src) + '" data-open-image="' + esc(src) + '" title="Open proof of deposit"><img src="' + esc(src) + '" alt="Proof of deposit ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
+      return '<a href="' + esc(src) + '" data-open-image="' + esc(src) + '" title="Open proof">' +
+        '<img src="' + esc(src) + '" alt="Proof ' + (i + 1) + '" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5ddd0;display:block"></a>';
     }).join("") + '</div>';
   }
 

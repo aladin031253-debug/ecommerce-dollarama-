@@ -40,7 +40,7 @@
   }
 
   function readProofFiles(input) {
-    var files = Array.prototype.slice.call((input && input.files) || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
+    var files = Array.prototype.slice.call((input && input.files) || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); }).slice(0, 2);
     if (!files.length) return Promise.resolve([]);
     function readOne(file) {
       return new Promise(function (resolve) {
@@ -48,23 +48,29 @@
         reader.onerror = function () { resolve(null); };
         reader.onload = function () {
           var img = new Image();
-          img.onerror = function () { resolve(reader.result); };
+          img.onerror = function () { resolve(typeof reader.result === "string" ? reader.result : null); };
           img.onload = function () {
             try {
-              var max = 1200, w = img.width, h = img.height;
+              var max = 900, w = img.width || 0, h = img.height || 0;
+              if (!w || !h) { resolve(typeof reader.result === "string" ? reader.result : null); return; }
               if (w > max || h > max) {
                 if (w > h) { h = Math.round(h * max / w); w = max; } else { w = Math.round(w * max / h); h = max; }
               }
               var canvas = document.createElement("canvas");
               canvas.width = w; canvas.height = h;
               var ctx = canvas.getContext("2d");
+              if (!ctx) { resolve(typeof reader.result === "string" ? reader.result : null); return; }
+              ctx.fillStyle = "#fff";
+              ctx.fillRect(0, 0, w, h);
               ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL("image/jpeg", 0.72));
+              var data = "";
+              try { data = canvas.toDataURL("image/jpeg", 0.6); } catch (e) { data = ""; }
+              resolve(data && data.length > 50 ? data : (typeof reader.result === "string" ? reader.result : null));
             } catch (e) {
-              resolve(reader.result);
+              resolve(typeof reader.result === "string" ? reader.result : null);
             }
           };
-          img.src = reader.result;
+          img.src = typeof reader.result === "string" ? reader.result : "";
         };
         reader.readAsDataURL(file);
       });
@@ -1073,7 +1079,7 @@
         };
         var applyCryptoProof = function (files) {
           cryptoProofPreview.innerHTML = "";
-          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
+          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); }).slice(0, 4);
           if (!list.length) return resetCryptoProof(false);
           list.forEach(function (file, index) {
             var url = URL.createObjectURL(file);
@@ -1131,7 +1137,7 @@
         var typedAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
         if (!(typedAmount > 0)) return toast(typingUsdt ? "Enter the USDT amount you want to deposit." : "Enter the amount of " + coin.symbol + " you deposited.");
         var proofInput = $("#crypto-proof");
-        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type); });
+        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); });
         if (!proofFiles.length) return toast("Attach a proof of deposit picture before submitting.");
         var submitBtn = $("#crypto-submit");
         var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit deposit request"; } };
@@ -1364,7 +1370,7 @@
         };
         var applyLoanProof = function (files) {
           loanProofPreview.innerHTML = "";
-          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type); }).slice(0, 4);
+          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); }).slice(0, 4);
           if (!list.length) return resetLoanProof(false);
           list.forEach(function (file, index) {
             var url = URL.createObjectURL(file);
@@ -1426,7 +1432,7 @@
         var hasOpen = all.some(function (loan) { return String(loan.email||"").toLowerCase() === email && ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
         if (hasOpen) return toast("You already have an active loan request.");
         var proofInput = $("#loan-proof");
-        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type); });
+        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); });
         if (!proofFiles.length) return toast("Attach a proof of income picture before submitting.");
         var submitBtn = loanForm.querySelector('button[type="submit"]');
         var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit loan request"; } };
@@ -1439,7 +1445,7 @@
           var latest = read(LOANS_KEY, []);
           var hasOpenNow = latest.some(function (loan) { return String(loan.email||"").toLowerCase() === email && ["pending","approved","disbursed"].indexOf(loan.status) !== -1; });
           if (hasOpenNow) { resetBtn(); return toast("You already have an active loan request."); }
-          latest.unshift({
+          var record = {
             id: Date.now(),
             date: new Date().toISOString(),
             email: email,
@@ -1453,11 +1459,26 @@
             interestRate: "",
             dueDate: "",
             proofImages: proofImages
-          });
-          write(LOANS_KEY, latest);
+          };
+          latest.unshift(record);
+          try {
+            write(LOANS_KEY, latest);
+          } catch (err) {
+            // Retry with a single smaller proof if storage quota was hit
+            try {
+              record.proofImages = proofImages.slice(0, 1);
+              latest[0] = record;
+              write(LOANS_KEY, latest);
+            } catch (err2) {
+              resetBtn();
+              console.error("Loan save failed", err2);
+              return toast("Could not save loan request (storage full). Try a smaller image.");
+            }
+          }
           toast("Loan request submitted.");
           renderPanel("loans");
-        }).catch(function () {
+        }).catch(function (err) {
+          console.error("Loan submit failed", err);
           resetBtn();
           toast("Could not submit loan request. Please try again.");
         });
