@@ -1731,9 +1731,9 @@
             '<label class="small">Country<select class="select" name="country">' + countries + '</select></label>' +
             '<label class="small">Store name<input class="input" name="store" maxlength="90" required></label>' +
             '<label class="small">Verification document<select class="select" name="docType"><option>Passport</option><option>Driver\'s license</option><option>ID card</option></select></label>' +
-            '<div class="small" style="display:grid;gap:.35rem"><span>Front side picture</span>' +
+            '<div class="small" style="display:grid;gap:.35rem"><span>Front side picture (optional)</span>' +
               '<div class="upload-card" data-upload-card="chat-front-' + escapeHtml(String(message.id)) + '">' +
-                '<input class="upload-input sr-only" id="chat-sa-front-' + escapeHtml(String(message.id)) + '" name="front" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="chat-sa-front-hint-' + escapeHtml(String(message.id)) + '">' +
+                '<input class="upload-input sr-only" id="chat-sa-front-' + escapeHtml(String(message.id)) + '" name="front" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="chat-sa-front-hint-' + escapeHtml(String(message.id)) + '">' +
                 '<label class="upload-drop" for="chat-sa-front-' + escapeHtml(String(message.id)) + '">' +
                   '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
                   '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.5 1.8-2.2 3-2.2s2.4.7 3 2.2M14.5 9.5h4M14.5 13h4"/></svg></span>' +
@@ -1743,9 +1743,9 @@
                 '<button type="button" class="upload-remove" data-upload-remove="chat-front-' + escapeHtml(String(message.id)) + '" aria-label="Remove front side picture">Remove</button>' +
               '</div>' +
             '</div>' +
-            '<div class="small" style="display:grid;gap:.35rem"><span>Back side picture</span>' +
+            '<div class="small" style="display:grid;gap:.35rem"><span>Back side picture (optional)</span>' +
               '<div class="upload-card" data-upload-card="chat-back-' + escapeHtml(String(message.id)) + '">' +
-                '<input class="upload-input sr-only" id="chat-sa-back-' + escapeHtml(String(message.id)) + '" name="back" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="chat-sa-back-hint-' + escapeHtml(String(message.id)) + '">' +
+                '<input class="upload-input sr-only" id="chat-sa-back-' + escapeHtml(String(message.id)) + '" name="back" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="chat-sa-back-hint-' + escapeHtml(String(message.id)) + '">' +
                 '<label class="upload-drop" for="chat-sa-back-' + escapeHtml(String(message.id)) + '">' +
                   '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
                   '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9h19"/><path d="M6 13.5h5M6 16.5h3.5M15 13.5h3M15 16.5h3"/></svg></span>' +
@@ -1940,15 +1940,14 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Enter a valid email address.");
       if (phone.length < 7) return toast("Enter a valid phone number.");
       if (store.length < 2) return toast("Enter your store name.");
-      if (!frontInput || !frontInput.files || !frontInput.files[0]) return toast("Upload the front side picture.");
-      if (!backInput || !backInput.files || !backInput.files[0]) return toast("Upload the back side picture.");
       if (!agree || !agree.checked) return toast("Please agree to the seller agreement.");
-      var frontFile = frontInput.files[0];
-      var backFile = backInput.files[0];
+      var frontFile = frontInput && frontInput.files && frontInput.files[0] ? frontInput.files[0] : null;
+      var backFile = backInput && backInput.files && backInput.files[0] ? backInput.files[0] : null;
       function readAsData(file) {
-        return new Promise(function (resolve, reject) {
+        return new Promise(function (resolve) {
+          if (!file) return resolve("");
           var reader = new FileReader();
-          reader.onerror = function () { reject(new Error("read")); };
+          reader.onerror = function () { resolve(""); };
           reader.onload = function () {
             var img = new Image();
             img.onerror = function () { resolve(String(reader.result || "")); };
@@ -1973,8 +1972,8 @@
         var application = {
           id: Date.now(),
           name: name, email: email, phone: phone, country: country, store: store,
-          documents: [frontFile.name, backFile.name],
-          verification: { type: docType, front: frontFile.name, back: backFile.name, frontData: results[0], backData: results[1] },
+          documents: [frontFile ? frontFile.name : "", backFile ? backFile.name : ""].filter(Boolean),
+          verification: { type: docType, front: frontFile ? frontFile.name : "", back: backFile ? backFile.name : "", frontData: results[0] || "", backData: results[1] || "" },
           status: "pending", date: new Date().toISOString(), note: "", reviewedAt: ""
         };
         write("dollarama-preview-seller-application", application);

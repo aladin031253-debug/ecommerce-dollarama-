@@ -616,15 +616,15 @@
             '<div class="field"><label class="label" for="crypto-amount">Amount (<span id="crypto-coin-symbol">' + esc(firstAmountSymbol) + "</span>)</label><input class=\"input\" id=\"crypto-amount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"></div>" +
             '<div class="field"><label class="label" for="crypto-usdt-value" id="crypto-usdt-label">' + esc(firstBoxLabel) + '</label><input class="input" id="crypto-usdt-value" readonly value="—" aria-describedby="crypto-rate-note"></div>' +
             '<p class="small muted full" id="crypto-rate-note" style="margin:0">Fetching live price…</p>' +
-            '<div class="field full"><p class="label" id="crypto-proof-label">Proof of deposit</p>' +
+            '<div class="field full"><p class="label" id="crypto-proof-label">Proof of deposit (optional)</p>' +
               '<div class="upload-card" data-upload-card="crypto-proof">' +
                 '<input class="upload-input sr-only" id="crypto-proof" type="file" accept="image/*" multiple aria-describedby="crypto-proof-hint">' +
                 '<label class="upload-drop" for="crypto-proof">' +
                   '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
                   '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" width="34" height="34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><path d="M21 16l-4.8-4.8a1 1 0 00-1.4 0L5 21"/></svg></span>' +
                   '<span class="upload-copy">' +
-                    '<span class="upload-title">Payment proof <span class="upload-ready">' + icon("check", 10) + ' Ready</span></span>' +
-                    '<span class="upload-hint small muted" id="crypto-proof-hint">Upload a screenshot or photo of your deposit. The company will review it before approval.</span>' +
+                    '<span class="upload-title">Payment proof (optional) <span class="upload-ready">' + icon("check", 10) + ' Ready</span></span>' +
+                    '<span class="upload-hint small muted" id="crypto-proof-hint">Optional: upload a screenshot or photo of your deposit (helps faster review).</span>' +
                   '</span>' +
                   '<span class="upload-cta" aria-hidden="true">Upload ' + icon("arrow", 12) + '</span>' +
                 '</label>' +
@@ -694,15 +694,15 @@
         '<form id="seller-loan-form" class="form-grid" style="margin-top:.6rem">' +
           '<div class="field"><label class="label" for="loan-amount">Requested loan amount (USDT)</label><input class="input" id="loan-amount" type="number" min="10" step="0.01" required placeholder="500.00"></div>' +
           '<div class="field"><label class="label" for="loan-term">Repayment term</label><select class="select" id="loan-term"><option value="7 days">7 days</option><option value="14 days">14 days</option><option value="20 days">20 days</option></select></div>' +
-          '<div class="field full"><p class="label" id="loan-proof-label">Proof of income (picture)</p>' +
+          '<div class="field full"><p class="label" id="loan-proof-label">Proof of income (optional)</p>' +
             '<div class="upload-card" data-upload-card="loan-proof">' +
               '<input class="upload-input sr-only" id="loan-proof" type="file" accept="image/*" multiple aria-describedby="loan-proof-hint">' +
               '<label class="upload-drop" for="loan-proof">' +
                 '<span class="upload-thumb-wrap" aria-hidden="true"><img class="upload-thumb" alt=""></span>' +
                 '<span class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" width="34" height="34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor" stroke="none"/><path d="M21 16l-4.8-4.8a1 1 0 00-1.4 0L5 21"/></svg></span>' +
                 '<span class="upload-copy">' +
-                  '<span class="upload-title">Proof of income <span class="upload-ready">' + icon("check", 10) + ' Ready</span></span>' +
-                  '<span class="upload-hint small muted" id="loan-proof-hint">Upload a screenshot or photo of your income proof. The company will review it.</span>' +
+                  '<span class="upload-title">Proof of income (optional) <span class="upload-ready">' + icon("check", 10) + ' Ready</span></span>' +
+                  '<span class="upload-hint small muted" id="loan-proof-hint">Optional: upload a screenshot or photo of your income proof.</span>' +
                 '</span>' +
                 '<span class="upload-cta" aria-hidden="true">Upload ' + icon("arrow", 12) + '</span>' +
               '</label>' +
@@ -1028,7 +1028,7 @@
         var agree = $("#loan-agree");
         if (!(amount >= 10)) return toast("Enter a loan amount of at least 10 USDT.");
         if (!term) return toast("Select a repayment term.");
-        if (!loanProofData.length) return toast("Attach a proof of income picture before submitting.");
+        // proof of income is optional
         if (agree && !agree.checked) return toast("Please confirm the loan agreement.");
 
         var latest = read(LOANS_KEY, []);
@@ -1163,7 +1163,6 @@
         if (!n) return toast("No deposit network is configured.");
         var amt = Number(amountInput && amountInput.value);
         if (!isFinite(amt) || amt <= 0) return toast("Enter a valid amount.");
-        if (!proofData.length) return toast("Upload proof of deposit.");
         var sym = (n && n.coin && n.coin.symbol) ? n.coin.symbol : ((n && n.symbol) || "USDT");
         var isUsdt = coinMode === "usdt" || String(sym).toUpperCase() === "USDT";
         var submitBtn = $("#crypto-submit");

@@ -761,11 +761,39 @@
     var prevKnown = getKnown(actualKey);
     var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
 
+    // If local explicitly removed items that still exist remotely, treat that as
+    // a local delete (admin deleted it) and remove from remote/merge set.
+    var remoteValue = remote.value;
+    var localDeletes = [];
+    if (prevKnown && Object.keys(prevKnown).length && local.exists && (spec.kind === "array" || spec.kind === "map")) {
+      var localIds = {};
+      rowsFromValue(spec, localValue).forEach(function (r) { localIds[String(r.id)] = true; });
+      var remoteRows = rowsFromValue(spec, remote.value);
+      var keptRemote = [];
+      remoteRows.forEach(function (r) {
+        var rid = String(r.id);
+        if (Object.prototype.hasOwnProperty.call(prevKnown, rid) && !localIds[rid]) {
+          localDeletes.push(rid);
+        } else {
+          keptRemote.push({ id: r.id, data: r.data, sort: r.sort });
+        }
+      });
+      if (localDeletes.length) {
+        remoteValue = valueFromRows(spec, keptRemote).value;
+        // best-effort delete remotely so it doesn't come back
+        localDeletes.forEach(function (rid) {
+          try { rest(spec.table + "?scope=eq." + encodeURIComponent(scope) + "&id=eq." + encodeURIComponent(rid), { method: "DELETE", prefer: "return=minimal" }).catch(function(){}); } catch (e) {}
+        });
+        // update known so we don't loop
+        localDeletes.forEach(function (rid) { delete remote.known[rid]; });
+      }
+    }
+
     var remoteChanged = false;
     if (!local.exists) remoteChanged = true;
-    else if (stableStringify(remote.value) !== stableStringify(localValue)) remoteChanged = true;
+    else if (stableStringify(remoteValue) !== stableStringify(localValue)) remoteChanged = true;
 
-    var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null);
+    var unioned = unionValue(spec, remoteValue, localValue, local.exists || prevKnown !== null);
     setKnown(actualKey, remote.known);
     if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
     else if (remoteChanged) changed.push(actualKey);

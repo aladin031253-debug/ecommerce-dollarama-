@@ -512,6 +512,7 @@
       var adminCount = customers.filter(function (user) { return user.role === "admin"; }).length;
       var suspendedCount = customers.filter(function (user) { return user.status !== "active"; }).length;
       var sessionEmail = (read(D.keys.user, null) || {}).email || "";
+      var balances = read("dollarama-preview-balances", {}) || {};
       return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts</p></div>" +
         (D.currentRole() === "admin" && D.currentUser() ? '<button type="button" class="btn btn-outline btn-sm" id="keep-only-me">Keep only my account</button>' : "") + "</div>" +
         '<div class="stat-grid" style="margin-bottom:.7rem">' +
@@ -527,16 +528,18 @@
           '<button type="button" class="chip" data-user-status="suspended" aria-pressed="false">Suspended only</button>' +
           '<span class="small muted" id="admin-user-shown" style="margin-left:auto"></span>' +
         "</div>" +
-        '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>UID</th><th>Role</th><th>Orders</th><th>Spent</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>UID</th><th>Role</th><th>Orders</th><th>Spent</th><th>Funds</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
         newestFirst(customers).map(function (user) {
           var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
           var uid = user.uid || (D.uidForEmail ? D.uidForEmail(user.email) : "") || "—";
+          var bal = Number((balances[String(user.email || "").toLowerCase()] || 0));
           return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "") + " " + uid).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
             '<td><span class="cell-main">' + esc(user.name) + (user.owner ? ' <span class="badge badge-dark">Owner</span>' : "") + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
             '<td><span class="cell-main">' + esc(String(uid)) + "</span></td>" +
             "<td>" + badge(user.role === "admin" ? "company" : user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
               (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
             "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
+            '<td><span class="cell-main">' + money(bal) + '</span><span class="cell-sub">available</span></td>' +
             "<td>" + badge(user.status, user.status === "active" ? "badge-green" : "badge-yellow") + "</td>" +
             "<td>" + formatDate(user.joined) + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-user-view="' + user.id + '">View</button>' +
@@ -1035,7 +1038,18 @@
         var uid = btn.getAttribute("data-user-delete");
         var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
         if (!user || !confirm("Delete this user record?")) return;
+        var email = String(user.email || "").toLowerCase();
         state.customers = state.customers.filter(function (u) { return String(u.id) !== String(uid); });
+        var reg = read("dollarama-preview-registered-users", []).filter(function (u) {
+          return String(u.id) !== String(uid) && String(u.email || "").toLowerCase() !== email;
+        });
+        write("dollarama-preview-registered-users", reg);
+        if (email) {
+          var overrides = read("dollarama-preview-role-overrides", {});
+          if (overrides[email]) { delete overrides[email]; write("dollarama-preview-role-overrides", overrides); }
+          var bals = read("dollarama-preview-balances", {});
+          if (Object.prototype.hasOwnProperty.call(bals, email)) { delete bals[email]; write("dollarama-preview-balances", bals); }
+        }
         log("User deleted", user.email); save(); renderPanel(id);
       });
     });
