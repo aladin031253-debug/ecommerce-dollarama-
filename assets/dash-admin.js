@@ -1181,6 +1181,23 @@
           patch.interestRate = String(rate || "").trim();
           patch.dueDate = String(due || "").trim();
           patch.adminNote = String(note || "").trim();
+          // Credit seller balance immediately on approval (user expects funds on approve).
+          if (!target.fundedAt) {
+            var balsApprove = read("dollarama-preview-balances", {});
+            var loanKey = String(target.email || "").toLowerCase();
+            if (loanKey) {
+              balsApprove[loanKey] = Number(balsApprove[loanKey] || 0) + amt;
+              write("dollarama-preview-balances", balsApprove);
+              var adjustmentsApprove = read(ADJUST_KEY, []);
+              adjustmentsApprove.unshift({ id: Date.now(), email: loanKey, amount: amt, reason: "Loan approved/funded (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
+              write(ADJUST_KEY, adjustmentsApprove);
+              patch.fundedAt = new Date().toISOString();
+              patch.fundedAmount = amt;
+              patch.disbursedAt = patch.fundedAt;
+              patch.disbursedAmount = amt;
+              patch.status = "disbursed";
+            }
+          }
         } else if (action === "edit_terms") {
           var rate2 = prompt("Interest/fee % (adjustable):", target.interestRate || "0");
           if (rate2 === null) return;
@@ -1204,17 +1221,25 @@
         } else if (action === "disbursed") {
           var disburseAmount = Number(target.approvedAmount || target.amount || 0);
           if (!(disburseAmount > 0)) return toast("Approved amount is missing.");
-          if (!confirm("Disburse " + disburseAmount + " USDT to " + (target.sellerName || target.email || "seller") + "? This will credit their available balance.")) return;
-          patch.disbursedAt = new Date().toISOString();
-          patch.disbursedAmount = disburseAmount;
-          // credit seller balance
-          var bals = read("dollarama-preview-balances", {});
-          var key = String(target.email || "").toLowerCase();
-          bals[key] = Number(bals[key] || 0) + disburseAmount;
-          write("dollarama-preview-balances", bals);
-          var adjustments = read(ADJUST_KEY, []);
-          adjustments.unshift({ id: Date.now(), email: key, amount: disburseAmount, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
-          write(ADJUST_KEY, adjustments);
+          if (target.fundedAt || target.disbursedAt) {
+            patch.status = "disbursed";
+            patch.disbursedAt = target.disbursedAt || target.fundedAt || new Date().toISOString();
+            patch.disbursedAmount = Number(target.disbursedAmount || target.fundedAmount || disburseAmount);
+          } else {
+            if (!confirm("Disburse " + disburseAmount + " USDT to " + (target.sellerName || target.email || "seller") + "? This will credit their available balance.")) return;
+            patch.disbursedAt = new Date().toISOString();
+            patch.disbursedAmount = disburseAmount;
+            patch.fundedAt = patch.disbursedAt;
+            patch.fundedAmount = disburseAmount;
+            // credit seller balance
+            var bals = read("dollarama-preview-balances", {});
+            var key = String(target.email || "").toLowerCase();
+            bals[key] = Number(bals[key] || 0) + disburseAmount;
+            write("dollarama-preview-balances", bals);
+            var adjustments = read(ADJUST_KEY, []);
+            adjustments.unshift({ id: Date.now(), email: key, amount: disburseAmount, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
+            write(ADJUST_KEY, adjustments);
+          }
         } else if (action === "repaid") {
           if (!confirm("Mark this loan as fully repaid?")) return;
           patch.repaidAt = new Date().toISOString();
