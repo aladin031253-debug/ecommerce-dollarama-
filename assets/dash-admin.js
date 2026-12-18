@@ -388,17 +388,18 @@
   function sellerInventoryItems(sellerEmail) {
     var email = String(sellerEmail || "").toLowerCase();
     if (!email) return [];
-    var catalog = read("dollarama-preview-seller-catalog", null);
-    var list = Array.isArray(catalog) ? catalog : [];
-    // Keep items that belong to this seller's catalog. The seller catalog
-    // is stored in one shared key; fall back to matching store-owned products when a
-    // catalog is absent.
+    // Seller catalogs are stored per-seller (scoped key). Fall back to legacy global key.
+    var scoped = read("dollarama-preview-seller-catalog@@" + email, null);
+    var global = read("dollarama-preview-seller-catalog", null);
+    var list = Array.isArray(scoped) ? scoped : (Array.isArray(global) ? global : []);
+    // Keep items that belong to this seller's catalog.
     var filtered = list.filter(function (item) {
       if (!item) return false;
       if (item.sellerEmail) return String(item.sellerEmail).toLowerCase() === email;
       return true;
     });
-    if (!filtered.length && !catalog) {
+    // If scoped key exists but is empty, don't fall back to unrelated global items.
+    if (!filtered.length && !scoped && !global) {
       filtered = D.PRODUCTS.filter(function (product) {
         var seller = adminSellers().find(function (s) { return s.email === email; });
         if (!seller) return false;
@@ -652,6 +653,13 @@
 
     if (id === "sendorder") {
       var sellers = adminSellers();
+      // Pull seller catalogs so admin sees up-to-date inventory on any device.
+      if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys && sellers.length) {
+        var catalogKeys = sellers.map(function (s) { return "dollarama-preview-seller-catalog@@" + String(s.email || "").toLowerCase(); }).filter(Boolean);
+        if (catalogKeys.length) window.DRM_BACKEND.pullKeys(catalogKeys).then(function (res) {
+          if (res && res.changed && res.changed.length && panel === "sendorder") renderPanel("sendorder");
+        }).catch(function () {});
+      }
       var selectedSeller = sellers[0] || null;
       var items = selectedSeller ? sellerInventoryItems(selectedSeller.email) : [];
       var sentOrders = state.orders.filter(function (order) { return order.sellerEmail; });
@@ -1166,7 +1174,14 @@
     var assignSeller = $("#assign-seller"); var assignItem = $("#assign-item"); var assignQty = $("#assign-qty"); var assignTotal = $("#assign-total");
     function refreshAssignItems() { if (!assignSeller || !assignItem) return; var items = sellerInventoryItems(assignSeller.value); assignItem.innerHTML = items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>'; assignItem.disabled = !items.length; updateAssignTotal(); }
     function updateAssignTotal() { if (!assignItem || !assignTotal) return; var items = sellerInventoryItems(assignSeller ? assignSeller.value : ""); var selected = items.find(function (p) { return String(p.id) === String(assignItem.value); }); var qty = Math.max(1, Number(assignQty && assignQty.value) || 1); if (!selected) { assignTotal.textContent = ""; return; } var total = Math.round(Number(selected.price || 0) * qty * 100); assignTotal.textContent = "Order total: " + money(total) + " · Seller receives: " + money(sellerNetCents(total)) + " after commissions."; }
-    if (assignSeller) assignSeller.addEventListener("change", refreshAssignItems);
+    if (assignSeller) assignSeller.addEventListener("change", function () {
+      var email = String(assignSeller.value || "").toLowerCase();
+      if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys && email) {
+        window.DRM_BACKEND.pullKeys(["dollarama-preview-seller-catalog@@" + email]).then(function () { refreshAssignItems(); }).catch(function () { refreshAssignItems(); });
+      } else {
+        refreshAssignItems();
+      }
+    });
     if (assignItem) assignItem.addEventListener("change", updateAssignTotal);
     if (assignQty) assignQty.addEventListener("input", updateAssignTotal);
     if (assignSeller && assignItem) updateAssignTotal();

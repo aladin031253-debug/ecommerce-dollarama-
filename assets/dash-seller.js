@@ -539,7 +539,7 @@
         D.PRODUCTS.map(function (product) {
           var owned = catalog().find(function (item) { return item.id === product.id; });
           var cost = resaleCost(product.price);
-          return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="admin-thumb" src="' + D.productImage(product, 1) + '" alt="" width="600" height="600" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + "</span></span></div></td>" +
+          return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + "</span></span></div></td>" +
             "<td>" + money(product.price) + "</td><td>" + money(cost) + "</td><td>" + (owned ? owned.stock : 0) + "</td>" +
             '<td><button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? " disabled" : "") + ">" + (wallet < cost ? "Need funds" : "Buy 1") + "</button></td></tr>";
         }).join("") + "</tbody></table></div></div>";
