@@ -1005,6 +1005,11 @@
 
   /* ── home ───────────────────────────────────────── */
   function renderHome() {
+    var heroSellerApply = $("#hero-seller-apply");
+    var heroSellerDash = $("#hero-seller-dashboard");
+    var r = currentRole();
+    if (heroSellerDash) heroSellerDash.hidden = !(r === "seller" || r === "admin");
+    if (heroSellerApply) heroSellerApply.hidden = (r === "seller" || r === "admin");
     var categories = $("#home-categories");
     if (categories) {
       categories.innerHTML = CATEGORIES.map(function (category) {
@@ -1998,7 +2003,7 @@
       if (changed && changed.indexOf(LIVE_CHAT_KEY) === -1) return;
       renderChat();
     });
-    window.addEventListener("drm:sync-ready", function () { renderChat(); });
+    window.addEventListener("drm:sync-ready", function () { renderChat(); if (document.body.dataset.page === "home") { var r=currentRole(); var a=document.getElementById("hero-seller-apply"); var d=document.getElementById("hero-seller-dashboard"); if(d) d.hidden=!(r==="seller"||r==="admin"); if(a) a.hidden=(r==="seller"||r==="admin"); } });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) renderChat(); });
     // Safety net: poll faster while chat is open, slower when closed.
     chatTimer = setInterval(function () {

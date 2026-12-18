@@ -301,7 +301,22 @@
     return value;
   }
 
-  /* Remote wins on conflicts; local-only items are kept so they can be pushed. */
+  function itemStamp(item) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return 0;
+    var fields = ["updatedAt", "reviewedAt", "approvedAt", "disbursedAt", "repaidAt", "resolvedAt", "createdAt", "date"];
+    var best = 0;
+    for (var i = 0; i < fields.length; i++) {
+      var v = item[fields[i]];
+      if (!v) continue;
+      var t = Date.parse(String(v));
+      if (isFinite(t) && t > best) best = t;
+    }
+    return best;
+  }
+
+  /* Remote wins on conflicts; local-only items are kept so they can be pushed.
+     For same-id conflicts, prefer the version with the newer action timestamp
+     (so an admin approval/update isn't reverted by a stale remote pull). */
   function unionValue(spec, remoteValue, localValue, localExists) {
     if (!localExists) return remoteValue;
     if (spec.kind === "doc") return remoteValue === undefined ? localValue : remoteValue;
@@ -311,18 +326,38 @@
       var lv = (localValue && typeof localValue === "object" && !Array.isArray(localValue)) ? localValue : {};
       Object.keys(rv).forEach(function (k) { out[k] = rv[k]; });
       Object.keys(lv).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = lv[k]; });
+      // For map entries that are objects with same id-like key, prefer newer timestamp.
+      Object.keys(rv).forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(lv, k)) return;
+        if (itemStamp(lv[k]) > itemStamp(rv[k])) out[k] = lv[k];
+      });
       return out;
     }
-    var arr = Array.isArray(remoteValue) ? remoteValue.slice() : [];
-    var seen = {};
-    arr.forEach(function (item) { seen[idForValue(spec, item)] = true; });
-    (Array.isArray(localValue) ? localValue : []).forEach(function (item) {
+    var remoteArr = Array.isArray(remoteValue) ? remoteValue : [];
+    var localArr = Array.isArray(localValue) ? localValue : [];
+    var byId = {};
+    var order = [];
+    remoteArr.forEach(function (item) {
       var id = idForValue(spec, item);
-      if (seen[id]) return;
-      seen[id] = true;
-      arr.push(item);
+      if (Object.prototype.hasOwnProperty.call(byId, id)) return;
+      byId[id] = item;
+      order.push(id);
     });
-    return arr;
+    localArr.forEach(function (item) {
+      var id = idForValue(spec, item);
+      if (!Object.prototype.hasOwnProperty.call(byId, id)) {
+        byId[id] = item;
+        order.push(id);
+        return;
+      }
+      // Conflict: keep the newer-timestamped version (prevents stale remote from undoing a local admin action).
+      var remoteItem = byId[id];
+      var localStamp = itemStamp(item);
+      var remoteStamp = itemStamp(remoteItem);
+      if (localStamp > remoteStamp) byId[id] = item;
+      else byId[id] = remoteItem;
+    });
+    return order.map(function (id) { return byId[id]; });
   }
 
   /* ── 4. Supabase client bootstrap ─────────────────────────────────────── */

@@ -742,6 +742,14 @@
         '</form></div></div>';
     }
 
+    return '<div class="panel"><div class="empty-mini">Select a section from the menu.</div></div>';
+  }
+
+  function renderPanel(id) {
+    var mount = $("#seller-panel");
+    if (!mount) return;
+    mount.innerHTML = panel(id);
+
     if (id === "returns") {
       $$("[data-return]").forEach(function (button) {
         button.addEventListener("click", function () {

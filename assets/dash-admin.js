@@ -153,21 +153,55 @@
     return { id: item.id, order: item.order, customer: item.customer, amount: item.amount || (relatedOrder ? relatedOrder.total : 0), kind: "return", status: item.status, reason: item.reason, date: item.date };
   });
   state.reviews = read("dollarama-preview-all-reviews", []);
-  var localApplication = read(APPLICATION_KEY, null);
-  if (localApplication) {
-    var existingApplication = state.applications.find(function (item) { return item.store === localApplication.store || item.email === localApplication.email; });
-    if (existingApplication) {
-      existingApplication.status = localApplication.status;
-      existingApplication.verification = localApplication.verification || existingApplication.verification;
-    } else {
-      state.applications.push({
-        id: 900, store: localApplication.store, applicant: localApplication.name, email: localApplication.email,
-        country: localApplication.country, status: localApplication.status,
-        date: localApplication.date, description: localApplication.description || "",
-        verification: localApplication.verification || null
-      });
+  function readAllSellerApplications() {
+    var apps = [];
+    var seen = {};
+    function add(app) {
+      if (!app || !app.email) return;
+      var email = String(app.email).toLowerCase();
+      if (seen[email]) {
+        // merge: prefer one with status/date changes (newer)
+        var prev = seen[email];
+        if ((app.date || "") >= (prev.date || "")) { Object.assign(prev, app); }
+        return;
+      }
+      var entry = {
+        id: app.id || (900 + apps.length), store: app.store, applicant: app.name || app.applicant,
+        email: app.email, country: app.country || "", status: app.status || "pending",
+        date: app.date, description: app.description || "", phone: app.phone || "",
+        verification: app.verification || null
+      };
+      seen[email] = entry;
+      apps.push(entry);
     }
+    // scan all scoped keys in localStorage
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(APPLICATION_KEY) !== 0) continue;
+        try { add(JSON.parse(localStorage.getItem(k))); } catch (e) {}
+      }
+    } catch (e) {}
+    // also read unscoped
+    try { add(read(APPLICATION_KEY, null)); } catch (e) {}
+    return apps;
   }
+  readAllSellerApplications().forEach(function (localApplication) {
+    var existingApplication = state.applications.find(function (item) {
+      return String(item.email || "").toLowerCase() === String(localApplication.email || "").toLowerCase() || (item.store && item.store === localApplication.store);
+    });
+    if (existingApplication) {
+      existingApplication.status = localApplication.status || existingApplication.status;
+      existingApplication.verification = localApplication.verification || existingApplication.verification;
+      existingApplication.email = localApplication.email || existingApplication.email;
+      existingApplication.applicant = localApplication.applicant || existingApplication.applicant;
+      existingApplication.store = localApplication.store || existingApplication.store;
+      existingApplication.phone = localApplication.phone || existingApplication.phone;
+      existingApplication.date = localApplication.date || existingApplication.date;
+    } else {
+      state.applications.push(localApplication);
+    }
+  });
   // Registered accounts (register page) plus the current session.
   read("dollarama-preview-registered-users", []).forEach(function (account) {
     var email = String(account.email || "").toLowerCase();
@@ -898,20 +932,60 @@
 
   function wireAdminPanel(id) {
     // Generic/admin actions
-    $$("#admin-panel [data-application-action]").forEach(function (btn) {
+    $("#admin-panel [data-application-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var idNum = Number(btn.getAttribute("data-application"));
         var action = btn.getAttribute("data-application-action");
         var app = state.applications.find(function (a) { return Number(a.id) === idNum; });
         if (!app) return;
         app.status = action;
-        var local = read(APPLICATION_KEY, null);
-        if (local && (String(local.email||'').toLowerCase() === String(app.email||'').toLowerCase() || local.store === app.store)) { local.status = action; write(APPLICATION_KEY, local); }
-        if (action === "approved") {
-          var email = String(app.email || "").toLowerCase();
+        app.reviewedAt = new Date().toISOString();
+        var email = String(app.email || "").toLowerCase();
+
+        function writeScopedApp(targetEmail, patch) {
+          if (!targetEmail) return;
+          var scopedKey = APPLICATION_KEY + "@@" + targetEmail;
+          var current = null;
+          try { current = JSON.parse(localStorage.getItem(scopedKey)); } catch (e) { current = null; }
+          if (!current || typeof current !== "object") current = read(APPLICATION_KEY, null) || {};
+          var next = Object.assign({}, current, patch);
+          try { localStorage.setItem(scopedKey, JSON.stringify(next)); } catch (e) {}
+          if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(scopedKey, next);
+          // also update plain key if it belongs to this email
+          var local = read(APPLICATION_KEY, null);
+          if (local && String(local.email || "").toLowerCase() === targetEmail) { write(APPLICATION_KEY, Object.assign({}, local, patch)); }
+        }
+        writeScopedApp(email, { status: action, reviewedAt: app.reviewedAt });
+
+        if (action === "approved" && email) {
           var match = state.customers.find(function (u) { return String(u.email).toLowerCase() === email; });
           if (match) { match.role = "seller"; match.store = app.store; match.sellerPending = null; }
           else state.customers.push({ id: 8000 + Number(app.id), uid: (D.uidForEmail ? D.uidForEmail(app.email) : ""), name: app.applicant, email: app.email, role: "seller", status: "active", joined: app.date, orders: 0, spent: 0, store: app.store });
+
+          // Persist role so the seller actually gets seller access on their device.
+          var overrides = read("dollarama-preview-role-overrides", {});
+          overrides[email] = "seller";
+          write("dollarama-preview-role-overrides", overrides);
+
+          var reg = read("dollarama-preview-registered-users", []);
+          var regFound = false;
+          reg = reg.map(function (entry) {
+            if (String(entry.email || "").toLowerCase() !== email) return entry;
+            regFound = true;
+            return Object.assign({}, entry, { role: "seller", store: app.store || entry.store || null, sellerApplicationStatus: "approved", name: app.applicant || entry.name });
+          });
+          if (!regFound) {
+            reg.push({ id: Date.now(), uid: (D.uidForEmail ? D.uidForEmail(email) : ""), name: app.applicant || email, email: email, role: "seller", status: "active", joined: app.date || new Date().toISOString(), orders: 0, spent: 0, store: app.store || null, sellerApplicationStatus: "approved" });
+          }
+          write("dollarama-preview-registered-users", reg);
+        } else if (action === "rejected" && email) {
+          var overridesR = read("dollarama-preview-role-overrides", {});
+          if (overridesR[email] === "seller") { delete overridesR[email]; write("dollarama-preview-role-overrides", overridesR); }
+          var regR = read("dollarama-preview-registered-users", []);
+          write("dollarama-preview-registered-users", regR.map(function (entry) {
+            if (String(entry.email || "").toLowerCase() !== email) return entry;
+            return Object.assign({}, entry, { sellerApplicationStatus: "rejected" });
+          }));
         }
         log("Seller application " + action, app.store || app.email); save(); toast("Application " + action + "."); renderPanel(id);
       });
