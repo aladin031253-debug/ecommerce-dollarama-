@@ -394,7 +394,7 @@
     };
   }
   function sellerArt(product) {
-    if (product.id < 9000) return '<img src="' + D.productImage(product, 1) + '" alt="" width="600" height="600" loading="lazy">';
+    if (product.id < 9000) return '<img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy">';
     return '<span class="seller-avatar" style="--hue:' + (product.hue || 45) + '">' + (product.emoji || "📦") + "</span>";
   }
   function badge(text, tone) { return '<span class="badge ' + (tone || "badge-yellow") + '">' + esc(text) + "</span>"; }
@@ -716,7 +716,8 @@
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>My loan requests</h2><p>' + myLoans.length + ' total</p></div>' +
           (myLoans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Requested</th><th>Approved</th><th>Interest/fee</th><th>Term</th><th>Status</th><th>Details</th></tr></thead><tbody>' +
             myLoans.map(function (loan) {
-              var approved = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
+              var approvedCents = Number(loan.approvedAmountCents || 0) || (Number(loan.approvedAmount || 0) > 0 ? Math.round(Number(loan.approvedAmount) * 100) : 0);
+              var approved = approvedCents > 0 ? money(approvedCents) : "—";
               var proofImages = loan.proofImages || [];
               var proofHtml = '';
               if (proofImages && proofImages.length) {
@@ -734,7 +735,8 @@
                 (loan.dueDate ? '<div class="small muted">Due: ' + esc(String(loan.dueDate)) + '</div>' : '') +
                 (loan.adminNote ? '<div class="small muted">Note: ' + esc(String(loan.adminNote)) + '</div>' : '') +
                 proofHtml;
-              return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + approved + '</td><td>' + ((loan.interestRate !== "" && loan.interestRate != null) ? esc(String(loan.interestRate)) + '%' : '—') + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
+              var reqCents = Number(loan.amountCents || 0) || Math.round(Number(loan.amount || 0) * 100);
+              return '<tr><td>' + formatDate(loan.date) + '</td><td>' + money(reqCents) + '</td><td>' + approved + '</td><td>' + ((loan.interestRate !== "" && loan.interestRate != null) ? esc(String(loan.interestRate)) + '%' : '—') + '</td><td>' + esc(loan.term || "—") + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td><td>' + details + '</td></tr>';
             }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet. After you submit, your request will appear here and in the admin Loan requests section (same browser/device).</div>');
     }
 
@@ -1046,10 +1048,12 @@
           sellerName: ((session && session.name) || storeProfile().name || "Seller"),
           store: storeProfile().name || "",
           amount: amount,
+          amountCents: Math.round(amount * 100),
           term: term,
           status: "pending",
           adminNote: "",
           approvedAmount: 0,
+          approvedAmountCents: 0,
           interestRate: "",
           dueDate: "",
           proofImages: loanProofData.slice(0, 2)

@@ -597,6 +597,10 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
   background: linear-gradient(140deg, hsl(var(--hue) 72% 94%), hsl(calc(var(--hue) + 26) 62% 87%));
   font-size: 1.1rem;
 }
+.seller-product-thumb {
+  width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 0.65rem;
+  object-fit: cover; background: #f7f5f1; border: 1px solid var(--line); display: block;
+}
 .seller-name { display: block; font-size: 0.74rem; font-weight: 800; }
 .seller-meta { display: block; font-size: 0.62rem; color: var(--muted); }
 .seller-card .seller-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

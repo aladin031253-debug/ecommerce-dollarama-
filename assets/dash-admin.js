@@ -520,7 +520,7 @@
       function fundsForEmail(email) {
         var key = String(email || "").toLowerCase();
         if (!key) return 0;
-        var dep = (Array.isArray(allDeposits) ? allDeposits : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && r.status==="approved"; }).reduce(function (s,r){ var a=Number(r.amount||0); if(a>0 && a<1000 && Number(r.coinAmount||0)>0) a=Math.round(a*100); return s+a; }, 0);
+        var dep = (Array.isArray(allDeposits) ? allDeposits : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && r.status==="approved"; }).reduce(function (s,r){ return s + (Number(r.amount)||0); }, 0);
         var adj = (Array.isArray(allAdjustments) ? allAdjustments : []).filter(function (r) { return String(r.email||"").toLowerCase()===key; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
         var reserved = (Array.isArray(allPayouts) ? allPayouts : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && ["requested","processing","approved","paid"].indexOf(r.status)!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
         var spent = read("dollarama-preview-seller-spending@@" + key, []).reduce(function (s,r){ return s+Number(r.cost||0); }, 0);
@@ -934,7 +934,8 @@
       return '<div class="panel"><div class="panel-head"><div><h2>Loan requests</h2><p>Review seller loan applications, approve terms, disburse funds, and track repayment.</p></div><div class="pill-row"><span class="badge badge-yellow">' + pending + ' pending</span><span class="badge badge-green">' + approved + ' approved</span><span class="badge">' + disbursed + ' disbursed</span></div></div>' +
         (loans.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Seller</th><th>Requested</th><th>Approved / Terms</th><th>Proof of income</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
           loans.map(function (loan) {
-            var approvedAmt = loan.approvedAmount ? money(Math.round(Number(loan.approvedAmount||0)*100)) : "—";
+            var approvedAmtCents = Number(loan.approvedAmountCents || 0) || (Number(loan.approvedAmount || 0) > 0 ? Math.round(Number(loan.approvedAmount) * 100) : 0);
+            var approvedAmt = approvedAmtCents > 0 ? money(approvedAmtCents) : "—";
             var terms = '<div>Approved: ' + approvedAmt + '</div>' +
               '<div class="small muted">Term: ' + esc(loan.term || "—") + '</div>' +
               (loan.interestRate !== "" && loan.interestRate != null ? '<div class="small muted">Interest/fee: ' + esc(String(loan.interestRate)) + '%</div>' : '') +
@@ -944,7 +945,8 @@
             var details = '<div><strong>Proof of income</strong></div>' +
               '<div style="margin-top:.3rem">' + proofOfDepositHtml(loan) + '</div>' +
               (loan.adminNote ? '<div class="small muted" style="margin-top:.35rem">Admin note: ' + esc(loan.adminNote) + '</div>' : '');
-            return '<tr><td>' + formatDate(loan.date) + '</td><td><span class="cell-main">' + esc(loan.sellerName || loan.store || "Seller") + '</span><span class="cell-sub">' + esc(loan.email || "") + '</span></td><td>' + money(Math.round(Number(loan.amount||0)*100)) + '</td><td>' + terms + '</td><td>' + details + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td>' +
+            var reqAmtCents = Number(loan.amountCents || 0) || Math.round(Number(loan.amount || 0) * 100);
+            return '<tr><td>' + formatDate(loan.date) + '</td><td><span class="cell-main">' + esc(loan.sellerName || loan.store || "Seller") + '</span><span class="cell-sub">' + esc(loan.email || "") + '</span></td><td>' + money(reqAmtCents) + '</td><td>' + terms + '</td><td>' + details + '</td><td>' + badge(loan.status || "pending", loanBadgeTone(loan.status)) + '</td>' +
               '<td><div class="table-actions" style="display:flex;gap:.35rem;flex-wrap:wrap">' +
                 (loan.status === "pending" ? '<button class="btn btn-outline btn-sm" data-loan-action="approved" data-loan-id="' + esc(String(loan.id)) + '">Approve</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
                 (loan.status === "approved" ? '<button class="btn btn-dark btn-sm" data-loan-action="disbursed" data-loan-id="' + esc(String(loan.id)) + '">Disburse loan</button><button class="btn btn-ghost btn-sm" data-loan-action="rejected" data-loan-id="' + esc(String(loan.id)) + '">Reject</button>' : '') +
@@ -1123,18 +1125,8 @@
         var list = read("dollarama-preview-deposit-requests", []);
         list = list.map(function (r) { return Number(r.id) === did ? Object.assign({}, r, { status: action, reviewedAt: new Date().toISOString() }) : r; });
         write("dollarama-preview-deposit-requests", list);
-        if (action === "approved") {
-          var dep = list.find(function (r) { return Number(r.id) === did; });
-          if (dep && dep.email) {
-            var bals = read("dollarama-preview-balances", {});
-            var k = String(dep.email).toLowerCase();
-            var credit = Number(dep.amount) || 0;
-            // Legacy safety: older rows stored USD dollars; balances use cents.
-            if (credit > 0 && credit < 1000 && Number(dep.coinAmount || 0) > 0) credit = Math.round(credit * 100);
-            bals[k] = Number(bals[k] || 0) + credit;
-            write("dollarama-preview-balances", bals);
-          }
-        }
+        // Approved deposits are credited by status (earnings reads approved deposit requests).
+        // Do NOT also add a balance adjustment or balances-store credit here, or it double-counts.
         log("Deposit " + action, "#" + did); save(); toast("Deposit " + action + "."); renderPanel(id);
       });
     });
@@ -1241,24 +1233,28 @@
           var note = prompt("Admin note to seller (optional):", target.adminNote || "");
           if (note === null) return;
           patch.approvedAmount = amt;
+          patch.approvedAmountCents = Math.round(amt * 100);
           patch.interestRate = String(rate || "").trim();
           patch.dueDate = String(due || "").trim();
           patch.adminNote = String(note || "").trim();
           // Credit seller balance immediately on approval (user expects funds on approve).
           if (!target.fundedAt) {
-            var balsApprove = read("dollarama-preview-balances", {});
             var loanKey = String(target.email || "").toLowerCase();
             if (loanKey) {
-              var creditAmt = Math.round(amt * 100); // store as cents (money() expects cents)
-              balsApprove[loanKey] = Number(balsApprove[loanKey] || 0) + creditAmt;
-              write("dollarama-preview-balances", balsApprove);
+              var creditAmt = Math.round(amt * 100); // cents
               var adjustmentsApprove = read(ADJUST_KEY, []);
               adjustmentsApprove.unshift({ id: Date.now(), email: loanKey, amount: creditAmt, reason: "Loan approved/funded (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
               write(ADJUST_KEY, adjustmentsApprove);
+              // keep balances store in sync for compatibility
+              var balsApprove = read("dollarama-preview-balances", {});
+              balsApprove[loanKey] = Number(balsApprove[loanKey] || 0) + creditAmt;
+              write("dollarama-preview-balances", balsApprove);
               patch.fundedAt = new Date().toISOString();
               patch.fundedAmount = amt;
+              patch.fundedAmountCents = creditAmt;
               patch.disbursedAt = patch.fundedAt;
               patch.disbursedAmount = amt;
+              patch.disbursedAmountCents = creditAmt;
               patch.status = "approved";
             }
           }
@@ -1276,6 +1272,7 @@
           patch.interestRate = String(rate2 || "").trim();
           patch.dueDate = String(due2 || "").trim();
           patch.approvedAmount = amt2;
+          patch.approvedAmountCents = Math.round(amt2 * 100);
           patch.adminNote = String(note2 || "").trim();
           patch.status = target.status || "pending";
         } else if (action === "rejected") {
@@ -1284,26 +1281,29 @@
           patch.adminNote = String(reason || "").trim();
         } else if (action === "disbursed") {
           var disburseAmount = Number(target.approvedAmount || target.amount || 0);
+          var disburseAmountCents = Number(target.approvedAmountCents || 0) || Math.round(disburseAmount * 100);
           if (!(disburseAmount > 0)) return toast("Approved amount is missing.");
           if (target.fundedAt || target.disbursedAt) {
             patch.status = "disbursed";
             patch.disbursedAt = target.disbursedAt || target.fundedAt || new Date().toISOString();
             patch.disbursedAmount = Number(target.disbursedAmount || target.fundedAmount || disburseAmount);
+            patch.disbursedAmountCents = Number(target.disbursedAmountCents || target.fundedAmountCents || disburseAmountCents);
           } else {
             if (!confirm("Disburse " + disburseAmount + " USDT to " + (target.sellerName || target.email || "seller") + "? This will credit their available balance.")) return;
             patch.disbursedAt = new Date().toISOString();
             patch.disbursedAmount = disburseAmount;
+            patch.disbursedAmountCents = disburseAmountCents;
             patch.fundedAt = patch.disbursedAt;
             patch.fundedAmount = disburseAmount;
-            // credit seller balance
-            var bals = read("dollarama-preview-balances", {});
+            patch.fundedAmountCents = disburseAmountCents;
+            // credit seller balance (adjustment is source of truth for earnings)
             var key = String(target.email || "").toLowerCase();
-            var disburseCredit = Math.round(disburseAmount * 100);
-            bals[key] = Number(bals[key] || 0) + disburseCredit;
-            write("dollarama-preview-balances", bals);
             var adjustments = read(ADJUST_KEY, []);
-            adjustments.unshift({ id: Date.now(), email: key, amount: disburseCredit, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
+            adjustments.unshift({ id: Date.now(), email: key, amount: disburseAmountCents, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
             write(ADJUST_KEY, adjustments);
+            var bals = read("dollarama-preview-balances", {});
+            bals[key] = Number(bals[key] || 0) + disburseAmountCents;
+            write("dollarama-preview-balances", bals);
           }
         } else if (action === "repaid") {
           if (!confirm("Mark this loan as fully repaid?")) return;
