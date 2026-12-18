@@ -1178,7 +1178,7 @@
             coin: isUsdt ? "USDT" : sym,
             coinAmount: amt,
             coinPrice: coinPrice || (isUsdt ? 1 : 0),
-            amount: Math.round(usdtAmount * 100) / 100,
+            amount: Math.round(usdtAmount * 100),
             proofImages: proofData.slice(0,3),
             status: "pending",
             date: new Date().toISOString()
@@ -1207,8 +1207,9 @@
       if (payoutForm) payoutForm.addEventListener("submit", function(event){
         event.preventDefault();
         var earn = earnings();
-        var amount = Math.round(Number(($("#payout-amount")||{}).value) * 100) / 100;
-        if (!isFinite(amount) || amount < 10) return toast("Minimum withdrawal is $10.");
+        var amountUsd = Math.round(Number(($("#payout-amount")||{}).value) * 100) / 100;
+        var amount = Math.round(amountUsd * 100); // cents
+        if (!isFinite(amountUsd) || amountUsd < 10) return toast("Minimum withdrawal is $10.");
         if (amount > earn.available) return toast("Amount exceeds available balance.");
         var method = withdrawTab === "crypto" ? "crypto" : String(($("#payout-method")||{}).value || "bank_transfer");
         var network = String(($("#payout-network")||{}).value || "").trim();

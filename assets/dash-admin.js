@@ -1074,7 +1074,18 @@
         var list = read("dollarama-preview-deposit-requests", []);
         list = list.map(function (r) { return Number(r.id) === did ? Object.assign({}, r, { status: action, reviewedAt: new Date().toISOString() }) : r; });
         write("dollarama-preview-deposit-requests", list);
-        if (action === "approved") { var dep = list.find(function (r) { return Number(r.id) === did; }); if (dep && dep.email) { var bals = read("dollarama-preview-balances", {}); var k = String(dep.email).toLowerCase(); bals[k] = Number(bals[k] || 0) + (Number(dep.amount) || 0); write("dollarama-preview-balances", bals); } }
+        if (action === "approved") {
+          var dep = list.find(function (r) { return Number(r.id) === did; });
+          if (dep && dep.email) {
+            var bals = read("dollarama-preview-balances", {});
+            var k = String(dep.email).toLowerCase();
+            var credit = Number(dep.amount) || 0;
+            // Legacy safety: older rows stored USD dollars; balances use cents.
+            if (credit > 0 && credit < 1000 && Number(dep.coinAmount || 0) > 0) credit = Math.round(credit * 100);
+            bals[k] = Number(bals[k] || 0) + credit;
+            write("dollarama-preview-balances", bals);
+          }
+        }
         log("Deposit " + action, "#" + did); save(); toast("Deposit " + action + "."); renderPanel(id);
       });
     });
@@ -1137,11 +1148,12 @@
     var balanceApply = $("#balance-apply");
     if (balanceApply) balanceApply.addEventListener("click", function () {
       var balanceUser = $("#balance-user"); var balanceAmount = $("#balance-amount"); var balanceReason = $("#balance-reason");
-      var email = String(balanceUser ? balanceUser.value : "").toLowerCase(); var amount = Number(balanceAmount && balanceAmount.value);
-      if (!email) return toast("Select a user."); if (!isFinite(amount) || amount === 0) return toast("Enter a non-zero amount.");
+      var email = String(balanceUser ? balanceUser.value : "").toLowerCase(); var amountUsd = Number(balanceAmount && balanceAmount.value);
+      if (!email) return toast("Select a user."); if (!isFinite(amountUsd) || amountUsd === 0) return toast("Enter a non-zero amount.");
+      var amount = Math.round(amountUsd * 100);
       var bals = read("dollarama-preview-balances", {}); bals[email] = Number(bals[email] || 0) + amount; write("dollarama-preview-balances", bals);
       var adjustments = read(ADJUST_KEY, []); adjustments.unshift({ id: Date.now(), email: email, amount: amount, reason: (balanceReason && balanceReason.value.trim()) || "", date: new Date().toISOString(), actor: "Company" }); write(ADJUST_KEY, adjustments);
-      log("Balance adjusted", email + " " + (amount > 0 ? "+" : "") + amount); save(); toast("Balance updated."); renderPanel("balances");
+      log("Balance adjusted", email + " " + (amountUsd > 0 ? "+" : "") + amountUsd.toFixed(2) + " USD"); save(); toast("Balance updated."); renderPanel("balances");
     });
     // crypto
     $$("#admin-panel [data-network-save]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-save"); var nameEl = document.querySelector('[data-network-name="' + CSS.escape(net) + '"]'); var addrEl = document.querySelector('[data-network-address="' + CSS.escape(net) + '"]'); var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []); nets = nets.map(function (n) { return n.id === net ? Object.assign({}, n, { name: (nameEl ? nameEl.value : n.name), address: (addrEl ? addrEl.value : n.address) }) : n; }); write("dollarama-preview-crypto-networks", nets); toast("Network saved."); renderPanel("crypto"); }); });
@@ -1188,10 +1200,11 @@
             var balsApprove = read("dollarama-preview-balances", {});
             var loanKey = String(target.email || "").toLowerCase();
             if (loanKey) {
-              balsApprove[loanKey] = Number(balsApprove[loanKey] || 0) + amt;
+              var creditAmt = Math.round(amt * 100); // store as cents (money() expects cents)
+              balsApprove[loanKey] = Number(balsApprove[loanKey] || 0) + creditAmt;
               write("dollarama-preview-balances", balsApprove);
               var adjustmentsApprove = read(ADJUST_KEY, []);
-              adjustmentsApprove.unshift({ id: Date.now(), email: loanKey, amount: amt, reason: "Loan approved/funded (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
+              adjustmentsApprove.unshift({ id: Date.now(), email: loanKey, amount: creditAmt, reason: "Loan approved/funded (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
               write(ADJUST_KEY, adjustmentsApprove);
               patch.fundedAt = new Date().toISOString();
               patch.fundedAmount = amt;
@@ -1236,10 +1249,11 @@
             // credit seller balance
             var bals = read("dollarama-preview-balances", {});
             var key = String(target.email || "").toLowerCase();
-            bals[key] = Number(bals[key] || 0) + disburseAmount;
+            var disburseCredit = Math.round(disburseAmount * 100);
+            bals[key] = Number(bals[key] || 0) + disburseCredit;
             write("dollarama-preview-balances", bals);
             var adjustments = read(ADJUST_KEY, []);
-            adjustments.unshift({ id: Date.now(), email: key, amount: disburseAmount, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
+            adjustments.unshift({ id: Date.now(), email: key, amount: disburseCredit, reason: "Loan disbursed (loan #" + target.id + ")", date: new Date().toISOString(), actor: "Company" });
             write(ADJUST_KEY, adjustments);
           }
         } else if (action === "repaid") {
