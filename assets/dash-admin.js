@@ -714,6 +714,7 @@
     }
 
     if (id === "deposits") {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) { window.DRM_BACKEND.pullKeys(["dollarama-preview-deposit-requests", "dollarama-preview-balances"]).catch(function () {}); }
       var depositRequests = read("dollarama-preview-deposit-requests", []);
       var waiting = depositRequests.filter(function (request) { return request.status === "pending"; }).length;
       return '<div class="panel"><div class="panel-head"><div><h2>Deposit requests</h2><p>' + waiting + ' waiting for approval</p></div><span class="badge badge-yellow">' + depositRequests.length + ' total</span></div>' +
@@ -897,6 +898,7 @@
     }
 
     if (id === "loans") {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) { window.DRM_BACKEND.pullKeys(["dollarama-preview-loans", "dollarama-preview-balances"]).catch(function () {}); }
       var loans = newestFirst(read("dollarama-preview-loans", []));
       var pending = loans.filter(function (loan) { return loan.status === "pending"; }).length;
       var approved = loans.filter(function (loan) { return loan.status === "approved"; }).length;
@@ -1195,7 +1197,7 @@
               patch.fundedAmount = amt;
               patch.disbursedAt = patch.fundedAt;
               patch.disbursedAmount = amt;
-              patch.status = "disbursed";
+              patch.status = "approved";
             }
           }
         } else if (action === "edit_terms") {
