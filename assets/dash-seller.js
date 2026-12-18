@@ -174,6 +174,23 @@
       return (assigned || ids.indexOf(item.productId) !== -1) ? sum + item.qty : sum;
     }, 0);
   }
+  function sellerItems(order) {
+    var ids = catalogIds();
+    var assigned = isAssignedToMe(order);
+    return (order.items || []).filter(function (item) {
+      return assigned || ids.indexOf(Number(item.productId)) !== -1 || ids.indexOf(item.productId) !== -1;
+    }).map(function (item) {
+      var product = productById(item.productId);
+      var itemPrice = Number(item.price);
+      var price = item.price !== undefined && item.price !== null && isFinite(itemPrice) ? itemPrice : (product ? Number(product.price || 0) : 0);
+      return {
+        productId: item.productId,
+        name: item.name || (product ? product.name : ("Product #" + item.productId)),
+        qty: Number(item.qty || 1),
+        price: price
+      };
+    });
+  }
   function payouts() {
     var stored = read(PAYOUT_KEY, null);
     var list = stored || (D.isNewAccount() ? [] : [
