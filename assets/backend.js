@@ -746,15 +746,16 @@
     var local = readLocal(actualKey);
 
     if (!remote.hasRemote) {
-      // All rows are gone remotely. Drop items that were previously confirmed
-      // remote (deleted elsewhere), but keep never-synced local items.
-      var prevK = getKnown(actualKey);
-      setKnown(actualKey, {});
-      if (Object.keys(prevK).length && local.exists) {
-        var strippedEmpty = stripRemovedRemote(spec, local.value, prevK, {});
-        if (setLocalIfChanged(actualKey, strippedEmpty)) changed.push(actualKey);
+      // Remote slice is empty. Be conservative: never wipe existing local data
+      // just because a pull returned no rows (transient empty/error-like response,
+      // scope mismatch, or publication/RLS hiccup). Keep local and known state so
+      // messages/requests don't "reset to zero" on other devices.
+      if (local.exists && hasMeaningfulValue(local.value)) {
+        return changed;
       }
-      return changed; // nothing remote: pushLocalKeys uploads local-only items
+      // Nothing local and nothing remote: keep known state aligned.
+      setKnown(actualKey, remote.known || {});
+      return changed;
     }
 
     var prevKnown = getKnown(actualKey);
