@@ -1269,19 +1269,31 @@
       var adminSendSellerFormBtn = $("#admin-chat-send-seller-form");
       if (adminSendSellerFormBtn) adminSendSellerFormBtn.addEventListener("click", function () {
         if (!activeChatThread) return toast("Select a conversation first.");
-        var all = read(LIVE_CHAT_KEY, []);
-        var first = all.find(function (message) { return message.thread === activeChatThread; });
-        all.push({
-          id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
-          email: first ? first.email : "", role: "admin",
-          body: "Seller application form",
-          type: "seller_application_form",
-          attachment: "", attachmentName: "",
-          date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
-        });
-        write(LIVE_CHAT_KEY, all);
-        toast("Seller application form sent.");
-        renderPanel("livechat");
+        if (adminSendSellerFormBtn.disabled) return;
+        adminSendSellerFormBtn.disabled = true;
+        var oldLabel = adminSendSellerFormBtn.textContent;
+        adminSendSellerFormBtn.textContent = "Sending…";
+        setTimeout(function () {
+          try {
+            var all = read(LIVE_CHAT_KEY, []);
+            var first = all.find(function (message) { return message.thread === activeChatThread; });
+            all.push({
+              id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
+              email: first ? first.email : "", role: "admin",
+              body: "Seller application form",
+              type: "seller_application_form",
+              attachment: "", attachmentName: "",
+              date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
+            });
+            write(LIVE_CHAT_KEY, all);
+            toast("Seller application form sent.");
+            renderPanel("livechat");
+          } catch (err) {
+            adminSendSellerFormBtn.disabled = false;
+            adminSendSellerFormBtn.textContent = oldLabel || "Form";
+            toast("Could not send the form. Please try again.");
+          }
+        }, 30);
       });
 
       if (adminChatInput) adminChatInput.addEventListener("keydown", function (event) {
@@ -1293,27 +1305,40 @@
 
       if (adminChatForm) adminChatForm.addEventListener("submit", function (event) {
         event.preventDefault();
+        var submitBtn = adminChatForm.querySelector('button[type="submit"]');
+        if (submitBtn && submitBtn.disabled) return;
         var input = $("#admin-chat-input");
         var body = input.value.trim();
         var hasAttachment = adminChatAttachment && adminChatAttachment.files && adminChatAttachment.files.length;
         if (!body && !hasAttachment) return;
+
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending…"; }
         var send = function (attachment) {
-          var all = read(LIVE_CHAT_KEY, []);
-          var first = all.find(function (message) { return message.thread === activeChatThread; });
-          all.push({
-            id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
-            email: first ? first.email : "", role: "admin", body: body,
-            attachment: attachment ? attachment.src : "", attachmentName: attachment ? attachment.name : "",
-            date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
-          });
-          write(LIVE_CHAT_KEY, all);
-          toast("Reply sent.");
-          renderPanel("livechat");
+          try {
+            var all = read(LIVE_CHAT_KEY, []);
+            var first = all.find(function (message) { return message.thread === activeChatThread; });
+            all.push({
+              id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
+              email: first ? first.email : "", role: "admin", body: body,
+              attachment: attachment ? attachment.src : "", attachmentName: attachment ? attachment.name : "",
+              date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
+            });
+            write(LIVE_CHAT_KEY, all);
+            toast("Reply sent.");
+            renderPanel("livechat");
+          } catch (err) {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Send"; }
+            toast("Could not send the message. Please try again.");
+          }
         };
         if (hasAttachment) {
-          readAdminChatAttachment(adminChatAttachment).then(send).catch(function () { send(null); });
+          readAdminChatAttachment(adminChatAttachment).then(function (attachment) {
+            setTimeout(function () { send(attachment); }, 0);
+          }).catch(function () {
+            setTimeout(function () { send(null); }, 0);
+          });
         } else {
-          send(null);
+          setTimeout(function () { send(null); }, 0);
         }
       });
     }
@@ -1441,13 +1466,50 @@
     });
   }
 
+  function sha256HexFallback(ascii) {
+    function rightRotate(n, x) { return (x >>> n) | (x << (32 - n)); }
+    var mathPow = Math.pow, maxWord = mathPow(2, 32), result = "";
+    var words = [], asciiBitLength = ascii.length * 8;
+    var hash = [1779033703, -1150833019, 1013904242, -1521486534, 1359893119, -1694144372, 528734635, 1541459225];
+    var k = []; var primeCounter = 0; var isComposite = {};
+    for (var candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (var i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    ascii += "\x80";
+    while (ascii.length % 64 - 56) ascii += "\x00";
+    for (var j = 0; j < ascii.length; j++) {
+      var ch = ascii.charCodeAt(j); if (ch >> 8) return ""; words[j >> 2] |= ch << ((3 - j) % 4) * 8;
+    }
+    words[words.length] = ((asciiBitLength / maxWord) | 0);
+    words[words.length] = (asciiBitLength);
+    for (var j2 = 0; j2 < words.length;) {
+      var w = words.slice(j2, j2 += 16); var oldHash = hash.slice(0); hash = hash.slice(0, 8);
+      for (var i2 = 0; i2 < 64; i2++) {
+        var w15 = w[i2 - 15], w2 = w[i2 - 2]; var a = hash[0], e = hash[4];
+        var temp1 = hash[7] + (rightRotate(6, e) ^ rightRotate(11, e) ^ rightRotate(25, e)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i2] + (w[i2] = (i2 < 16) ? w[i2] : (w[i2 - 16] + (rightRotate(7, w15) ^ rightRotate(18, w15) ^ (w15 >>> 3)) + w[i2 - 7] + (rightRotate(17, w2) ^ rightRotate(19, w2) ^ (w2 >>> 10))) | 0);
+        var temp2 = (rightRotate(2, a) ^ rightRotate(13, a) ^ rightRotate(22, a)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(temp1 + temp2) | 0].concat(hash); hash[4] = (hash[4] + temp1) | 0;
+      }
+      for (var i3 = 0; i3 < 8; i3++) hash[i3] = (hash[i3] + oldHash[i3]) | 0;
+    }
+    for (var i4 = 0; i4 < 8; i4++) {
+      for (var j3 = 3; j3 + 1; j3--) { var b = (hash[i4] >> (j3 * 8)) & 255; result += ((b < 16) ? "0" : "") + b.toString(16); }
+    }
+    return result;
+  }
   async function sha256Hex(text) {
-    if (!(window.crypto && window.crypto.subtle)) return null;
-    var data = new TextEncoder().encode(text);
-    var digest = await window.crypto.subtle.digest("SHA-256", data);
-    return Array.from(new Uint8Array(digest)).map(function (byte) {
-      return byte.toString(16).padStart(2, "0");
-    }).join("");
+    try {
+      if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+        var data = new TextEncoder().encode(text);
+        var digest = await window.crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest)).map(function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+      }
+    } catch (e) { /* fall back */ }
+    try { return sha256HexFallback(String(text)); } catch (e2) { return ""; }
   }
 
   function renderGate() {

@@ -661,6 +661,21 @@
     var page = document.body.dataset.page;
     var role = currentRole();
 
+    if (page === "admin") {
+      mount.innerHTML =
+        '<a class="skip-link" href="#main">Skip to main content</a>' +
+        '<header class="site-header site-header-admin"><div class="container header-inner" style="gap:.75rem">' +
+          '<a class="logo" href="admin.html" aria-label="DOLLARAMA company dashboard">' +
+            '<span class="logo-mark">' + icon("bag", 20) + "</span>" +
+            '<span class="logo-text">DOLLARA<span>MA</span></span>' +
+          "</a>" +
+          '<div style="margin-left:auto;display:flex;align-items:center;gap:.5rem">' +
+            '<a class="btn btn-outline btn-sm" href="index.html">' + icon("arrow-left", 14) + " Back to store</a>" +
+          '</div>' +
+        "</div></header>";
+      return;
+    }
+
     mount.innerHTML =
       '<a class="skip-link" href="#main">Skip to main content</a>' +
       '<header class="site-header"><div class="container header-inner">' +
@@ -688,7 +703,7 @@
         '<form class="header-search" id="header-search" action="shop.html" role="search">' +
           icon("search", 15) +
           '<label class="sr-only" for="header-q">Search products</label>' +
-          '<input id="header-q" name="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" placeholder="Search products, stores…" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest">' +
+          '<input id="header-q" name="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" placeholder="Search products, stores..." autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest">' +
           '<div class="search-suggest" id="search-suggest" hidden></div>' +
         "</form>" +
         '<div class="header-actions">' +
@@ -722,7 +737,7 @@
         '<a href="account.html">' + icon("user", 19) + "<span>Account</span></a>" +
       "</nav>";
 
-    document.body.classList.add("has-tabbar");
+    if (page !== "admin") document.body.classList.add("has-tabbar");
     var toggle = $("#menu-toggle");
     var nav = $("#main-nav");
     if (toggle && nav) {
@@ -1917,10 +1932,26 @@
         return new Promise(function (resolve, reject) {
           var reader = new FileReader();
           reader.onerror = function () { reject(new Error("read")); };
-          reader.onload = function () { resolve(String(reader.result || "")); };
+          reader.onload = function () {
+            var img = new Image();
+            img.onerror = function () { resolve(String(reader.result || "")); };
+            img.onload = function () {
+              try {
+                var max = 1400, w = img.width, h = img.height;
+                if (w > max || h > max) { if (w > h) { h = Math.round(h * max / w); w = max; } else { w = Math.round(w * max / h); h = max; } }
+                var canvas = document.createElement("canvas");
+                canvas.width = w; canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL("image/jpeg", 0.82));
+              } catch (e) { resolve(String(reader.result || "")); }
+            };
+            img.src = String(reader.result || "");
+          };
           reader.readAsDataURL(file);
         });
       }
+      var submitBtn = form.querySelector('[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Submitting…"; }
       Promise.all([readAsData(frontFile), readAsData(backFile)]).then(function (results) {
         var application = {
           name: name, email: email, phone: phone, country: country, store: store,
@@ -1952,6 +1983,7 @@
         if (staleForm) staleForm.remove();
         renderChat(true);
       }).catch(function () {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit application"; }
         toast("Could not read the document images. Please try again.");
       });
     });
