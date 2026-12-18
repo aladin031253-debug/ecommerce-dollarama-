@@ -870,7 +870,7 @@
       }
     } catch (e) {}
     // Keep polling fast so chat/orders update quickly even if realtime misses.
-    schedulePoll(Math.min(pollIntervalMs, 3000));
+    schedulePoll(Math.min(pollIntervalMs, 2000));
   }
 
   /* ── 7. Legacy kv_store fallback (used until the new tables are installed) ── */

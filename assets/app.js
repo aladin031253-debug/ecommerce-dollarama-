@@ -2023,7 +2023,7 @@
         }
       } catch (e) {}
       renderChat();
-    }, 2000);
+    }, 1500);
     setInterval(function () {
       if (document.hidden) return;
       try {
@@ -2032,7 +2032,7 @@
         }
       } catch (e) {}
       renderChat();
-    }, 5000);
+    }, 3000);
   }
 
   /* ── dashboard sidebars → mobile hamburger drawer ── */
@@ -2248,7 +2248,7 @@
   function startBackendSync() {
     if (!(window.DRM_BACKEND && window.DRM_BACKEND.startAutoSync)) return;
     window.DRM_BACKEND.startAutoSync({
-      intervalMs: 3000,
+      intervalMs: 2000,
       onChange: function (changedKeys) {
         try {
           (changedKeys || []).forEach(function (key) {
