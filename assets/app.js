@@ -545,20 +545,60 @@
     }
     var ownerEmail = String((SITE && SITE.ownerEmail) || "").toLowerCase();
     if (!account) {
-      if (!ownerEmail || key !== ownerEmail) return { ok: false, reason: "not_found" };
-      // The configured owner email always has an admin account.
-      var ownerPolicy = passwordPolicyProblem(password, key);
-      if (ownerPolicy) return { ok: false, reason: "policy", message: ownerPolicy };
-      var ownerHash = await hashPassword(password);
-      var registry = read(REGISTRY_KEY, []);
-      if (!Array.isArray(registry)) registry = [];
-      account = {
-        id: Date.now(), uid: newAccountUid(registry), name: SITE.ownerName || "Owner", email: key, role: "admin",
-        status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null, passwordHash: ownerHash
-      };
-      registry.push(account);
-      write(REGISTRY_KEY, registry);
-      return { ok: true, claimed: true, account: account };
+      if (ownerEmail && key === ownerEmail) {
+        // The configured owner email always has an admin account.
+        var ownerPolicy = passwordPolicyProblem(password, key);
+        if (ownerPolicy) return { ok: false, reason: "policy", message: ownerPolicy };
+        var ownerHash = await hashPassword(password);
+        var ownerRegistry = read(REGISTRY_KEY, []);
+        if (!Array.isArray(ownerRegistry)) ownerRegistry = [];
+        account = {
+          id: Date.now(), uid: newAccountUid(ownerRegistry), name: SITE.ownerName || "Owner", email: key, role: "admin",
+          status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null, passwordHash: ownerHash
+        };
+        ownerRegistry.push(account);
+        write(REGISTRY_KEY, ownerRegistry);
+        return { ok: true, claimed: true, account: account };
+      }
+
+      // Known seller/application record exists but registry account was never created.
+      // Allow first sign-in to create/claim the account with a real password.
+      var knownApp = read("dollarama-preview-seller-application@@" + key, null);
+      if (!knownApp || typeof knownApp !== "object") {
+        var apps = read("dollarama-preview-seller-applications", []);
+        if (Array.isArray(apps)) knownApp = apps.find(function (a) { return String((a && a.email) || "").trim().toLowerCase() === key; }) || null;
+      }
+      var knownRole = null;
+      try { var roles = read("dollarama-preview-role-overrides", {}); knownRole = roles && roles[key]; } catch (e2) {}
+      if (knownApp || knownRole) {
+        var claimPolicy2 = passwordPolicyProblem(password, key);
+        if (claimPolicy2) return { ok: false, reason: "policy", message: claimPolicy2 };
+        var claimHash2 = await hashPassword(password);
+        var reg2 = read(REGISTRY_KEY, []);
+        if (!Array.isArray(reg2)) reg2 = [];
+        var existing2 = reg2.find(function (a) { return String((a && a.email) || "").trim().toLowerCase() === key; });
+        if (existing2) {
+          account = existing2;
+        } else {
+          account = {
+            id: Date.now(),
+            uid: newAccountUid(reg2),
+            name: (knownApp && (knownApp.name || knownApp.fullName || knownApp.storeName)) || nameFromEmail(key),
+            email: key,
+            role: (knownRole === "admin" ? "admin" : (knownRole === "seller" || (knownApp && String(knownApp.status||"").toLowerCase()==="approved") ? "seller" : "customer")),
+            status: "active",
+            joined: (knownApp && knownApp.date) || new Date().toISOString(),
+            orders: 0,
+            spent: 0,
+            store: (knownApp && (knownApp.storeName || knownApp.name)) || null,
+            passwordHash: claimHash2
+          };
+          reg2.push(account);
+          write(REGISTRY_KEY, reg2);
+          return { ok: true, claimed: true, account: account };
+        }
+      }
+      return { ok: false, reason: "not_found" };
     }
     if (String(account.status || "").toLowerCase() === "suspended") return { ok: false, reason: "suspended" };
     if (!account.passwordHash) {
