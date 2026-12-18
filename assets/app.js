@@ -582,6 +582,23 @@
     reloadScopedState();
     renderHeader();
   }
+  function enforceSessionStatus() {
+    var u = currentUser();
+    if (!u || !u.email) return;
+    var acc = accountFor(u.email);
+    if (acc && String(acc.status || "").toLowerCase() === "suspended") {
+      user = null;
+      try { localStorage.removeItem(USER_KEY); } catch (e) {}
+      try { sessionStorage.setItem("dollarama-auth-notice", "suspended"); } catch (e) {}
+      try { reloadScopedState(); } catch (e2) {}
+      try { renderHeader(); } catch (e3) {}
+      var page = document.body && document.body.dataset ? document.body.dataset.page : "";
+      if (page !== "auth") {
+        try { window.location.href = "login.html?suspended=1"; } catch (e4) {}
+      }
+    }
+  }
+
   function signOut() {
     user = null;
     write(USER_KEY, null);
@@ -2015,6 +2032,13 @@
     // New chat messages arrive from Supabase via the backend's realtime pull.
     window.addEventListener("drm:sync", function (event) {
       var changed = event && event.detail && event.detail.changed;
+      if (document.body.dataset.page === "home") {
+        var r = currentRole();
+        var a = document.getElementById("hero-seller-apply");
+        var d = document.getElementById("hero-seller-dashboard");
+        if (d) d.hidden = !(r === "seller" || r === "admin");
+        if (a) a.hidden = (r === "seller" || r === "admin");
+      }
       if (changed && changed.indexOf(LIVE_CHAT_KEY) === -1) return;
       renderChat();
     });
@@ -2168,6 +2192,9 @@
     ensureAccountUids();
     renderHeader();
     renderFooter();
+    enforceSessionStatus();
+    window.addEventListener("drm:sync", function () { enforceSessionStatus(); });
+    window.addEventListener("storage", function (e) { if (!e || e.key === "dollarama-preview-registered-users") enforceSessionStatus(); });
     var homeSellerCta = document.getElementById("home-seller-cta");
     if (homeSellerCta) {
       var cu = currentUser();

@@ -330,6 +330,10 @@
       '<p class="small muted" style="margin-top:.7rem">New here? <a class="link-inline" href="register.html">Create an account</a></p>' +
       "</section>" + side + "</div>";
 
+    var suspendedNotice = new URLSearchParams(location.search).get("suspended") === "1";
+    try { if (sessionStorage.getItem("dollarama-auth-notice") === "suspended") { suspendedNotice = true; sessionStorage.removeItem("dollarama-auth-notice"); } } catch (e) {}
+    if (suspendedNotice) toast("This account is suspended. Contact support for help.");
+
     $("#login-form").addEventListener("submit", async function (event) {
       event.preventDefault();
       var form = event.currentTarget;
