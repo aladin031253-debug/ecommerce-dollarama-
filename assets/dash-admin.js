@@ -329,7 +329,8 @@
     var seller = Number(cfg.seller) || 0;
     var admin = Number(cfg.admin) || 0;
     var total = Math.min(100, Math.round((seller + admin) * 100) / 100);
-    var net = Math.max(0, Math.round((100 - total) * 100) / 100);
+    // Seller receives gross minus company (admin) commission only.
+    var net = Math.max(0, Math.round((100 - admin) * 100) / 100);
     return {
       seller: seller, admin: admin, total: total, net: net,
       resaleDiscount: Number(cfg.resaleDiscount) || 0
@@ -517,7 +518,8 @@
       var allAdjustments = read("dollarama-preview-balance-adjustments", []);
       var allPayouts = read("dollarama-preview-all-payouts", []);
       var commission = (D.commissionSettings ? D.commissionSettings() : { seller: 10, admin: 5, resaleDiscount: 15 });
-      var netRate = Math.max(0, (100 - (Number(commission.seller)||0) - (Number(commission.admin)||0)) / 100);
+      // Seller receives gross minus company (admin) commission only.
+      var netRate = Math.max(0, (100 - (Number(commission.admin)||0)) / 100);
       function fundsForEmail(email) {
         var key = String(email || "").toLowerCase();
         if (!key) return 0;
@@ -677,7 +679,7 @@
           '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
           '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
         "</form>" +
-        notice("The seller only sees the orders sent to them and how many they received. When delivered, the share remaining after the seller commission and the company commission is credited to their available balance.", "") +
+        notice("The seller only sees the orders sent to them and how many they received. When delivered, the seller receives the sale amount minus the company commission (their product cost is recovered plus seller commission).", "") +
         "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Orders sent to sellers</h2><p>' + sentOrders.length + " assigned by the company</p></div><a class=\"link-arrow\" href=\"#orders\">All orders " + icon("arrow", 12) + "</a></div>" +
           (sentOrders.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Seller</th><th>Item</th><th>Total</th><th>Seller gets</th><th>Status</th><th>Action</th></tr></thead><tbody>' +

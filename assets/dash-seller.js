@@ -87,7 +87,8 @@
     var seller = Number(cfg.seller) || 0;
     var admin = Number(cfg.admin) || 0;
     var total = Math.min(100, Math.round((seller + admin) * 100) / 100);
-    var net = Math.max(0, Math.round((100 - total) * 100) / 100);
+    // Seller receives gross minus company (admin) commission. Seller commission is the seller's earning.
+    var net = Math.max(0, Math.round((100 - admin) * 100) / 100);
     var resaleDiscount = Number(cfg.resaleDiscount) || 0;
     return {
       seller: seller, admin: admin, total: total, net: net, netRate: net / 100,
@@ -526,7 +527,7 @@
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         ordersTable(received) + "</div>" +
-        notice("The company can send you orders for any item. Order status is updated by the company. When an order is marked delivered, your share after the seller commission and the company commission is credited to your available balance.", "");
+        notice("The company can send you orders for any item. Order status is updated by the company. When an order is marked delivered, the sale amount minus company commission is credited to your available balance (this covers your product cost plus your commission).", "");
     }
 
     if (id === "products") {
@@ -619,7 +620,7 @@
         [["Available now (withdrawable)", money(earn.available), "wallet"], ["Commission earned (delivered)", money(earn.commissionEarned), "chart"], ["Invested + commission + deposits", money(earn.investedPlusCommission), "tag"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is the seller commission (" + earnRate.seller + "%) and the company commission (" + earnRate.admin + "%); you receive the remainder of each delivered order.</p>" +
+        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Company commission is " + earnRate.admin + "%. When an order is delivered, you receive the sale amount minus company commission (your product cost is recovered plus your " + earnRate.seller + "% seller commission).</p>" +
 
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-green">Company approved</span></div>' +
           (networks.length ? '<div class="form-grid" style="margin-top:.6rem">' +
@@ -690,7 +691,7 @@
         [["Available to withdraw", money(wd.available), "wallet"], ["Invested in stock", money(wd.invested), "tag"], ["Pending clearance", money(wd.pending), "clock"], ["Awaiting company", money(wdAwaiting), "refresh"], ["Withdrawn", money(wd.withdrawn), "check-circle"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw, credited after the seller commission and the company commission are deducted. Invested is the total you have spent buying inventory.</p>' +
+        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw. When delivered, the sale amount minus company commission is credited (this covers your product cost plus your commission). Invested is the total you have spent buying inventory.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Withdraw funds</h2><p>Minimum $10 · company approved</p></div>' +
           notice("Withdrawal requests go to the company under Finance → Seller payouts. The status updates here after the company processes it.", "") +
           payoutFormHtml(wd) +
