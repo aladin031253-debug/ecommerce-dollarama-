@@ -1498,14 +1498,17 @@
       // Never interrupt someone typing into a panel form field.
       var active = document.activeElement;
       var mount = $("#admin-panel");
-      var restoreFocusId = "", restoreSelStart = null, restoreSelEnd = null;
+      var restoreFocusId = "", restoreSelStart = null, restoreSelEnd = null, restoreValue = null;
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select") {
-          if (String(active.value === undefined ? "" : active.value) !== "") return;
-          // Empty field (e.g. the reply box): re-render but keep the caret here.
+          var activeValue = String(active.value === undefined ? "" : active.value);
+          var isChatReply = active.id === "admin-chat-reply";
+          if (activeValue !== "" && !isChatReply) return;
+          // Empty field or chat reply: re-render but keep caret/value.
           if (active.id) {
             restoreFocusId = active.id;
+            restoreValue = activeValue;
             try { restoreSelStart = active.selectionStart; restoreSelEnd = active.selectionEnd; } catch (e) {}
           }
         }
@@ -1516,6 +1519,7 @@
         var again = document.getElementById(restoreFocusId);
         if (again && again.closest && again.closest("#admin-panel")) {
           try {
+            if (restoreValue !== null && typeof again.value === "string" && again.value !== restoreValue) again.value = restoreValue;
             again.focus();
             if (restoreSelStart !== null && typeof again.setSelectionRange === "function") again.setSelectionRange(restoreSelStart, restoreSelEnd);
           } catch (e) {}

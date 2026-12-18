@@ -1073,9 +1073,21 @@
     var liveSellerRefresh = function () {
       var active = document.activeElement;
       var mount = $("#seller-panel");
+      var restoreFocusId = "", restoreValue = null, restoreSelStart = null, restoreSelEnd = null;
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
-        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "label") return;
+        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "label") {
+          var isChatReply = active.id === "seller-message-input";
+          var val = String(active.value === undefined ? "" : active.value);
+          if (!(isChatReply || val === "")) return;
+          if (active.id) {
+            restoreFocusId = active.id;
+            restoreValue = val;
+            try { restoreSelStart = active.selectionStart; restoreSelEnd = active.selectionEnd; } catch (e) {}
+          } else {
+            return;
+          }
+        }
       }
       // don't interrupt a loan form that has user input/files
       var loanForm = document.getElementById("seller-loan-form");
@@ -1091,6 +1103,16 @@
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
       renderPanel(next);
+      if (restoreFocusId) {
+        var again = document.getElementById(restoreFocusId);
+        if (again && mount && mount.contains(again)) {
+          try {
+            if (restoreValue !== null && typeof again.value === "string") again.value = restoreValue;
+            again.focus();
+            if (restoreSelStart !== null && typeof again.setSelectionRange === "function") again.setSelectionRange(restoreSelStart, restoreSelEnd);
+          } catch (e) {}
+        }
+      }
     };
     var sellerRefreshTimer = null;
     var queueSellerRefresh = function () {

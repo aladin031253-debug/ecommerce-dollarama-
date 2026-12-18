@@ -1684,7 +1684,10 @@
       try {
       var panel = document.getElementById("live-chat-panel");
       var active = document.activeElement;
-      if (!force && panel && active && panel.contains(active)) {
+      // Don't re-render while the user is interacting with a form inside the log
+      // (e.g. seller application form). The chat input is outside the log, so
+      // incoming messages can still render while the user is typing a reply.
+      if (!force && log && active && log.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "label") return;
       }

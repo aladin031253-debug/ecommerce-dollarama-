@@ -613,15 +613,33 @@
     var liveAccountRefresh = function () {
       var active = document.activeElement;
       var mount = $("#account-panel");
+      var restoreFocusId = "", restoreValue = null, restoreSelStart = null, restoreSelEnd = null;
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select") {
-          if (String(active.value === undefined ? "" : active.value) !== "") return;
+          var activeValue = String(active.value === undefined ? "" : active.value);
+          var isChatReply = active.id === "message-input";
+          if (activeValue !== "" && !isChatReply) return;
+          if (active.id) {
+            restoreFocusId = active.id;
+            restoreValue = activeValue;
+            try { restoreSelStart = active.selectionStart; restoreSelEnd = active.selectionEnd; } catch (e) {}
+          }
         }
       }
       var next = (location.hash || "#overview").slice(1);
       if (!PANEL_TITLES[next]) next = "overview";
       renderPanel(next);
+      if (restoreFocusId) {
+        var again = document.getElementById(restoreFocusId);
+        if (again && mount && mount.contains(again)) {
+          try {
+            if (restoreValue !== null && typeof again.value === "string") again.value = restoreValue;
+            again.focus();
+            if (restoreSelStart !== null && typeof again.setSelectionRange === "function") again.setSelectionRange(restoreSelStart, restoreSelEnd);
+          } catch (e) {}
+        }
+      }
     };
     var accountRefreshTimer = null;
     var queueAccountRefresh = function () {
