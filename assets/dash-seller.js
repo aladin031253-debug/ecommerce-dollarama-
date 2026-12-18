@@ -28,6 +28,7 @@
   var SPEND_KEY = "dollarama-preview-seller-spending";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var withdrawTab = "crypto";
+  var analyticsRange = 7;
 
   function proofOfDepositHtml(proof) {
     var images = [];
@@ -772,10 +773,20 @@
 
 
     if (id === "analytics") {
-      var paid = paidSellerOrders();
+      var allPaid = paidSellerOrders();
+      var now = Date.now();
+      var rangeDays = analyticsRange === 30 ? 30 : 7;
+      var since = now - (rangeDays * 24 * 60 * 60 * 1000);
+      var paid = allPaid.filter(function (order) {
+        var t = new Date(order.date || order.createdAt || 0).getTime();
+        return isFinite(t) && t >= since;
+      });
       var delivered = paid.filter(function (order) { return orderStatus(order) === "delivered"; });
+      var pending = paid.filter(function (order) { return orderStatus(order) !== "delivered" && orderStatus(order) !== "cancelled" && orderStatus(order) !== "refunded"; });
       var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+      var net = sellerNet(gross);
       var units = unitsSold(paid);
+      var avg = paid.length ? Math.round(gross / paid.length) : 0;
       var byProduct = {};
       paid.forEach(function (order) {
         sellerItems(order).forEach(function (item) {
@@ -786,15 +797,25 @@
         });
       });
       var top = Object.keys(byProduct).map(function (k) { return byProduct[k]; }).sort(function (a, b) { return b.revenue - a.revenue; }).slice(0, 8);
-      return '<div class="panel"><div class="panel-head"><h2>Sales analytics</h2><p>Performance based on your store orders.</p></div>' +
+      var recent = paid.slice().sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); }).slice(0, 6);
+      return '<div class="panel"><div class="panel-head"><div><h2>Sales analytics</h2><p>Performance based on your store orders.</p></div>' +
+        '<div class="chip-row" role="group" aria-label="Sales range">' +
+          '<button type="button" class="chip" data-analytics-range="7" aria-pressed="' + (rangeDays === 7 ? "true" : "false") + '">Last 7 days</button>' +
+          '<button type="button" class="chip" data-analytics-range="30" aria-pressed="' + (rangeDays === 30 ? "true" : "false") + '">Last 30 days</button>' +
+        '</div></div>' +
         '<div class="stat-grid">' +
-          [["Gross sales", money(gross), "chart"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"]].map(function (stat) {
+          [["Gross sales", money(gross), "chart"], ["Net earnings (after fees)", money(net), "wallet"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"], ["Avg. order value", money(avg), "tag"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
-        '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h3>Top products</h3></div>' +
+        '<p class="small muted" style="margin-top:.6rem">Showing last ' + rangeDays + ' days. Pending/processing in this period: <strong>' + pending.length + '</strong>. All-time paid orders: <strong>' + allPaid.length + '</strong>.</p>' +
+        '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h3>Top products</h3><span class="small muted">Last ' + rangeDays + ' days</span></div>' +
         (top.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Units</th><th>Revenue</th></tr></thead><tbody>' +
           top.map(function (row) { return '<tr><td>' + esc(row.name) + '</td><td>' + row.units + '</td><td>' + money(row.revenue) + '</td></tr>'; }).join("") +
-        '</tbody></table></div>' : '<div class="empty-mini">No sales data yet.</div>') + '</div></div>';
+        '</tbody></table></div>' : '<div class="empty-mini">No sales data in this period.</div>') + '</div>' +
+        '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h3>Recent sales</h3><span class="small muted">Last ' + rangeDays + ' days</span></div>' +
+        (recent.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Order</th><th>Status</th><th>Total</th></tr></thead><tbody>' +
+          recent.map(function (order) { return '<tr><td>' + formatDate(order.date) + '</td><td>' + esc(order.number || order.id || "—") + '</td><td>' + badge(orderStatus(order).replace(/_/g," "), orderStatus(order) === "delivered" ? "badge-green" : "badge-yellow") + '</td><td>' + money(sellerOrderTotal(order)) + '</td></tr>'; }).join("") +
+        '</tbody></table></div>' : '<div class="empty-mini">No recent sales in this period.</div>') + '</div></div>';
     }
 
     if (id === "settings") {
@@ -1260,6 +1281,13 @@
         renderPanel("withdraw");
       });
     }
+
+    $$("[data-analytics-range]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        analyticsRange = Number(btn.getAttribute("data-analytics-range")) === 30 ? 30 : 7;
+        renderPanel("analytics");
+      });
+    });
 
     $$("[data-buy-stock]").forEach(function (btn) {
       btn.addEventListener("click", function () {
