@@ -1229,10 +1229,29 @@
       if (!seller) return toast("Select a registered seller.");
       if (!product) return toast("Select an item from this seller's inventory.");
       var maxStock = Math.max(0, Number(product.stock) || 0);
-      if (maxStock > 0 && qty > maxStock) {
+      if (maxStock <= 0) return toast("This item is out of stock.");
+      if (qty > maxStock) {
         qty = maxStock;
         if (assignQty) assignQty.value = String(maxStock);
         toast("Quantity limited to seller stock (" + maxStock + ").");
+      }
+      // debit seller inventory
+      var catalogKey = "dollarama-preview-seller-catalog@@" + String(sellerEmail || "").toLowerCase();
+      var sellerCatalog = read(catalogKey, null);
+      if (!Array.isArray(sellerCatalog)) sellerCatalog = read("dollarama-preview-seller-catalog", []);
+      if (Array.isArray(sellerCatalog)) {
+        var debited = false;
+        sellerCatalog = sellerCatalog.map(function (item) {
+          if (String(item.id) === String(product.id)) {
+            debited = true;
+            var nextStock = Math.max(0, (Number(item.stock) || 0) - qty);
+            return Object.assign({}, item, { stock: nextStock });
+          }
+          return item;
+        });
+        if (debited) {
+          write(catalogKey, sellerCatalog);
+        }
       }
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
       var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "processing", adminStatus: "processing", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "processing", message: "Order assigned to seller by company.", date: new Date().toISOString() }] };
