@@ -411,7 +411,7 @@
       ordersPlaced: sellerOrders().length, deliveredUnits: unitsSold(delivered),
       invested: spent, withdrawn: withdrawn,
       commissionEarned: commissionEarned,
-      investedPlusCommission: spent + commissionEarned
+      investedPlusCommission: spent + commissionEarned + deposits
     };
   }
   function sellerArt(product) {
@@ -616,7 +616,7 @@
       ledger.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
       return '<div class="stat-grid">' +
-        [["Available now (withdrawable)", money(earn.available), "wallet"], ["Commission earned (delivered)", money(earn.commissionEarned), "chart"], ["Invested + commission", money(earn.investedPlusCommission), "tag"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
+        [["Available now (withdrawable)", money(earn.available), "wallet"], ["Commission earned (delivered)", money(earn.commissionEarned), "chart"], ["Invested + commission + deposits", money(earn.investedPlusCommission), "tag"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is the seller commission (" + earnRate.seller + "%) and the company commission (" + earnRate.admin + "%); you receive the remainder of each delivered order.</p>" +
