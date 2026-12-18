@@ -1,4 +1,4 @@
-/* DOLLARAMA static preview: admin dashboard. */
+/* DOLLARAMA admin dashboard. */
 (function () {
   "use strict";
 
@@ -139,7 +139,7 @@
     state = (persistedState && persistedState.version === 2) ? persistedState : seedState();
   }
   var __beforeHydrate = JSON.stringify(state);
-  // Live data created in this browser since the admin state was last opened.
+  // Live data synced since the admin state was last opened.
   var initialStatusOverrides = read(GLOBAL_STATUS_KEY, {});
   state.orders = read("dollarama-preview-all-orders", []).map(function (order) {
     return Object.assign({}, order, { adminStatus: initialStatusOverrides[order.number] || order.status });
@@ -168,7 +168,7 @@
       });
     }
   }
-  // Registered in this browser (register page) plus the current session.
+  // Registered accounts (register page) plus the current session.
   read("dollarama-preview-registered-users", []).forEach(function (account) {
     var email = String(account.email || "").toLowerCase();
     if (!email) return;
@@ -257,7 +257,7 @@
   hydrateState();
   function save() { write(STATE_KEY, state); }
   function log(action, entity) {
-    state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Alex Company", date: new Date().toISOString() });
+    state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Admin", date: new Date().toISOString() });
     state.logs = state.logs.slice(0, 60);
   }
   function syncGlobalOrderStatus(number, status, message) {
@@ -356,7 +356,7 @@
     if (!email) return [];
     var catalog = read("dollarama-preview-seller-catalog", null);
     var list = Array.isArray(catalog) ? catalog : [];
-    // Keep items that belong to this seller's catalog. In this demo the seller catalog
+    // Keep items that belong to this seller's catalog. The seller catalog
     // is stored in one shared key; fall back to matching store-owned products when a
     // catalog is absent.
     var filtered = list.filter(function (item) {
@@ -402,7 +402,7 @@
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     var pendingPayouts = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
     return '<aside class="dash-side" aria-label="Company">' +
-      '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">AC</span><div><p style="color:var(--cream)">Alex Company</p><span style="color:rgba(255,253,245,.6)">Company</span></div></div>' +
+      (function(){ var u=D.currentUser?D.currentUser():null; var nm=(u&&u.name)?u.name:"Admin"; var init=String(nm).trim().split(/\s+/).map(function(p){return p[0];}).slice(0,2).join("").toUpperCase()||"A"; return '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">'+esc(init)+'</span><div><p style="color:var(--cream)">'+esc(nm)+'</p><span style="color:rgba(255,253,245,.6)">Admin</span></div></div>'; })() +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
           var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : item[0] === "payouts" ? pendingPayouts : 0;
@@ -469,7 +469,7 @@
           '<a class="chip" href="#deposits">' + icon("wallet", 12) + ' Deposit requests</a>' +
           '<a class="chip" href="#crypto">' + icon("card", 12) + ' Crypto addresses</a>' +
         "</div>" +
-        notice("Every action is saved in this browser.", "");
+        notice("Changes are saved and synced automatically.", "");
     }
 
     if (id === "customers") {
@@ -478,7 +478,7 @@
       var adminCount = customers.filter(function (user) { return user.role === "admin"; }).length;
       var suspendedCount = customers.filter(function (user) { return user.status !== "active"; }).length;
       var sessionEmail = (read(D.keys.user, null) || {}).email || "";
-      return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts registered in this browser</p></div>" +
+      return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts</p></div>" +
         (D.currentRole() === "admin" && D.currentUser() ? '<button type="button" class="btn btn-outline btn-sm" id="keep-only-me">Keep only my account</button>' : "") + "</div>" +
         '<div class="stat-grid" style="margin-bottom:.7rem">' +
           [["Customers", customerCount, "users"], ["Sellers", sellerCount, "store"], ["Company", adminCount, "shield"], ["Suspended", suspendedCount, "ban"]].map(function (stat) {
@@ -661,7 +661,7 @@
           "</div>" +
           (deliveredOrders ? '<p class="small muted" style="margin-top:.5rem">Credited on delivered orders so far: <strong>' + money(creditedTotal) + "</strong></p>" : "") +
         "</div>" +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Commission &amp; seller resale</h2><p>Applies to every order and seller purchase in this browser.</p></div></div>' +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Commission &amp; seller resale</h2><p>Applies to every order and seller purchase.</p></div></div>' +
           '<div class="stat-grid" style="margin-bottom:.7rem">' +
             [["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
              ["Company commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
@@ -826,7 +826,7 @@
       if (activeChatThread && !threads[activeChatThread] && threadList.length) activeChatThread = threadList[0].thread;
       var activeThread = threads[activeChatThread];
       var conversation = chatAll.filter(function (message) { return message.thread === activeChatThread; });
-      return '<div class="panel"><div class="panel-head"><div><h2>Customer service</h2><p>Reply to customers who used the live chat button. Messages are stored in this browser for this static demo.</p></div><button class="btn btn-outline btn-sm" type="button" id="chat-refresh">Refresh</button></div>' +
+      return '<div class="panel"><div class="panel-head"><div><h2>Customer service</h2><p>Reply to customers who used the live chat button.</p></div><button class="btn btn-outline btn-sm" type="button" id="chat-refresh">Refresh</button></div>' +
         (threadList.length
           ? '<div class="admin-chat-layout' + (chatMobileShowThread ? ' mobile-show-thread' : '') + '"><div class="thread-list">' + threadList.map(function (entry) {
               return '<div class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '" role="button" tabindex="0">' +
@@ -889,7 +889,7 @@
                 ((loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed") ? '<button class="btn btn-ghost btn-sm" data-loan-action="edit_terms" data-loan-id="' + esc(String(loan.id)) + '">Edit interest/terms</button>' : '') +
                 (!(loan.status === "pending" || loan.status === "approved" || loan.status === "disbursed") ? '<span class="small muted">No actions</span>' : '') +
               '</div></td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests found in this browser. Loan requests are saved in this browser demo storage, so seller and admin must use the same browser/device/site.</div>') +
+          }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
         '</div>';
     }
 

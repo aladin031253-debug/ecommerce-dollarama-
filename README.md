@@ -38,8 +38,8 @@ No build command, environment variables or server are required. (If you keep the
 
 - Product browsing, search suggestions, category/brand/colour/size/price filters, sorting and pagination
 - Product gallery, zoom, variants, quantity, related products, frequently-bought-together and reviews
-- Cart, wishlist, coupon calculations, shipping/tax estimates and a working 6-step demo checkout
-- Demo orders, confirmation, order tracking timelines and returns
+- Cart, wishlist, coupon calculations, shipping/tax estimates and a working 6-step public checkout
+- public orders, confirmation, order tracking timelines and returns
 - Account, seller and company dashboards with local interactive state
 - Support tickets, live-chat preview, searchable FAQ and all policy pages
 - Country and currency selectors, newsletter signup, notification centre and messages
@@ -66,7 +66,7 @@ Every section of the site has its own Supabase table, so registrations, orders, 
   - Shared: `app_users`, `role_overrides`, `seller_applications`, `orders`, `payouts`, `returns`, `reviews`, `deposit_requests`, `loans`, `tickets`, `live_chat`, `balance_adjustments`, `balances`, `crypto_networks`, `coin_prices`, `commissions`, `newsletter_subscribers`, `order_status_global`
   - Per-account (`scope` = account email): `carts`, `wishlists`, `cart_coupons`, `user_preferences`, `profiles`, `addresses`, `cards`, `customer_orders`, `customer_returns`, `order_status_overrides`, `messages`, `customer_chat`, `customer_reviews`, `notifications`, `viewed_products`, `recent_searches`
   - Seller (`scope` = seller email): `seller_catalog`, `seller_payouts`, `store_profiles`, `seller_coupons`, `seller_messages`, `crypto_deposits`, `seller_spending`
-- Security: the schema ships permissive **demo** RLS policies (anon key can read/write) to match the preview's password-only login. Tighten them before handling real customer data.
+- Security: the schema ships open RLS policies (anon key can read/write) to match the static-site setup. Tighten them before handling real customer data.
 
 ## Structure
 
@@ -79,7 +79,7 @@ assets/pages.js        support, FAQ, checkout, tracking, legal and company pages
 assets/dash-account.js customer account, notifications and messages
 assets/dash-seller.js  seller dashboard
 assets/dash-admin.js   admin dashboard
-assets/data.js         catalogue, categories, FAQs, policies and demo data
+assets/data.js         catalogue, categories, FAQs, policies and public data
 assets/backend.js      Supabase sync engine (section tables + kv_store fallback)
 assets/supabase-config.js   Supabase URL + anon key
 assets/supabase-schema.sql  full backend schema (tables, RLS, realtime)
@@ -92,6 +92,6 @@ The product artwork is generated as SVG, so the site has no binary image depende
 
 - The legal pages are clearly labelled templates, not legal advice.
 - The interface is responsive, keyboard-accessible and respects `prefers-reduced-motion`.
-- This preview is for demonstration. A production marketplace needs a server, a real database, authenticated sessions and a payment provider.
+- This is a static front end. A production marketplace should also add server-side authentication and a real payment provider.
 - `admin.html` is protected by a client-side password gate. The owner account (`aladin031253@gmail.com`, configured in `assets/data.js`) bypasses it; everyone else must enter the company password. The default password is compared as a SHA-256 hash (`GATE_HASH` in `assets/dash-admin.js`); company accounts can change it in **Company → Settings → Change company password**, which saves the new hash to `localStorage` (`dollarama-admin-password-hash`) for that browser. A static site cannot enforce real authorization, so treat this as a deterrent, not security.
 - Company → Users & customers has a **Keep only my account** action that removes other browser-stored accounts and their saved data.

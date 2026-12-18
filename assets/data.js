@@ -1,4 +1,4 @@
-/* Static preview data for the DOLLARAMA marketplace front end. Prices are in cents (USD base). */
+﻿/* DOLLARAMA marketplace data. Prices are in cents (USD base). */
 window.SITE = {
   name: "DOLLARAMA",
   tagline: "Everyday finds, extraordinary prices.",
@@ -67,25 +67,25 @@ window.SITE = {
 };
 
 window.CATEGORIES = [
-  { slug: "electronics", name: "Electronics", emoji: "📱", children: ["Smartphones", "Laptops", "Headphones", "Chargers"] },
-  { slug: "fashion", name: "Fashion", emoji: "👗", children: ["Men's Clothing", "Bags", "Watches"] },
-  { slug: "home-living", name: "Home & Living", emoji: "🛋️", children: ["Furniture", "Home Decor", "Kitchen Appliances", "Bedding", "Lighting"] },
-  { slug: "beauty", name: "Beauty & Personal Care", emoji: "💄", children: ["Skincare", "Makeup", "Fragrances"] },
-  { slug: "grocery", name: "Grocery & Food", emoji: "🫒", children: ["Organic Products", "Cooking Essentials"] },
-  { slug: "sports", name: "Sports & Outdoors", emoji: "🏕️", children: ["Fitness Equipment", "Outdoor Accessories", "Camping Equipment"] },
-  { slug: "toys", name: "Toys & Games", emoji: "🧩", children: ["Educational Toys", "Action Figures"] },
-  { slug: "health", name: "Health & Wellness", emoji: "🌿", children: ["Fitness Accessories", "Wellness Products"] },
-  { slug: "automotive", name: "Automotive", emoji: "🚗", children: ["Car Accessories", "Tools", "Car Electronics"] },
-  { slug: "books", name: "Books & Stationery", emoji: "📚", children: ["Books", "Notebooks"] },
-  { slug: "baby", name: "Baby & Kids", emoji: "👶", children: ["Baby Clothing", "Feeding Accessories", "Baby Toys"] },
-  { slug: "pets", name: "Pet Supplies", emoji: "🐾", children: ["Dog Supplies"] }
+  { slug: "electronics", name: "Electronics", emoji: "ðŸ“±", children: ["Smartphones", "Laptops", "Headphones", "Chargers"] },
+  { slug: "fashion", name: "Fashion", emoji: "ðŸ‘—", children: ["Men's Clothing", "Bags", "Watches"] },
+  { slug: "home-living", name: "Home & Living", emoji: "ðŸ›‹ï¸", children: ["Furniture", "Home Decor", "Kitchen Appliances", "Bedding", "Lighting"] },
+  { slug: "beauty", name: "Beauty & Personal Care", emoji: "ðŸ’„", children: ["Skincare", "Makeup", "Fragrances"] },
+  { slug: "grocery", name: "Grocery & Food", emoji: "ðŸ«’", children: ["Organic Products", "Cooking Essentials"] },
+  { slug: "sports", name: "Sports & Outdoors", emoji: "ðŸ•ï¸", children: ["Fitness Equipment", "Outdoor Accessories", "Camping Equipment"] },
+  { slug: "toys", name: "Toys & Games", emoji: "ðŸ§©", children: ["Educational Toys", "Action Figures"] },
+  { slug: "health", name: "Health & Wellness", emoji: "ðŸŒ¿", children: ["Fitness Accessories", "Wellness Products"] },
+  { slug: "automotive", name: "Automotive", emoji: "ðŸš—", children: ["Car Accessories", "Tools", "Car Electronics"] },
+  { slug: "books", name: "Books & Stationery", emoji: "ðŸ“š", children: ["Books", "Notebooks"] },
+  { slug: "baby", name: "Baby & Kids", emoji: "ðŸ‘¶", children: ["Baby Clothing", "Feeding Accessories", "Baby Toys"] },
+  { slug: "pets", name: "Pet Supplies", emoji: "ðŸ¾", children: ["Dog Supplies"] }
 ];
 
 window.PRODUCTS = [
   {
     id: 39, name: "TrailForge 40L Hiking Backpack", brand: "TrailForge",
     price: 7999, compareAt: 9999, rating: 4.7, reviews: 7, stock: 48,
-    emoji: "🎒", hue: 148, category: "Outdoor Accessories", categorySlug: "sports",
+    emoji: "ðŸŽ’", hue: 148, category: "Outdoor Accessories", categorySlug: "sports",
     store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
     description: "A 40-litre pack with a ventilated back panel, rain cover and enough organisation for a three-day trip.",
     colors: ["Moss", "Charcoal", "Sand"], sizes: ["S", "M", "L"]
@@ -93,31 +93,31 @@ window.PRODUCTS = [
   {
     id: 1, name: "Nova X5 Pro Smartphone", brand: "Nova",
     price: 42999, compareAt: 52999, rating: 4.6, reviews: 5, stock: 42,
-    emoji: "📱", hue: 208, category: "Smartphones", categorySlug: "electronics",
+    emoji: "ðŸ“±", hue: 208, category: "Smartphones", categorySlug: "electronics",
     store: "NovaTech Electronics", storeSlug: "novatech-electronics",
     description: "A 6.7-inch OLED phone with a 50MP triple camera and two-day battery life, without the flagship price tag.",
     colors: ["Graphite", "Sky", "Cream"], sizes: ["128 GB", "256 GB", "512 GB"]
   },
   {
-    id: 17, name: "Bouclé Accent Chair", brand: "Hearth & Home",
+    id: 17, name: "BouclÃ© Accent Chair", brand: "Hearth & Home",
     price: 24900, compareAt: 31900, rating: 4.6, reviews: 9, stock: 12,
-    emoji: "🛋️", hue: 30, category: "Furniture", categorySlug: "home-living",
+    emoji: "ðŸ›‹ï¸", hue: 30, category: "Furniture", categorySlug: "home-living",
     store: "Hearth & Home", storeSlug: "hearth-and-home",
-    description: "A rounded reading chair upholstered in textured bouclé, with solid oak legs and a seat that holds its shape.",
+    description: "A rounded reading chair upholstered in textured bouclÃ©, with solid oak legs and a seat that holds its shape.",
     colors: ["Ivory", "Clay"], sizes: []
   },
   {
     id: 28, name: "Amber Bloom Eau de Parfum", brand: "Maison Aria",
     price: 5999, compareAt: 7999, rating: 4.6, reviews: 8, stock: 34,
-    emoji: "🌸", hue: 326, category: "Fragrances", categorySlug: "beauty",
+    emoji: "ðŸŒ¸", hue: 326, category: "Fragrances", categorySlug: "beauty",
     store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
-    description: "Warm amber and jasmine over a soft vanilla base — generous but never loud, with 8-hour wear.",
+    description: "Warm amber and jasmine over a soft vanilla base â€” generous but never loud, with 8-hour wear.",
     colors: [], sizes: ["30 ml", "50 ml", "100 ml"]
   },
   {
     id: 46, name: "BuildBlocks Space Station 620pc", brand: "BrickVerse",
     price: 4999, compareAt: 5999, rating: 4.6, reviews: 8, stock: 52,
-    emoji: "🚀", hue: 264, category: "Educational Toys", categorySlug: "toys",
+    emoji: "ðŸš€", hue: 264, category: "Educational Toys", categorySlug: "toys",
     store: "PlayNest Toys", storeSlug: "playnest-toys",
     description: "A 620-piece modular space station with a working airlock and two astronaut figures. Compatible with major brick systems.",
     colors: [], sizes: []
@@ -125,15 +125,15 @@ window.PRODUCTS = [
   {
     id: 67, name: "The Quiet Atlas (Hardcover)", brand: "Northline Press",
     price: 2499, compareAt: 3299, rating: 4.6, reviews: 5, stock: 64,
-    emoji: "📕", hue: 18, category: "Books", categorySlug: "books",
+    emoji: "ðŸ“•", hue: 18, category: "Books", categorySlug: "books",
     store: "Page & Pen", storeSlug: "page-and-pen",
-    description: "A beautifully illustrated collection of quiet places worth travelling for — with maps, essays and nowhere crowded.",
+    description: "A beautifully illustrated collection of quiet places worth travelling for â€” with maps, essays and nowhere crowded.",
     colors: [], sizes: []
   },
   {
     id: 13, name: "Classic Chrono Watch", brand: "Atelier 21",
     price: 12900, compareAt: 16900, rating: 4.4, reviews: 5, stock: 24,
-    emoji: "⌚", hue: 40, category: "Watches", categorySlug: "fashion",
+    emoji: "âŒš", hue: 40, category: "Watches", categorySlug: "fashion",
     store: "Urban Thread Co.", storeSlug: "urban-thread-co",
     description: "A quietly precise 40mm chronograph with sapphire glass and a quick-release leather strap.",
     colors: ["Tan leather", "Black leather"], sizes: ["40 mm"]
@@ -141,7 +141,7 @@ window.PRODUCTS = [
   {
     id: 34, name: "Organic Extra Virgin Olive Oil 1L", brand: "Terra Verde",
     price: 1899, compareAt: 2299, rating: 4.4, reviews: 8, stock: 120,
-    emoji: "🫒", hue: 78, category: "Organic Products", categorySlug: "grocery",
+    emoji: "ðŸ«’", hue: 78, category: "Organic Products", categorySlug: "grocery",
     store: "Pantry Prime", storeSlug: "pantry-prime",
     description: "First cold-press organic oil from a single harvest, peppery enough for finishing and sturdy enough for cooking.",
     colors: [], sizes: ["500 ml", "1 L"]
@@ -149,7 +149,7 @@ window.PRODUCTS = [
   {
     id: 60, name: "4K Dual Dash Cam", brand: "RoadEye",
     price: 11900, compareAt: 14900, rating: 4.4, reviews: 10, stock: 34,
-    emoji: "📹", hue: 214, category: "Car Electronics", categorySlug: "automotive",
+    emoji: "ðŸ“¹", hue: 214, category: "Car Electronics", categorySlug: "automotive",
     store: "AutoEdge Supply", storeSlug: "autoedge-supply",
     description: "Front 4K and rear 1080p recording with night vision, loop recording and a parking-mode sensor.",
     colors: [], sizes: []
@@ -157,7 +157,7 @@ window.PRODUCTS = [
   {
     id: 3, name: "AeroBook 14 Ultrabook", brand: "Nova",
     price: 89900, compareAt: 104900, rating: 4.3, reviews: 7, stock: 18,
-    emoji: "💻", hue: 202, category: "Laptops", categorySlug: "electronics",
+    emoji: "ðŸ’»", hue: 202, category: "Laptops", categorySlug: "electronics",
     store: "NovaTech Electronics", storeSlug: "novatech-electronics",
     description: "A featherweight 14-inch laptop with an all-day battery, quiet keyboard and a display that punches above its class.",
     colors: ["Silver", "Midnight"], sizes: ["16 GB / 512 GB", "32 GB / 1 TB"]
@@ -165,7 +165,7 @@ window.PRODUCTS = [
   {
     id: 19, name: "Stoneware Dinner Set (16 pc)", brand: "Terra Table",
     price: 7999, compareAt: 9999, rating: 4.8, reviews: 5, stock: 40,
-    emoji: "🍽️", hue: 24, category: "Kitchen Appliances", categorySlug: "home-living",
+    emoji: "ðŸ½ï¸", hue: 24, category: "Kitchen Appliances", categorySlug: "home-living",
     store: "Hearth & Home", storeSlug: "hearth-and-home",
     description: "A service for four in reactive-glaze stoneware, dishwasher and microwave safe, with a pleasing hand-thrown feel.",
     colors: ["Oat", "Slate"], sizes: []
@@ -173,7 +173,7 @@ window.PRODUCTS = [
   {
     id: 20, name: "CloudSoft Queen Duvet", brand: "Loom & Lull",
     price: 8999, compareAt: 11999, rating: 4.7, reviews: 6, stock: 72,
-    emoji: "🛏️", hue: 216, category: "Bedding", categorySlug: "home-living",
+    emoji: "ðŸ›ï¸", hue: 216, category: "Bedding", categorySlug: "home-living",
     store: "Hearth & Home", storeSlug: "hearth-and-home",
     description: "A breathable all-season duvet with a cotton sateen shell and baffle-box fill that stays evenly distributed.",
     colors: ["White"], sizes: ["Full", "Queen", "King"]
@@ -181,7 +181,7 @@ window.PRODUCTS = [
   {
     id: 50, name: "Sensory Stacking Rings", brand: "Tiny Minds",
     price: 1699, compareAt: null, rating: 4.7, reviews: 6, stock: 140,
-    emoji: "🧩", hue: 330, category: "Baby Toys", categorySlug: "baby",
+    emoji: "ðŸ§©", hue: 330, category: "Baby Toys", categorySlug: "baby",
     store: "PlayNest Toys", storeSlug: "playnest-toys",
     description: "Food-grade silicone rings in graduated sizes, made for teething, stacking and open-ended play.",
     colors: ["Rainbow"], sizes: []
@@ -189,7 +189,7 @@ window.PRODUCTS = [
   {
     id: 80, name: "Wooden Shape Sorter", brand: "Tiny Minds",
     price: 1899, compareAt: 2499, rating: 4.7, reviews: 6, stock: 86,
-    emoji: "🧩", hue: 26, category: "Baby Toys", categorySlug: "baby",
+    emoji: "ðŸ§©", hue: 26, category: "Baby Toys", categorySlug: "baby",
     store: "BabyBloom", storeSlug: "babybloom",
     description: "A chunky wooden sorter with smooth, rounded shapes finished in water-based, child-safe paint.",
     colors: ["Natural"], sizes: []
@@ -197,7 +197,7 @@ window.PRODUCTS = [
   {
     id: 90, name: "PulseBuds Mini Earbuds", brand: "Nova",
     price: 4999, compareAt: 6499, rating: 4.5, reviews: 12, stock: 95,
-    emoji: "🎧", hue: 190, category: "Headphones", categorySlug: "electronics",
+    emoji: "ðŸŽ§", hue: 190, category: "Headphones", categorySlug: "electronics",
     store: "NovaTech Electronics", storeSlug: "novatech-electronics",
     description: "Pocket-size wireless earbuds with active noise cancelling, a 24-hour case and a genuinely comfortable fit.",
     colors: ["White", "Black"], sizes: []
@@ -205,7 +205,7 @@ window.PRODUCTS = [
   {
     id: 91, name: "Linen Weekend Shirt", brand: "Urban Thread",
     price: 5900, compareAt: 7400, rating: 4.3, reviews: 6, stock: 60,
-    emoji: "👔", hue: 24, category: "Men's Clothing", categorySlug: "fashion",
+    emoji: "ðŸ‘”", hue: 24, category: "Men's Clothing", categorySlug: "fashion",
     store: "Urban Thread Co.", storeSlug: "urban-thread-co",
     description: "A relaxed washed-linen shirt that creases in the right way. Cut a little roomy, made to be lived in.",
     colors: ["Sand", "Olive", "White"], sizes: ["S", "M", "L", "XL"]
@@ -213,7 +213,7 @@ window.PRODUCTS = [
   {
     id: 92, name: "Halo Table Lamp", brand: "Hearth & Home",
     price: 6900, compareAt: 8900, rating: 4.8, reviews: 11, stock: 22,
-    emoji: "💡", hue: 45, category: "Lighting", categorySlug: "home-living",
+    emoji: "ðŸ’¡", hue: 45, category: "Lighting", categorySlug: "home-living",
     store: "Hearth & Home", storeSlug: "hearth-and-home",
     description: "A warm dimmable table lamp with a ceramic base and linen shade. Cozy without being dim.",
     colors: ["Cream", "Terracotta"], sizes: []
@@ -221,7 +221,7 @@ window.PRODUCTS = [
   {
     id: 93, name: "Dewdrop Hydrating Serum", brand: "GlowLab",
     price: 3200, compareAt: 4000, rating: 4.7, reviews: 14, stock: 110,
-    emoji: "🧴", hue: 315, category: "Skincare", categorySlug: "beauty",
+    emoji: "ðŸ§´", hue: 315, category: "Skincare", categorySlug: "beauty",
     store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
     description: "A lightweight hyaluronic serum that layers under anything. Fragrance-free and suitable for sensitive skin.",
     colors: [], sizes: ["30 ml", "50 ml"]
@@ -229,7 +229,7 @@ window.PRODUCTS = [
   {
     id: 94, name: "Pantry Prime Coffee Beans 1kg", brand: "Pantry Prime",
     price: 2150, compareAt: 2600, rating: 4.6, reviews: 9, stock: 140,
-    emoji: "☕", hue: 25, category: "Cooking Essentials", categorySlug: "grocery",
+    emoji: "â˜•", hue: 25, category: "Cooking Essentials", categorySlug: "grocery",
     store: "Pantry Prime", storeSlug: "pantry-prime",
     description: "A medium roast with cocoa and orange notes, roasted weekly and shipped within days.",
     colors: [], sizes: ["Whole bean", "Ground"]
@@ -237,7 +237,7 @@ window.PRODUCTS = [
   {
     id: 95, name: "Summit Yoga Mat", brand: "Peak Motion",
     price: 3900, compareAt: 4900, rating: 4.5, reviews: 8, stock: 75,
-    emoji: "🧘", hue: 160, category: "Fitness Equipment", categorySlug: "sports",
+    emoji: "ðŸ§˜", hue: 160, category: "Fitness Equipment", categorySlug: "sports",
     store: "Peak Motion", storeSlug: "peak-motion",
     description: "A grippy 5mm mat with alignment lines and a carry strap. Wipes clean and stays put.",
     colors: ["Sage", "Plum", "Charcoal"], sizes: []
@@ -245,7 +245,7 @@ window.PRODUCTS = [
   {
     id: 96, name: "Galaxy Guardian Figure", brand: "BrickVerse",
     price: 2499, compareAt: 3299, rating: 4.4, reviews: 7, stock: 58,
-    emoji: "🦸", hue: 280, category: "Action Figures", categorySlug: "toys",
+    emoji: "ðŸ¦¸", hue: 280, category: "Action Figures", categorySlug: "toys",
     store: "PlayNest Toys", storeSlug: "playnest-toys",
     description: "A poseable 18cm collector figure with two interchangeable hands and a display stand.",
     colors: [], sizes: []
@@ -253,7 +253,7 @@ window.PRODUCTS = [
   {
     id: 97, name: "Calm Sleep Drops", brand: "Wellnest",
     price: 1800, compareAt: null, rating: 4.2, reviews: 5, stock: 90,
-    emoji: "🌙", hue: 250, category: "Wellness Products", categorySlug: "health",
+    emoji: "ðŸŒ™", hue: 250, category: "Wellness Products", categorySlug: "health",
     store: "Wellnest", storeSlug: "wellnest",
     description: "A gentle nightly blend of magnesium and botanical extracts. Not a medicine; read the label.",
     colors: [], sizes: ["30 ml"]
@@ -261,7 +261,7 @@ window.PRODUCTS = [
   {
     id: 98, name: "Precision Tool Kit 40pc", brand: "AutoEdge",
     price: 5400, compareAt: 6900, rating: 4.6, reviews: 9, stock: 44,
-    emoji: "🧰", hue: 200, category: "Tools", categorySlug: "automotive",
+    emoji: "ðŸ§°", hue: 200, category: "Tools", categorySlug: "automotive",
     store: "AutoEdge Supply", storeSlug: "autoedge-supply",
     description: "A compact 40-piece kit with a ratchet driver, extension bar and the bits you actually use.",
     colors: [], sizes: []
@@ -269,7 +269,7 @@ window.PRODUCTS = [
   {
     id: 99, name: "Dotted Notebook A5", brand: "Page & Pen",
     price: 1200, compareAt: 1500, rating: 4.7, reviews: 10, stock: 180,
-    emoji: "📒", hue: 12, category: "Notebooks", categorySlug: "books",
+    emoji: "ðŸ“’", hue: 12, category: "Notebooks", categorySlug: "books",
     store: "Page & Pen", storeSlug: "page-and-pen",
     description: "160 pages of thick, fountain-pen-friendly dotted paper with a lay-flat binding.",
     colors: ["Kraft", "Black", "Sage"], sizes: ["A5", "A4"]
@@ -277,7 +277,7 @@ window.PRODUCTS = [
   {
     id: 100, name: "Cloud Cotton Baby Set", brand: "BabyBloom",
     price: 2700, compareAt: 3400, rating: 4.8, reviews: 12, stock: 64,
-    emoji: "👶", hue: 340, category: "Baby Clothing", categorySlug: "baby",
+    emoji: "ðŸ‘¶", hue: 340, category: "Baby Clothing", categorySlug: "baby",
     store: "BabyBloom", storeSlug: "babybloom",
     description: "A soft two-piece set in GOTS-certified cotton, with a lap neck that makes changing easier.",
     colors: ["Oat", "Sage", "Blush"], sizes: ["0-3M", "3-6M", "6-12M"]
@@ -285,7 +285,7 @@ window.PRODUCTS = [
   {
     id: 101, name: "Chew-Proof Rope Toy", brand: "Paw & Co.",
     price: 1400, compareAt: null, rating: 4.5, reviews: 8, stock: 130,
-    emoji: "🦴", hue: 120, category: "Dog Supplies", categorySlug: "pets",
+    emoji: "ðŸ¦´", hue: 120, category: "Dog Supplies", categorySlug: "pets",
     store: "Paw & Co.", storeSlug: "paw-and-co",
     description: "A tightly braided cotton rope for tug and fetch. Machine washable, with no plastic squeaker.",
     colors: ["Natural"], sizes: ["Small", "Medium", "Large"]
@@ -293,7 +293,7 @@ window.PRODUCTS = [
   {
     id: 102, name: "VoltCharge 65W GaN Charger", brand: "Nova",
     price: 2999, compareAt: 3999, rating: 4.6, reviews: 11, stock: 88,
-    emoji: "🔌", hue: 195, category: "Chargers", categorySlug: "electronics",
+    emoji: "ðŸ”Œ", hue: 195, category: "Chargers", categorySlug: "electronics",
     store: "NovaTech Electronics", storeSlug: "novatech-electronics",
     description: "A palm-sized 65W charger with two USB-C ports and one USB-A. Fast-charges a laptop or three small devices at once.",
     colors: ["White", "Graphite"], sizes: []
@@ -301,7 +301,7 @@ window.PRODUCTS = [
   {
     id: 103, name: "Everyday Canvas Tote", brand: "Urban Thread",
     price: 3400, compareAt: 4200, rating: 4.4, reviews: 7, stock: 72,
-    emoji: "👜", hue: 36, category: "Bags", categorySlug: "fashion",
+    emoji: "ðŸ‘œ", hue: 36, category: "Bags", categorySlug: "fashion",
     store: "Urban Thread Co.", storeSlug: "urban-thread-co",
     description: "Heavy canvas, an inside pocket and straps that actually sit on your shoulder. Machine washable.",
     colors: ["Natural", "Black", "Olive"], sizes: []
@@ -309,7 +309,7 @@ window.PRODUCTS = [
   {
     id: 104, name: "Ribbed Cotton Throw", brand: "Loom & Lull",
     price: 4500, compareAt: 5900, rating: 4.7, reviews: 9, stock: 44,
-    emoji: "🧶", hue: 18, category: "Home Decor", categorySlug: "home-living",
+    emoji: "ðŸ§¶", hue: 18, category: "Home Decor", categorySlug: "home-living",
     store: "Hearth & Home", storeSlug: "hearth-and-home",
     description: "A soft ribbed throw with a generous size for the sofa. Cotton, breathable and easy to wash.",
     colors: ["Oat", "Sage", "Clay"], sizes: []
@@ -317,7 +317,7 @@ window.PRODUCTS = [
   {
     id: 105, name: "Velvet Matte Lip Set", brand: "GlowLab",
     price: 2600, compareAt: 3400, rating: 4.3, reviews: 6, stock: 96,
-    emoji: "💄", hue: 345, category: "Makeup", categorySlug: "beauty",
+    emoji: "ðŸ’„", hue: 345, category: "Makeup", categorySlug: "beauty",
     store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
     description: "Three buildable matte shades in a comfortable, non-drying formula. Vegan and cruelty-free.",
     colors: ["Rosewood", "Brick", "Plum"], sizes: []
@@ -325,7 +325,7 @@ window.PRODUCTS = [
   {
     id: 106, name: "Wildflower Honey 500g", brand: "Terra Verde",
     price: 1650, compareAt: null, rating: 4.8, reviews: 10, stock: 150,
-    emoji: "🍯", hue: 42, category: "Cooking Essentials", categorySlug: "grocery",
+    emoji: "ðŸ¯", hue: 42, category: "Cooking Essentials", categorySlug: "grocery",
     store: "Pantry Prime", storeSlug: "pantry-prime",
     description: "Raw, unfiltered honey from small apiaries. Floral and gentle, good on toast or in tea.",
     colors: [], sizes: ["500 g", "1 kg"]
@@ -333,7 +333,7 @@ window.PRODUCTS = [
   {
     id: 107, name: "Trail Runner Headlamp", brand: "Peak Motion",
     price: 3200, compareAt: 4000, rating: 4.5, reviews: 8, stock: 66,
-    emoji: "🔦", hue: 70, category: "Camping Equipment", categorySlug: "sports",
+    emoji: "ðŸ”¦", hue: 70, category: "Camping Equipment", categorySlug: "sports",
     store: "Peak Motion", storeSlug: "peak-motion",
     description: "A rechargeable 400-lumen headlamp with a red night mode and a strap that stays put on the move.",
     colors: ["Charcoal", "Moss"], sizes: []
@@ -341,7 +341,7 @@ window.PRODUCTS = [
   {
     id: 108, name: "Wooden Train Set 32pc", brand: "Tiny Minds",
     price: 3800, compareAt: 4800, rating: 4.8, reviews: 12, stock: 52,
-    emoji: "🚂", hue: 210, category: "Educational Toys", categorySlug: "toys",
+    emoji: "ðŸš‚", hue: 210, category: "Educational Toys", categorySlug: "toys",
     store: "PlayNest Toys", storeSlug: "playnest-toys",
     description: "A classic wooden track with bridges, a station and magnetic carriages. Compatible with major wooden rail sets.",
     colors: [], sizes: []
@@ -349,7 +349,7 @@ window.PRODUCTS = [
   {
     id: 109, name: "Cork Massage Roller", brand: "Wellnest",
     price: 2200, compareAt: null, rating: 4.4, reviews: 5, stock: 84,
-    emoji: "🧘", hue: 95, category: "Fitness Accessories", categorySlug: "health",
+    emoji: "ðŸ§˜", hue: 95, category: "Fitness Accessories", categorySlug: "health",
     store: "Wellnest", storeSlug: "wellnest",
     description: "A firm cork roller for sore legs and shoulders. Sustainable, grippy and easy to wipe clean.",
     colors: ["Natural"], sizes: []
@@ -357,15 +357,15 @@ window.PRODUCTS = [
   {
     id: 110, name: "Magnetic Phone Mount", brand: "AutoEdge",
     price: 1800, compareAt: 2400, rating: 4.2, reviews: 7, stock: 120,
-    emoji: "📲", hue: 205, category: "Car Accessories", categorySlug: "automotive",
+    emoji: "ðŸ“²", hue: 205, category: "Car Accessories", categorySlug: "automotive",
     store: "AutoEdge Supply", storeSlug: "autoedge-supply",
-    description: "A vent-clip magnetic mount with a strong grip and a 360° ball joint. Works with most phones and cases.",
+    description: "A vent-clip magnetic mount with a strong grip and a 360Â° ball joint. Works with most phones and cases.",
     colors: ["Black"], sizes: []
   },
   {
     id: 111, name: "Grid Notebook A5", brand: "Page & Pen",
     price: 950, compareAt: 1200, rating: 4.6, reviews: 9, stock: 200,
-    emoji: "📓", hue: 8, category: "Notebooks", categorySlug: "books",
+    emoji: "ðŸ““", hue: 8, category: "Notebooks", categorySlug: "books",
     store: "Page & Pen", storeSlug: "page-and-pen",
     description: "A slim A5 notebook with 120 pages of smooth 100gsm grid paper and a lay-flat binding.",
     colors: ["Kraft", "Navy", "Sand"], sizes: ["A5"]
@@ -373,7 +373,7 @@ window.PRODUCTS = [
   {
     id: 112, name: "Silicone Feeding Set", brand: "BabyBloom",
     price: 2400, compareAt: 3000, rating: 4.7, reviews: 11, stock: 74,
-    emoji: "🍽️", hue: 335, category: "Feeding Accessories", categorySlug: "baby",
+    emoji: "ðŸ½ï¸", hue: 335, category: "Feeding Accessories", categorySlug: "baby",
     store: "BabyBloom", storeSlug: "babybloom",
     description: "A suction bowl, divided plate and soft-tip spoon in food-grade silicone. Dishwasher safe.",
     colors: ["Sage", "Blush", "Oat"], sizes: []
@@ -394,7 +394,7 @@ window.TESTIMONIALS = [
 window.REVIEWS = [
   { productId: 1, author: "Maya R.", rating: 5, title: "Camera is better than the price suggests", body: "Two days of battery with normal use, and the low-light photos are genuinely good. The screen is bright outdoors too.", date: "2026-11-18", verified: true },
   { productId: 1, author: "Daniel K.", rating: 4, title: "Great value, average speakers", body: "Everything is smooth and fast. The single speaker is fine for calls but not for music. Still a great buy at this price.", date: "2026-11-02", verified: true },
-  { productId: 17, author: "Priya S.", rating: 5, title: "Comfortable and looks expensive", body: "The bouclé is dense, not scratchy, and the legs are solid wood. It arrived in one box with no damage.", date: "2026-10-27", verified: true },
+  { productId: 17, author: "Priya S.", rating: 5, title: "Comfortable and looks expensive", body: "The bouclÃ© is dense, not scratchy, and the legs are solid wood. It arrived in one box with no damage.", date: "2026-10-27", verified: true },
   { productId: 28, author: "Tom W.", rating: 5, title: "Lasts all day", body: "Warm without being heavy. I get a full workday from two sprays and still smell it at dinner.", date: "2026-09-14", verified: true },
   { productId: 39, author: "Maya R.", rating: 5, title: "Actually comfortable for long hikes", body: "The back panel really does ventilate, and the rain cover is in a pocket that's easy to reach. Took it on a 3-day trip.", date: "2026-11-09", verified: true },
   { productId: 3, author: "Daniel K.", rating: 4, title: "Light, fast, quiet", body: "Great for writing and browsing. It gets warm under sustained load, but the battery is excellent.", date: "2026-08-30", verified: true },
@@ -412,83 +412,12 @@ window.COUPONS = [
   { code: "TECH5", description: "$5 off electronics over $50", type: "fixed", value: 500, min: 5000, expires: "2027-01-15", categories: ["electronics"] }
 ];
 
-window.DEMO_ORDERS = [
-  {
-    id: 1, number: "DRM-2026-1001", date: "2026-11-24", status: "delivered", paymentStatus: "paid", paymentMethod: "cod",
-    items: [{ productId: 93, qty: 1 }, { productId: 90, qty: 1 }, { productId: 28, qty: 2 }],
-    timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-11-24 09:12" },      { status: "processing", message: "Sellers started preparing your items.", date: "2026-11-24 14:30" },
-      { status: "packed", message: "Packed and labelled.", date: "2026-11-25 10:02" },
-      { status: "shipped", message: "Handed to the carrier.", date: "2026-11-25 17:45" },
-      { status: "out_for_delivery", message: "Out for delivery.", date: "2026-11-27 08:20" },
-      { status: "delivered", message: "Delivered to the front door.", date: "2026-11-27 15:08" }
-    ]
-  },
-  {
-    id: 2, number: "DRM-2026-1002", date: "2026-12-02", status: "shipped", paymentStatus: "pending", paymentMethod: "cod",
-    items: [{ productId: 17, qty: 1 }],
-    timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-12-02 11:04" },      { status: "processing", message: "Seller started preparing your item.", date: "2026-12-02 16:40" },
-      { status: "packed", message: "Packed and labelled.", date: "2026-12-03 09:18" },
-      { status: "shipped", message: "Handed to the carrier. Tracking DRM2026120298US.", date: "2026-12-03 18:22" }
-    ]
-  },
-  {
-    id: 3, number: "DRM-2026-1003", date: "2026-12-08", status: "processing", paymentStatus: "pending", paymentMethod: "cod",
-    items: [{ productId: 1, qty: 1 }, { productId: 90, qty: 1 }],
-    timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-12-08 08:45" },      { status: "processing", message: "NovaTech Electronics is preparing your order.", date: "2026-12-08 13:10" }
-    ]
-  },
-  {
-    id: 4, number: "DRM-2026-1004", date: "2026-11-02", status: "cancelled", paymentStatus: "refunded", paymentMethod: "cod",
-    items: [{ productId: 13, qty: 1 }],
-    timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-11-02 19:30" },      { status: "cancelled", message: "Cancelled at your request. Refund issued.", date: "2026-11-03 09:12" }
-    ]
-  },
-  {
-    id: 5, number: "DRM-2026-1005", date: "2026-10-19", status: "return_requested", paymentStatus: "paid", paymentMethod: "cod",
-    items: [{ productId: 20, qty: 2 }],
-    timeline: [
-      { status: "placed", message: "Order placed.", date: "2026-10-19 12:00" },      { status: "shipped", message: "Shipped.", date: "2026-10-20 10:15" },
-      { status: "delivered", message: "Delivered.", date: "2026-10-23 16:44" },
-      { status: "return_requested", message: "Return requested: wrong size.", date: "2026-10-28 09:05" }
-    ]
-  }
-];
-
-window.SAMPLE_USERS = [
-  { id: 2, name: "Jordan Blake", email: "customer@dollarama.com", role: "customer", status: "active", joined: "2026-03-14", orders: 5, spent: 41200 },
-  { id: 3, name: "NovaTech Electronics", email: "seller@dollarama.com", role: "seller", status: "active", joined: "2026-02-02", orders: 18, spent: 0 },
-  { id: 4, name: "Alex Company", email: "admin@dollarama.com", role: "admin", status: "active", joined: "2026-01-05", orders: 0, spent: 0 },
-  { id: 5, name: "Maya Rivera", email: "maya.r@example.com", role: "customer", status: "active", joined: "2026-06-21", orders: 8, spent: 93400 },
-  { id: 6, name: "Daniel Kim", email: "daniel.k@example.com", role: "customer", status: "active", joined: "2026-07-09", orders: 3, spent: 27600 },
-  { id: 7, name: "Priya Shah", email: "priya.s@example.com", role: "customer", status: "suspended", joined: "2025-12-30", orders: 12, spent: 158900 },
-  { id: 8, name: "Tom Walker", email: "tom.w@example.com", role: "customer", status: "active", joined: "2026-09-12", orders: 2, spent: 12400 },
-  { id: 9, name: "Hearth & Home", email: "hello@hearthandhome.example", role: "seller", status: "active", joined: "2026-04-17", orders: 31, spent: 0 }
-];
-
-window.SELLER_APPLICATIONS = [
-  { id: 1, store: "Luna Ceramics", applicant: "Luna Park", email: "luna@example.com", country: "United States", type: "LLC", status: "pending", date: "2026-12-09", description: "Hand-thrown stoneware and small-batch glazes made in Portland." },
-  { id: 2, store: "Brewhaus Supply", applicant: "Omar Haddad", email: "omar@example.com", country: "Canada", type: "Sole proprietorship", status: "pending", date: "2026-12-10", description: "Specialty coffee equipment, filters and beans from small roasters." },
-  { id: 3, store: "Stitch & Stone", applicant: "Nina Cole", email: "nina@example.com", country: "United Kingdom", type: "Partnership", status: "approved", date: "2026-11-28", description: "Slow-fashion accessories made from deadstock fabric." }
-];
-
-window.DEMO_NOTIFICATIONS = [
-  { id: 1, type: "order", title: "Order DRM-2026-1002 shipped", body: "Your Bouclé Accent Chair is on its way. Track it anytime.", date: "2026-12-03 18:22", href: "track.html?order=DRM-2026-1002", read: false },
-  { id: 2, type: "offer", title: "15% off beauty picks", body: "Use GLOW15 before 31 January on skincare and fragrance.", date: "2026-12-01 09:00", href: "shop.html?cat=beauty", read: false },
-  { id: 3, type: "support", title: "Support replied to your ticket", body: "We've answered your question about a return.", date: "2026-11-30 14:12", href: "support.html", read: false },
-  { id: 4, type: "order", title: "Order DRM-2026-1001 delivered", body: "Delivered to your front door. How did it go?", date: "2026-11-27 15:08", href: "account.html#orders", read: true },
-  { id: 5, type: "review", title: "Your review is live", body: "Thanks for reviewing the TrailForge backpack.", date: "2026-11-12 10:30", href: "product.html?id=39", read: true },
-  { id: 6, type: "account", title: "New sign-in to your account", body: "From Chrome on Windows. If this wasn't you, change your password.", date: "2026-11-10 08:14", href: "account.html#security", read: true }
-];
-
-window.MESSAGES = [
-  { id: 1, seller: "NovaTech Electronics", storeSlug: "novatech-electronics", role: "seller", body: "Thanks for your order! Your X5 Pro ships today and should arrive in 3–5 days.", date: "2026-12-08 13:25" },
-  { id: 2, seller: "NovaTech Electronics", storeSlug: "novatech-electronics", role: "customer", body: "Great, could you include a screen protector in the parcel?", date: "2026-12-08 14:02" },
-  { id: 3, seller: "NovaTech Electronics", storeSlug: "novatech-electronics", role: "seller", body: "Done — one tempered-glass protector is in the box at no charge. Enjoy!", date: "2026-12-08 14:10" }
-];
+/* Demo/sample data removed. Live data comes from real accounts and Supabase. */
+window.DEMO_ORDERS = [];
+window.SAMPLE_USERS = [];
+window.SELLER_APPLICATIONS = [];
+window.DEMO_NOTIFICATIONS = [];
+window.MESSAGES = [];
 
 window.FAQ_GROUPS = [
   { category: "General Questions", items: [
@@ -500,7 +429,7 @@ window.FAQ_GROUPS = [
     ["How do I place an order?", "Add items to the cart, open checkout, confirm your address and delivery speed, choose Cash on Delivery (COD), review everything, then place the order. You'll get a confirmation with your order number and tracking details right after checkout."],
     ["Can I order from multiple sellers at once?", "Yes. Checkout is one order, but each seller ships their own items, so parcels and tracking can be separate."],
     ["Can I cancel an order?", "While an order is Placed or Processing you can cancel it from your account. After packing, contact support about a return instead."],
-    ["Where is my order history?", "Account → Orders shows every order with its status. Pending, completed and cancelled orders are filtered views of the same list."]
+    ["Where is my order history?", "Account â†’ Orders shows every order with its status. Pending, completed and cancelled orders are filtered views of the same list."]
   ]},
   { category: "Payments", items: [
     ["Which payment methods are accepted?", "Cash on Delivery (COD) only. The carrier is paid in cash when your parcel arrives. No card or online payment is needed."],
@@ -509,20 +438,20 @@ window.FAQ_GROUPS = [
   ]},
   { category: "Shipping and Delivery", items: [
     ["How much is shipping?", "Standard is $5.99 and express is $14.99; standard is free over $50. Exact costs are shown before you pay."],
-    ["How long does delivery take?", "Standard is typically 3–6 business days and express 1–3 after dispatch. Made-to-order items can take longer and say so on the product page."],
+    ["How long does delivery take?", "Standard is typically 3â€“6 business days and express 1â€“3 after dispatch. Made-to-order items can take longer and say so on the product page."],
     ["Can I track my order?", "Yes. Use Track order with your order number, or open it from your account. The timeline updates as the seller and carrier scan the parcel."],
     ["Do you ship internationally?", "Availability depends on the seller and destination. Checkout only offers methods available for your address."]
   ]},
   { category: "Returns and Refunds", items: [
     ["What is the return window?", "Most items can be returned within 30 days of delivery, unused and in original packaging. Opened cosmetics and perishables are excluded."],
-    ["How do I start a return?", "Account → Orders → the delivered order → Request return. Tell us why and we pass it to the seller and support team."],
+    ["How do I start a return?", "Account â†’ Orders â†’ the delivered order â†’ Request return. Tell us why and we pass it to the seller and support team."],
     ["When will I get my refund?", "After the return is received and inspected, refunds are issued as store credit or cash."],
     ["Who pays return shipping?", "The seller covers it when an item is faulty or incorrect. For change-of-mind returns the buyer normally pays unless the seller offers free returns."]
   ]},
   { category: "Customer Accounts", items: [
     ["Do I need an account to order?", "You can browse without one, but an account is needed to check out, track orders, keep a wishlist and manage returns."],
     ["How do I reset my password?", "Use Forgot password on the sign-in page and follow the link to choose a new password."],
-    ["How do I delete my account?", "Account → Settings → Delete account. This clears your account and the data saved in this browser."]
+    ["How do I delete my account?", "Account â†’ Settings â†’ Delete account. This clears your account and the data saved in this browser."]
   ]},
   { category: "Sellers", items: [
     ["How do I become a seller?", "Click Become a seller, submit your business details and verification documents, and wait for review. Approved sellers get dashboard access."],
@@ -545,7 +474,7 @@ window.LEGAL_DOCS = {
   "privacy-policy": {
     title: "Privacy Policy", updated: "December 2026",
     intro: "This template explains what a DOLLARAMA marketplace deployment would collect and why. It is a starting point for legal review, not legal advice.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["Information we collect", "Account details (name, email, phone), order and delivery details, saved addresses, wishlist and cart contents, reviews you publish, support messages, and technical data such as device type and pages visited."],
       ["How we use it", "To create and secure your account, process and deliver orders, provide support, prevent fraud, personalise recommendations, and send service messages. Marketing messages are sent only with consent and can be turned off at any time."],
@@ -560,7 +489,7 @@ window.LEGAL_DOCS = {
   "terms-and-conditions": {
     title: "Terms & Conditions", updated: "December 2026",
     intro: "These terms describe the baseline rules for using a DOLLARAMA marketplace. They are a template and must be reviewed before launch.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["Using DOLLARAMA", "You must provide accurate account information, keep your credentials secure, and use the marketplace only for lawful purposes. You are responsible for activity under your account."],
       ["Buying", "Sellers list and fulfil products. DOLLARAMA provides the marketplace, checkout and buyer-support tools. Product descriptions, prices and availability are the seller's responsibility and are shown before you pay."],
@@ -575,7 +504,7 @@ window.LEGAL_DOCS = {
   "cookie-policy": {
     title: "Cookie Policy", updated: "December 2026",
     intro: "How cookies and similar storage are used on the marketplace.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["What cookies are", "Small files or browser storage entries that let a site remember you between pages and visits."],
       ["Essential", "Session cookies keep you signed in; cart and wishlist entries remember your selections; security cookies protect forms from abuse. These are required for the site to work."],
@@ -587,11 +516,11 @@ window.LEGAL_DOCS = {
   "return-refund-policy": {
     title: "Return & Refund Policy", updated: "December 2026",
     intro: "The 30-day return framework for the DOLLARAMA marketplace.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["The 30-day window", "Most items can be returned within 30 days of delivery, unused, with tags and original packaging. The date is counted from the delivery scan."],
       ["Exclusions", "Opened cosmetics and personal care, perishable food, underwear, personalised items and gift cards cannot be returned unless faulty. The product page notes any exclusion."],
-      ["How to request", "Open Account → Orders, choose the delivered order and select Request return. Pick a reason and add details. The seller and support team review the request."],
+      ["How to request", "Open Account â†’ Orders, choose the delivered order and select Request return. Pick a reason and add details. The seller and support team review the request."],
       ["Refund timing", "Once the return is received and inspected, the refund is issued as store credit or cash."],
       ["Faulty or wrong items", "If an item arrived damaged, faulty or incorrect, the seller covers return shipping. Upload a description, and photos if the flow supports it."],
       ["Partial refunds", "Missing parts, damaged packaging or late cancellation may reduce the refund where the law allows it. The reason is always explained."]
@@ -600,10 +529,10 @@ window.LEGAL_DOCS = {
   "shipping-delivery-policy": {
     title: "Shipping & Delivery Policy", updated: "December 2026",
     intro: "Delivery speeds, costs and what happens when a parcel goes missing.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["Options and costs", "Standard delivery is $5.99 and free on orders over $50; express is $14.99. Exact prices are shown at checkout for your address."],
-      ["Estimated timelines", "Standard is 3–6 business days and express 1–3 after dispatch. Made-to-order products take longer, as noted on the listing."],
+      ["Estimated timelines", "Standard is 3â€“6 business days and express 1â€“3 after dispatch. Made-to-order products take longer, as noted on the listing."],
       ["Split shipments", "A multi-seller order can arrive in several parcels, each with its own tracking number."],
       ["Tracking", "Tracking is added when the seller ships. Use Track order or the confirmation page. Carrier scans can take a day to appear."],
       ["Missed or lost deliveries", "Check the carrier tracking, your safe place and neighbours first. If a parcel is still missing, contact support within 14 days of the expected delivery so we can open a claim."],
@@ -613,9 +542,9 @@ window.LEGAL_DOCS = {
   "cancellation-policy": {
     title: "Cancellation Policy", updated: "December 2026",
     intro: "When and how orders can be cancelled.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
-      ["Before packing", "Orders that are Placed or Processing can usually be cancelled from Account → Orders. The order is refunded as store credit or cash."],
+      ["Before packing", "Orders that are Placed or Processing can usually be cancelled from Account â†’ Orders. The order is refunded as store credit or cash."],
       ["After shipping", "Once an order has shipped it can't be cancelled, but you can refuse delivery or start a return after it arrives."],
       ["Seller-initiated", "If a seller cannot fulfil an item, they must cancel it promptly and the customer is refunded in full for that item."],
       ["Multi-seller orders", "Items are fulfilled separately, so part of an order can be cancelled while another part continues. Refunds are calculated per item."],
@@ -625,12 +554,12 @@ window.LEGAL_DOCS = {
   "seller-agreement": {
     title: "Seller Agreement", updated: "December 2026",
     intro: "The baseline agreement between DOLLARAMA and independent sellers.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["Your store", "You are responsible for your listings, pricing, stock, product safety, taxes and the accuracy of your business information. Verification documents must be genuine."],
       ["Commission", "DOLLARAMA charges a 10% seller commission plus a 5% company commission per sale. There are no listing fees. Sellers can buy any item listed in the store at 15% off retail to resell it. Commission is reversed when an order is cancelled or refunded."],
-      ["Fulfilment", "Ship within 1–2 business days, pack securely, use tracked delivery and keep stock counts accurate. Late or cancelled orders affect your ranking."],
-      ["Payouts", "Earnings become available after delivery and can be requested from the dashboard. Finance reviews requests; bank transfers can take 3–5 business days."],
+      ["Fulfilment", "Ship within 1â€“2 business days, pack securely, use tracked delivery and keep stock counts accurate. Late or cancelled orders affect your ranking."],
+      ["Payouts", "Earnings become available after delivery and can be requested from the dashboard. Finance reviews requests; bank transfers can take 3â€“5 business days."],
       ["Listings and conduct", "No counterfeit, unsafe, stolen or prohibited goods. No manipulating reviews, prices or stock. Respond to customer questions honestly."],
       ["Returns and disputes", "Follow the Return & Refund Policy. You cover return shipping when an item is faulty or incorrect. Repeated disputes can lead to review or suspension."],
       ["Suspension and termination", "Either side can close the store with notice, subject to open orders, disputes and outstanding payouts. DOLLARAMA may suspend stores for policy breaches or fraud risk."]
@@ -639,7 +568,7 @@ window.LEGAL_DOCS = {
   "buyer-protection-policy": {
     title: "Buyer Protection Policy", updated: "December 2026",
     intro: "What shoppers can expect when something goes wrong.",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["Covered", "Items that never arrive, arrive damaged or materially different from the listing, or are cancelled by the seller without a refund."],
       ["Not covered", "Buyer's remorse after the return window, items damaged after delivery, or purchases completed outside the marketplace checkout."],
@@ -651,7 +580,7 @@ window.LEGAL_DOCS = {
   "payment-policy": {
     title: "Payment Policy", updated: "December 2026",
     intro: "How payments and refunds are handled for Cash on Delivery (COD).",
-    notice: "Policy template — have a qualified lawyer review it before launch.",
+    notice: "Policy template â€” have a qualified lawyer review it before launch.",
     sections: [
       ["Methods", "Cash on Delivery (COD) is the only payment method available at checkout. The carrier is paid in cash when the parcel arrives."],
       ["Security", "Cash on Delivery (COD) is the only payment method. Pay the carrier in cash when your parcel arrives. Never send payment details by chat or email."],
@@ -676,7 +605,7 @@ window.LEGAL_DOCS = {
 window.COMPANY_PAGES = {
   "about-us": {
     title: "About us",
-    intro: "A marketplace built around small, thoughtful stores — with the convenience of one checkout.",
+    intro: "A marketplace built around small, thoughtful stores â€” with the convenience of one checkout.",
     sections: [
       ["What we do", "DOLLARAMA connects independent sellers with customers who want good products without the mega-store sameness. Every seller is reviewed before their store goes live, and every order is covered by one support team."],
       ["What we believe", "Honest prices, real stock counts, clear return rules and human support. If a product isn't right, the path back should be obvious."],
@@ -712,9 +641,5 @@ window.COMPANY_PAGES = {
   }
 };
 
-window.CRYPTO_NETWORKS = [
-  { id: "btc", name: "Bitcoin (BTC)", address: "DEMO-BTC-ADDRESS-DO-NOT-SEND" },
-  { id: "eth", name: "Ethereum (ETH / USDT-ERC20)", address: "DEMO-ETH-ADDRESS-DO-NOT-SEND" },
-  { id: "trc20", name: "USDT (TRC20)", address: "DEMO-TRC20-ADDRESS-DO-NOT-SEND" },
-  { id: "sol", name: "Solana (SOL)", address: "DEMO-SOL-ADDRESS-DO-NOT-SEND" }
-];
+window.CRYPTO_NETWORKS = [];
+

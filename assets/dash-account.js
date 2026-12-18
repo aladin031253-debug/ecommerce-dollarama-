@@ -1,4 +1,4 @@
-/* DOLLARAMA static preview: customer account, notifications and messages. */
+/* DOLLARAMA customer account, notifications and messages. */
 (function () {
   "use strict";
 
@@ -34,14 +34,8 @@
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function localOrders() { return read(ORDERS_KEY, []); }
-  function isDemoAccount() {
-    var user = D.currentUser();
-    var email = user && user.email ? String(user.email).toLowerCase() : "";
-    return ["customer@dollarama.com", "seller@dollarama.com", "admin@dollarama.com"].indexOf(email) !== -1;
-  }
   function allOrders() {
-    var local = localOrders();
-    return isDemoAccount() ? local.concat(window.DEMO_ORDERS || []) : local;
+    return read(ORDERS_KEY, []);
   }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
   function globalStatusOverrides() { return read(GLOBAL_STATUS_KEY, {}); }
@@ -76,23 +70,16 @@
     return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
   function isValidEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value).trim()); }
-  function profile() {    var user = D.currentUser();
-    var sample = D.isNewAccount()
-      ? { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" }
-      : { name: user ? user.name : "Jordan Blake", email: user ? user.email : "customer@dollarama.com", phone: "(302) 555-0148", dob: "1994-06-12", gender: "", line1: "48 Willow Creek Road", city: "Dover", state: "DE", postal: "19901", country: "United States" };
-    return read(PROFILE_KEY, sample);
+  function profile() {
+    var user = D.currentUser();
+    var blank = { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" };
+    return read(PROFILE_KEY, blank);
   }
   function addresses() {
-    if (D.isNewAccount()) return read(ADDRESS_KEY, []);
-    return read(ADDRESS_KEY, [
-      { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
-      { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
-    ]);
+    return read(ADDRESS_KEY, []);
   }
   function seededReturns() {
-    return D.isNewAccount() ? [] : [
-      { id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }
-    ];
+    return [];
   }
   function returnsList() { return read(RETURNS_KEY, seededReturns()); }
   function notice(text, tone) {
@@ -272,7 +259,7 @@
 
     if (id === "reviews") {
       var local = read(D.keys.reviews, []);
-      return '<div class="panel"><div class="panel-head"><h2>My reviews</h2><p>Saved in this browser.</p></div>' +
+      return '<div class="panel"><div class="panel-head"><h2>My reviews</h2><p>Your product reviews.</p></div>' +
         (local.length ? local.map(function (review, index) {
           var product = productById(review.productId);
           return '<div class="mini-card" style="margin-bottom:.5rem"><p style="font-weight:700">' + esc(product ? product.name : "Product") + ' <span class="badge badge-yellow">' + review.rating + "★</span></p>" +
@@ -300,29 +287,30 @@
 
     if (id === "privacy") {
       var privacy = read(PRIVACY_KEY, { personalise: true, analytics: true, marketing: false, share: false });
-      return '<div class="panel"><div class="panel-head"><h2>Privacy settings</h2><p>Saved in this browser only.</p></div>' +
+      return '<div class="panel"><div class="panel-head"><h2>Privacy settings</h2><p>Manage your privacy preferences.</p></div>' +
         [["personalise", "Personalised recommendations", "Use my browsing to suggest products."],
          ["analytics", "Usage analytics", "Help improve pages with anonymous usage data."],
          ["marketing", "Marketing emails", "Deals, new sellers and restock alerts."],
          ["share", "Share data with sellers", "Let sellers see my order history with them."]].map(function (option) {
           return '<label class="option-card" style="margin-bottom:.4rem"><input type="checkbox" data-privacy="' + option[0] + '"' + (privacy[option[0]] ? " checked" : "") + '><span><strong>' + option[1] + "</strong><span>" + option[2] + "</span></span></label>";
         }).join("") +
-        notice("Your privacy choices are saved in this browser. See the privacy policy for details.", "") + "</div>";
+        notice("See the privacy policy for details about how your data is handled.", "") + "</div>";
     }
 
     if (id === "security") {
       var security = read(SETTINGS_KEY, { twoFactor: false });
-      return '<div class="panel"><div class="panel-head"><h2>Change password</h2><p>Preview only.</p></div>' +
+      return '<div class="panel"><div class="panel-head"><h2>Change password</h2><p>Update the password for your account.</p></div>' +
         '<form id="password-form" class="form-grid">' +
           '<div class="field full"><label class="label" for="pw-current">Current password</label><input class="input" id="pw-current" type="password" autocomplete="current-password"></div>' +
-          '<div class="field"><label class="label" for="pw-new">New password</label><input class="input" id="pw-new" type="password" autocomplete="new-password"></div>' +
+          '<div class="field"><label class="label" for="pw-new">New password</label><input class="input" id="pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>' +
           '<div class="field"><label class="label" for="pw-confirm">Confirm new password</label><input class="input" id="pw-confirm" type="password" autocomplete="new-password"></div>' +
           '<div class="field full"><button class="btn btn-dark btn-sm" type="submit" style="justify-self:start">Update password</button></div>' +
         "</form>" +
+        '<p class="small muted" style="margin-top:.5rem">Forgot your current password? <a class="link-inline" href="forgot-password.html">Reset it here</a>.</p>' +
         '<label class="option-card" style="margin-top:.8rem"><input type="checkbox" id="two-factor"' + (security.twoFactor ? " checked" : "") + '><span><strong>Two-factor authentication</strong><span>Ask for a code when signing in on a new device.</span></span></label>' +
-        '<div class="panel-head" style="margin-top:1rem"><h2>Active sessions</h2><button type="button" class="chip" id="sign-out-all">Sign out everywhere</button></div>' +
-        '<div class="mini-grid"><div class="mini-card"><h3>Chrome · Windows</h3><p>This device · active now</p></div><div class="mini-card"><h3>Safari · iPhone</h3><p>Portland, US · 2 days ago</p></div></div>' +
-        notice("Passwords are never stored in this browser.", "") + "</div>";
+        '<div class="panel-head" style="margin-top:1rem"><h2>Sessions</h2><button type="button" class="chip" id="sign-out-all">Sign out</button></div>' +
+        '<div class="mini-grid"><div class="mini-card"><h3>This device</h3><p>Active now.</p></div></div>' +
+        "</div>";
     }
 
     if (id === "settings") {
@@ -331,7 +319,7 @@
         '<div class="form-grid">' +
           '<div class="field"><label class="label" for="settings-currency">Currency</label><select class="select" id="settings-currency">' + Object.keys(D.SITE.currencies).map(function (code) { return '<option value="' + code + '"' + (read(D.keys.currency, "USD") === code ? " selected" : "") + ">" + code + " · " + esc(D.SITE.currencies[code].label) + "</option>"; }).join("") + "</select></div>" +
           '<div class="field"><label class="label" for="settings-country">Country</label><select class="select" id="settings-country">' + Object.keys(D.SITE.countries).map(function (code) { return '<option value="' + code + '"' + (read(D.keys.country, "US") === code ? " selected" : "") + ">" + esc(D.SITE.countries[code].label) + "</option>"; }).join("") + "</select></div>" +
-          '<div class="field full"><p class="label">Language</p><p class="small muted">English is the only language in this preview.</p></div>' +
+          '<div class="field full"><p class="label">Language</p><p class="small muted">English is the default language.</p></div>' +
         "</div>" +
         '<label class="option-card" style="margin-top:.7rem"><input type="checkbox" id="setting-marketing"' + (settings.marketing ? " checked" : "") + '><span><strong>Marketing email</strong><span>Deals, drops and restocks.</span></span></label>' +
         '<label class="option-card"><input type="checkbox" id="setting-sms"' + (settings.sms ? " checked" : "") + '><span><strong>SMS updates</strong><span>Delivery updates on your phone.</span></span></label>' +
@@ -456,14 +444,41 @@
     }
 
     if (id === "security") {
-      $("#password-form").addEventListener("submit", function (event) {
+      $("#password-form").addEventListener("submit", async function (event) {
         event.preventDefault();
+        var user = D.currentUser();
+        var email = user && user.email ? String(user.email).trim().toLowerCase() : "";
+        var current = $("#pw-current").value;
         var next = $("#pw-new").value;
-        if (!$("#pw-current").value) return toast("Enter your current password.");
-        if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) return toast("Use 8+ characters with a letter and a number.");
-        if (next !== $("#pw-confirm").value) return toast("Those passwords don't match.");
-        this.reset();
-        toast("In the full app your password would now be changed. Nothing is stored here.");
+        var confirm = $("#pw-confirm").value;
+        if (!email) { toast("Please sign in again."); return; }
+        if (!current) { toast("Enter your current password."); return; }
+        var policy = D.passwordPolicyProblem ? D.passwordPolicyProblem(next, email) : "";
+        if (!policy && (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next))) policy = "Use at least 8 characters with a letter and a number.";
+        if (policy) { toast(policy); return; }
+        if (next !== confirm) { toast("Those passwords don't match."); return; }
+        var form = this;
+        var button = form.querySelector('button[type="submit"]');
+        var idle = button ? button.textContent : "";
+        if (button) { button.disabled = true; button.textContent = "Updating…"; }
+        try {
+          var account = D.accountFor ? D.accountFor(email) : null;
+          if (account && account.passwordHash) {
+            var valid = D.verifyPasswordHash ? await D.verifyPasswordHash(current, account.passwordHash) : false;
+            if (!valid) { toast("Your current password is incorrect."); return; }
+          } else {
+            toast("For security, use Forgot password to set a new password for this account.");
+            return;
+          }
+          var saved = D.setAccountPassword ? await D.setAccountPassword(email, next) : null;
+          if (!saved) { toast("Couldn't update the password. Please try again."); return; }
+          toast("Password updated.");
+          form.reset();
+        } catch (error) {
+          toast("Couldn't update the password. Please try again.");
+        } finally {
+          if (button) { button.disabled = false; button.textContent = idle || "Update password"; }
+        }
       });
       $("#two-factor").addEventListener("change", function () {
         var settings = read(SETTINGS_KEY, {});
@@ -656,7 +671,7 @@
     }
 
     mount.innerHTML =
-      '<div class="doc-hero"><p class="eyebrow">Updates</p><h1 class="display">Notifications</h1><p>Order, payment, shipping, support and offer updates. Saved in this browser.</p></div>' +
+      '<div class="doc-hero"><p class="eyebrow">Updates</p><h1 class="display">Notifications</h1><p>Order, payment, shipping, support and offer updates.</p></div>' +
       '<div class="pill-row" style="margin-top:.8rem"><button class="chip" data-filter="all" aria-pressed="true">All</button><button class="chip" data-filter="unread" aria-pressed="false">Unread</button>' +
         '<button class="chip" id="notif-mark-all">Mark all read</button><button class="chip" id="notif-clear">Clear read</button></div>' +
       '<h2 class="sr-only">Recent notifications</h2>' +
@@ -702,29 +717,28 @@
       stores[product.storeSlug] = stores[product.storeSlug] || { name: product.store, slug: product.storeSlug, hue: product.hue, emoji: product.emoji };
     });
     var local = read(LOCAL_MESSAGES_KEY, []);
-    var seeded = D.isNewAccount() ? [] : (window.MESSAGES || []).map(function (message, index) {
-      return { id: "s" + index, sellerSlug: message.storeSlug, seller: message.seller, role: message.role, body: message.body, date: message.date };
-    });
-    var all = seeded.concat(local);
     var requested = new URLSearchParams(location.search).get("seller");
-    var activeSlug = requested && stores[requested] ? requested : (all.length ? all[all.length - 1].sellerSlug : Object.keys(stores)[0]);
+    var activeSlug = requested && stores[requested] ? requested : Object.keys(stores)[0];
 
     function render() {
+      local = read(LOCAL_MESSAGES_KEY, []);
+      var all = local;
+      if (!activeSlug || !stores[activeSlug]) activeSlug = (all.length ? all[all.length - 1].sellerSlug : Object.keys(stores)[0]);
       var thread = all.filter(function (message) { return message.sellerSlug === activeSlug; });
-      var activeStore = stores[activeSlug] || { name: "Store", emoji: "🏪", hue: 45 };
+      var activeStore = stores[activeSlug] || { name: "Store", emoji: "S", hue: 45 };
       mount.innerHTML =
-        '<div class="doc-hero"><p class="eyebrow">Talk to a real person</p><h1 class="display">Messages</h1><p>Ask a seller about a product, delivery or an order. Conversations are stored in this browser.</p></div>' +
+        '<div class="doc-hero"><p class="eyebrow">Talk to a seller</p><h1 class="display">Messages</h1><p>Ask a seller about a product, delivery or an order.</p></div>' +
         '<div class="message-layout"><div class="thread-list">' + Object.keys(stores).slice(0, 12).map(function (slug) {
           var store = stores[slug];
           var last = all.filter(function (m) { return m.sellerSlug === slug; }).slice(-1)[0];
           return '<button type="button" class="thread-item' + (slug === activeSlug ? " active" : "") + '" data-thread="' + slug + '"><span class="seller-avatar" style="--hue:' + store.hue + ';width:2rem;height:2rem;font-size:.9rem">' + store.emoji + '</span><span style="min-width:0"><strong>' + esc(store.name) + '</strong><span>' + esc(last ? last.body : "Start a conversation") + "</span></span></button>";
         }).join("") + "</div>" +
-        '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><span class="seller-avatar" style="--hue:' + activeStore.hue + ';width:1.8rem;height:1.8rem;font-size:.8rem">' + activeStore.emoji + '</span><div><strong>' + esc(activeStore.name) + '</strong><span>Independent seller · replies in the full app</span></div></div>' +
+        '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><span class="seller-avatar" style="--hue:' + activeStore.hue + ';width:1.8rem;height:1.8rem;font-size:.8rem">' + activeStore.emoji + '</span><div><strong>' + esc(activeStore.name) + '</strong><span>Independent seller</span></div></div>' +
           '<div class="chat-log" id="message-log">' + (thread.length ? thread.map(function (message) {
             var mine = message.role === "customer";
             return '<div class="chat-msg ' + (mine ? "me" : "") + '">' + esc(message.body) + '<div style="font-size:.6rem;color:' + (mine ? "#f4eee3" : "#5c5852") + ';margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
           }).join("") : '<div class="empty-mini" style="margin:auto">No messages with this store yet. Say hello below.</div>') + "</div>" +
-          '<form class="chat-form" id="message-form"><label class="sr-only" for="message-input">Message</label><input id="message-input" placeholder="Write a message…" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>';
+          '<form class="chat-form" id="message-form"><label class="sr-only" for="message-input">Message</label><input id="message-input" placeholder="Write a message..." autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>';
 
       $$("[data-thread]").forEach(function (button) {
         button.addEventListener("click", function () { activeSlug = button.dataset.thread; render(); });
@@ -733,11 +747,11 @@
         event.preventDefault();
         var text = $("#message-input").value.trim();
         if (text.length < 2) return;
+        local = read(LOCAL_MESSAGES_KEY, []);
         local.push({ id: Date.now(), sellerSlug: activeSlug, seller: activeStore.name, role: "customer", body: text, date: new Date().toISOString() });
         write(LOCAL_MESSAGES_KEY, local);
-        all = seeded.concat(local);
         render();
-        toast("Message saved in this browser.");
+        toast("Message sent.");
       });
       var log = $("#message-log");
       if (log) log.scrollTop = log.scrollHeight;
@@ -748,9 +762,7 @@
       msgRefreshTimer = setTimeout(function () {
         msgRefreshTimer = null;
         var input = $("#message-input");
-        if (input && document.activeElement === input) return; // don't interrupt typing
-        local = read(LOCAL_MESSAGES_KEY, []);
-        all = seeded.concat(local);
+        if (input && document.activeElement === input) return;
         render();
       }, 30);
     };
@@ -762,9 +774,9 @@
     render();
   }
 
-  /* ══════════════════════════════════════════════════
+  /* ════════════════════════════════════════════════
      Boot
-     ══════════════════════════════════════════════════ */
+     ════════════════════════════════════════════════ */
   function init() {
     var page = document.body.dataset.page;
     if (page === "account") renderAccountPage();

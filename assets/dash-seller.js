@@ -1,4 +1,4 @@
-/* DOLLARAMA static preview: seller dashboard. */
+/* DOLLARAMA seller dashboard. */
 (function () {
   "use strict";
 
@@ -141,7 +141,7 @@
   function catalog() {
     var stored = read(CATALOG_KEY, null);
     if (stored) return stored;
-    return D.isNewAccount() ? [] : PRODUCTS.filter(function (product) { return product.storeSlug === "novatech-electronics"; });
+    return [];
   }
   function saveCatalog(list) { write(CATALOG_KEY, list); }
   function catalogIds() { return catalog().map(function (product) { return product.id; }); }
@@ -305,17 +305,13 @@
   function storeProfile() {
     var stored = read(STORE_KEY, null);
     if (stored) return stored;
-    if (D.isNewAccount()) {
-      var user = D.currentUser();
-      return {
-        name: user ? user.name : "Your store", tagline: "", description: "",
-        supportEmail: user ? user.email : "", payoutEmail: user ? user.email : ""
-      };
-    }
+    var user = D.currentUser();
     return {
-      name: "NovaTech Electronics", tagline: "Tested tech, honest prices.",
-      description: "Independent electronics store offering tested gadgets, audio and accessories with real support.",
-      supportEmail: "support@novatech.example", payoutEmail: "payouts@novatech.example"
+      name: (user && user.name) ? user.name : "My Store",
+      tagline: "",
+      description: "",
+      supportEmail: (user && user.email) ? user.email : "",
+      payoutEmail: (user && user.email) ? user.email : ""
     };
   }
   function paidSellerOrders() {
@@ -459,7 +455,7 @@
             '<a class="mini-card" href="#withdraw"><h3>' + icon("wallet", 14) + ' Withdraw funds</h3><p>' + money(stats.available) + " available to withdraw.</p></a>" +
             '<a class="mini-card" href="#settings"><h3>' + icon("settings", 14) + ' Polish your store</h3><p>Tagline, description and contacts.</p></a>' +
           "</div></div></div>" +
-        notice("Product, order and payout changes are saved in this browser.", "");
+        notice("Your changes are saved and synced automatically.", "");
     }
 
     if (id === "orders") {
@@ -497,7 +493,7 @@
             "<td>" + money(product.price) + "</td><td>" + product.stock + "</td><td>" + unitsSoldFor(product.id) + "</td><td>" + badge(product.stock > 0 ? "active" : "out of stock", product.stock > 0 ? "badge-green" : "badge-yellow") + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-product="' + product.id + '">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-remove-product="' + product.id + '">Remove</button></div></td></tr>';
         }).join("") + "</tbody></table></div></div>" +
-        notice("Listings are checked by moderation in the full app. Keep titles, photos, stock and prices honest.", "");
+        notice("Keep titles, photos, stock and prices accurate. Listings may be reviewed by moderation.", "");
     }
 
     if (id === "source") {
@@ -518,7 +514,7 @@
 
     if (id === "inventory") {
       var sorted = catalog().slice().sort(function (a, b) { return a.stock - b.stock; });
-      return '<div class="panel"><div class="panel-head"><h2>Stock control</h2><p>Restock in one click for the preview.</p></div>' +
+      return '<div class="panel"><div class="panel-head"><h2>Stock control</h2><p>Restock products in one click.</p></div>' +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Stock</th><th>Value</th><th>Action</th></tr></thead><tbody>' +
         sorted.map(function (product) {
           return "<tr><td><span class=\"cell-main\">" + esc(product.name) + "</span></td><td>" + badge(String(product.stock), product.stock === 0 ? "badge-yellow" : product.stock <= 10 ? "badge-yellow" : "badge-green") + "</td><td>" + money(product.stock * product.price) + "</td>" +
@@ -725,589 +721,25 @@
 
     if (id === "messages") {
       var thread = read(MESSAGE_KEY, []);
-      var seeded = (window.MESSAGES || []).filter(function (message) { return message.storeSlug === "novatech-electronics"; });
-      function linkifyEscaped(escaped) {
-        return String(escaped || "").replace(/(https?:\/\/[^\s<]+)/g, function (url) {
-          return '<a href="' + url + '" target="_blank" rel="noopener" style="text-decoration:underline;word-break:break-all">' + url + '</a>';
-        });
-      }
-      function renderMsgAttachment(message) {
-        var src = message.attachment || message.image || "";
-        if (!src) return "";
-        var name = esc(message.attachmentName || "Attachment");
-        return '<div style="margin-top:.35rem"><a href="' + esc(src) + '" data-open-image="' + esc(src) + '" title="Open attachment"><img src="' + esc(src) + '" alt="' + name + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="small muted" style="display:block;margin-top:.15rem">' + name + '</span></div>';
-      }
-      return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Preview thread with Jordan Blake.</p></div>' +
-        '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:999px;font-weight:800;font-size:.65rem">JB</span><div><strong>Jordan Blake</strong><span>customer@dollarama.com</span></div></div>' +
-        '<div class="chat-log" style="min-height:18rem">' + seeded.concat(thread).map(function (message) {
-          return '<div class="chat-msg ' + (message.role === "seller" ? "me" : "") + '">' + linkifyEscaped(esc(message.body || "")) + renderMsgAttachment(message) + "</div>";
-        }).join("") + "</div>" +
+      return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Messages from your customers.</p></div>' +
+        '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;font-size:.7rem">C</span><div><strong>Customer</strong><span class="cell-sub">Conversation</span></div></div>' +
+        '<div class="chat-log" id="seller-message-log" style="min-height:12rem">' +
+          (thread.length ? thread.map(function (message) {
+            var mine = message.me || String(message.from || "").toLowerCase() === "you" || String(message.role || "") === "seller";
+            var who = mine ? "You" : (message.from || "Customer");
+            return '<div class="chat-msg ' + (mine ? "me" : "") + '"><div style="font-size:.62rem;opacity:.72;margin-bottom:.15rem">' + esc(who) + '</div>' + esc(message.body || "") + (message.image ? '<div style="margin-top:.35rem"><img src="' + message.image + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></div>' : "") + '<div style="font-size:.6rem;opacity:.72;margin-top:.2rem">' + formatDate(message.date) + '</div></div>';
+          }).join("") : '<div class="empty-mini" style="margin:auto">No messages yet.</div>') +
+        '</div>' +
         '<form class="chat-form" id="seller-message-form" style="flex-wrap:wrap;align-items:flex-end">' +
           '<label class="sr-only" for="seller-message-input">Reply</label>' +
           '<textarea id="seller-message-input" class="input" rows="2" placeholder="Reply to the customer… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
           '<div style="display:flex;gap:.35rem;align-items:center">' +
-            '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
-            '<input id="seller-message-attachment" type="file" accept="image/*" class="sr-only">' +
+            '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image">' + 'Photo' + '</label>' +
+            '<input id="seller-message-attachment" type="file" accept="image/*" style="display:none">' +
             '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
           '</div>' +
           '<div id="seller-message-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
-        '</form></div></div>' +
-        notice("Never ask customers for payment details or passwords.", "");
-    }
-
-    if (id === "returns") {
-      var returns = read(RETURN_KEY, [
-        { id: 1, order: "DRM-2026-1005", product: "CloudSoft Queen Duvet", reason: "Wrong size", status: "requested", date: "2026-10-28" }
-      ]);
-      return '<div class="panel"><div class="panel-head"><h2>Return requests</h2><p>Review and respond within 2 business days.</p></div>' +
-        (returns.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Product</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
-          returns.map(function (item) {
-            return "<tr><td>" + esc(item.order) + '</td><td><span class="cell-main">' + esc(item.product) + '</span><span class="cell-sub">' + formatDate(item.date) + "</span></td><td>" + esc(item.reason) + "</td><td>" + badge(item.status) + "</td>" +
-              '<td><div class="table-actions">' + (item.status === "requested" ? '<button type="button" class="btn btn-outline btn-sm" data-return="' + item.id + '" data-return-action="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-return="' + item.id + '" data-return-action="rejected">Decline</button>' : "") + "</div></td></tr>";
-          }).join("") + "</tbody></table></div>" : '<div class="empty-mini">No return requests.</div>') + "</div>";
-    }
-
-    if (id === "storefront") {
-      var storefrontProfile = storeProfile();
-      var storeItems = catalog();
-      return '<div class="panel"><div class="panel-head"><div><h2>' + esc(storefrontProfile.name) + '</h2><p>' + esc(storefrontProfile.tagline || "Your independent store") + '</p></div><a class="btn btn-outline btn-sm" href="sellers.html">Seller directory</a></div>' +
-        (storeItems.length
-          ? '<div class="product-grid" style="margin-top:.6rem">' + storeItems.map(D.productCard).join("") + "</div>"
-          : '<div class="empty-mini">No products in your store yet. <a class="link-inline" href="#source">Buy inventory</a> to add some.</div>') +
-        '<p class="small muted" style="margin-top:.6rem">These are the products you own and can list. The public shop pages show the shared catalogue in this static preview.</p></div>';
-    }
-
-    if (id === "settings") {
-      var store = storeProfile();
-      return '<div class="panel"><div class="panel-head"><h2>Store settings</h2><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">View storefront</a></div>' +
-        '<form id="store-form" class="form-grid">' +
-          '<div class="field"><label class="label" for="store-name">Store name</label><input class="input" id="store-name" value="' + esc(store.name) + '" maxlength="90"></div>' +
-          '<div class="field"><label class="label" for="store-tagline">Tagline</label><input class="input" id="store-tagline" value="' + esc(store.tagline) + '" maxlength="140"></div>' +
-          '<div class="field full"><label class="label" for="store-description">About your store</label><textarea class="textarea" id="store-description" rows="4" maxlength="2000">' + esc(store.description) + "</textarea></div>" +
-          '<div class="field"><label class="label" for="store-support">Support email</label><input class="input" id="store-support" type="email" value="' + esc(store.supportEmail) + '"></div>' +
-          '<div class="field"><label class="label" for="store-payout">Payout email</label><input class="input" id="store-payout" type="email" value="' + esc(store.payoutEmail) + '"></div>' +
-          '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save store settings</button></div>' +
-        "</form></div>" + notice("Store settings are saved for this browser.", "");
-    }
-
-    if (id === "coupons") {
-      var coupons = read(COUPON_KEY, [
-        { id: 1, code: "TECH5", description: "$5 off electronics over $50", type: "fixed", value: 500, min: 5000, active: true },
-        { id: 2, code: "NOVA10", description: "10% off your next Nova order", type: "percent", value: 10, min: 3000, active: false }
-      ]);
-      return '<div class="panel"><div class="panel-head"><h2>Your coupons</h2></div>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Offer</th><th>Minimum</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-        coupons.map(function (coupon) {
-          return "<tr><td><span class=\"cell-main\" style=\"font-family:monospace\">" + esc(coupon.code) + "</span></td><td>" + esc(coupon.description) + "</td><td>" + money(coupon.min) + "</td><td>" + badge(coupon.active ? "active" : "paused", coupon.active ? "badge-green" : "badge-yellow") + "</td>" +
-            '<td><button type="button" class="btn btn-ghost btn-sm" data-toggle-coupon="' + coupon.id + '">' + (coupon.active ? "Pause" : "Activate") + "</button></td></tr>";
-        }).join("") + "</tbody></table></div>" +
-        '<form id="coupon-form" class="form-grid" style="margin-top:.7rem"><div class="field"><label class="label" for="coupon-code">Code</label><input class="input" id="coupon-code" maxlength="24" placeholder="NEWYEAR15"></div>' +
-        '<div class="field"><label class="label" for="coupon-percent">Percent off</label><input class="input" id="coupon-percent" inputmode="numeric" value="10"></div>' +
-        '<div class="field"><label class="label" for="coupon-min">Minimum spend (USD)</label><input class="input" id="coupon-min" inputmode="decimal" value="30"></div>' +
-        '<div class="field" style="justify-content:flex-end"><button class="btn btn-dark btn-sm" type="submit">Create coupon</button></div></form></div>';
-    }
-
-    if (id === "analytics") {
-      var aOrders = sellerOrders();
-      var nowMs = Date.now();
-      var dayMs = 24 * 60 * 60 * 1000;
-      function withinDays(order, days) {
-        var t = new Date(order.date || 0).getTime();
-        return !isNaN(t) && (nowMs - t) <= days * dayMs;
-      }
-      function sumRevenue(list) {
-        return list.filter(function (o) { return orderStatus(o) === "delivered"; })
-          .reduce(function (sum, o) { return sum + sellerNet(sellerOrderTotal(o)); }, 0);
-      }
-      function sumGross(list) {
-        return list.reduce(function (sum, o) { return sum + sellerOrderTotal(o); }, 0);
-      }
-      function unitsSold(list) {
-        return list.filter(function (o) { return orderStatus(o) === "delivered"; })
-          .reduce(function (sum, o) { return sum + sellerUnits(o); }, 0);
-      }
-      var weekOrders = aOrders.filter(function (o) { return withinDays(o, 7); });
-      var monthOrders = aOrders.filter(function (o) { return withinDays(o, 30); });
-      var deliveredAll = aOrders.filter(function (o) { return orderStatus(o) === "delivered"; });
-      var spend = spending();
-      var investTotal = spend.reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
-      var statsA = earnings();
-      var rows = [
-        { label: "Last 7 days", orders: weekOrders.length, delivered: weekOrders.filter(function (o) { return orderStatus(o) === "delivered"; }).length, units: unitsSold(weekOrders), revenue: sumRevenue(weekOrders), gross: sumGross(weekOrders) },
-        { label: "Last 30 days", orders: monthOrders.length, delivered: monthOrders.filter(function (o) { return orderStatus(o) === "delivered"; }).length, units: unitsSold(monthOrders), revenue: sumRevenue(monthOrders), gross: sumGross(monthOrders) },
-        { label: "All time", orders: aOrders.length, delivered: deliveredAll.length, units: unitsSold(aOrders), revenue: sumRevenue(aOrders), gross: sumGross(aOrders) }
-      ];
-      return '<div class="stat-grid">' +
-        [["Weekly revenue (net)", money(sumRevenue(weekOrders)), "chart"], ["Monthly revenue (net)", money(sumRevenue(monthOrders)), "chart"], ["Weekly orders", weekOrders.length, "package"], ["Monthly orders", monthOrders.length, "package"], ["Total investment", money(investTotal), "tag"], ["Available balance", money(statsA.available), "wallet"]].map(function (stat) {
-          return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
-        }).join("") +
-      "</div>" +
-      '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Sales performance</h2><p>Weekly, monthly and all-time performance for your store.</p></div></div>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Period</th><th>Orders</th><th>Delivered</th><th>Units sold</th><th>Gross sales</th><th>Revenue (net)</th></tr></thead><tbody>' +
-          rows.map(function (row) {
-            return "<tr><td><span class=\"cell-main\">" + row.label + "</span></td><td>" + row.orders + "</td><td>" + row.delivered + "</td><td>" + row.units + "</td><td>" + money(row.gross) + "</td><td style=\"font-weight:700\">" + money(row.revenue) + "</td></tr>";
-          }).join("") +
-        "</tbody></table></div>" +
-      "</div>" +
-      '<div class="panel"><div class="panel-head"><div><h2>Investment & balance</h2><p>How much you invested and what you earned back.</p></div></div>' +
-        '<div class="stat-grid">' +
-          [["Invested in stock", money(investTotal), "tag"], ["Stock purchases", spend.length, "box"], ["Sales revenue (net)", money(statsA.net), "chart"], ["Crypto deposits (approved)", money(statsA.deposits), "wallet"], ["Pending clearance", money(statsA.pending), "clock"], ["Withdrawn / paid out", money(statsA.withdrawn), "check-circle"]].map(function (stat) {
-            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
-          }).join("") +
-        "</div>" +
-        '<p class="small muted" style="margin-top:.6rem">Net revenue is your share after seller commission and company commission on delivered orders. Investment is the total spent buying inventory from Source products.</p>' +
-      "</div>";
-    }
-
-    if (id === "support") {
-      return '<div class="panel"><div class="panel-head"><h2>Seller support</h2></div><div class="mini-grid">' +
-        '<a class="mini-card" href="support.html"><h3>' + icon("help", 14) + ' Contact support</h3><p>Open a ticket about orders, payouts or listings.</p></a>' +
-        '<a class="mini-card" href="faq.html"><h3>' + icon("info", 14) + ' Help centre</h3><p>Answers about fees, shipping and returns.</p></a>' +
-        '<a class="mini-card" href="seller-agreement.html"><h3>' + icon("file", 14) + ' Seller agreement</h3><p>The rules that apply to your store.</p></a>' +
-        '<a class="mini-card" href="return-refund-policy.html"><h3>' + icon("refresh", 14) + ' Return policy</h3><p>What customers expect from you.</p></a>' +
-      "</div></div>";
-    }
-
-    if (id === "notifications") {
-      return '<div class="panel"><div class="panel-head"><h2>Seller notifications</h2><a class="btn btn-outline btn-sm" href="notifications.html">Open notifications</a></div>' +
-        ["New order received", "Low stock: AirBeat ANC Headphones", "Payout requested", "Customer message from Jordan Blake"].map(function (text, index) {
-          return '<p class="small" style="display:flex;gap:.5rem;padding:.35rem 0;border-bottom:1px solid #f2ecdf"><span class="notif-icon">' + icon(index === 1 ? "alert" : index === 3 ? "message" : "bell", 13) + "</span><span>" + text + '</span><span class="muted" style="margin-left:auto">' + (index + 1) + "d ago</span></p>";
-        }).join("") + "</div>";
-    }
-
-    return '<div class="empty-mini">Section not available.</div>';
-  }
-
-  var currentPanelId = "overview";
-  function renderPanel(id) {
-    currentPanelId = id;
-    var mount = $("#seller-panel");
-    if (!mount) return;
-    mount.innerHTML = panel(id);
-    $$("[data-seller-panel]").forEach(function (link) {
-      if (link.dataset.sellerPanel === id) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
-    });
-    wire(id);
-    D.reveal(mount);
-  }
-
-  function wire(id) {
-
-    if (id === "products") {
-      var form = $("#product-form");
-      function openForm(product) {
-        form.hidden = false;
-        $("#product-id").value = product ? product.id : "";
-        $("#product-name").value = product ? product.name : "";
-        $("#product-price").value = product ? (product.price / 100).toFixed(2) : "";
-        $("#product-stock").value = product ? product.stock : "10";
-        $("#product-category").value = product && product.category ? product.category : D.CATEGORIES[0].name;
-      }
-      $("#product-cancel").addEventListener("click", function () { form.hidden = true; });
-      form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var name = $("#product-name").value.trim();
-        var price = Math.round(Number($("#product-price").value) * 100);
-        var stock = Math.max(0, Math.round(Number($("#product-stock").value)));
-        if (name.length < 3) return toast("Use a name of at least 3 characters.");
-        if (!(price > 0)) return toast("Enter a price above zero.");
-        var list = catalog();
-        var editId = Number($("#product-id").value);
-        if (!editId) return toast("Choose a product to edit.");
-        list = list.map(function (product) {
-          return product.id === editId ? Object.assign({}, product, { name: name, price: price, stock: stock, category: $("#product-category").value }) : product;
-        });
-        toast("Product updated.");
-        saveCatalog(list);
-        renderPanel("products");
-      });
-      $$("[data-edit-product]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          openForm(catalog().find(function (product) { return product.id === Number(button.dataset.editProduct); }));
-        });
-      });
-      $$("[data-remove-product]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          if (!window.confirm("Remove this product from your catalogue?")) return;
-          saveCatalog(catalog().filter(function (product) { return product.id !== Number(button.dataset.removeProduct); }));
-          toast("Product removed.");
-          renderPanel("products");
-        });
-      });
-    }
-
-    if (id === "source") {
-      $$("[data-buy-stock]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          var productId = Number(button.dataset.buyStock);
-          var product = PRODUCTS.find(function (item) { return item.id === productId; });
-          if (!product) return;
-          var cost = resaleCost(product.price);
-          if (earnings().available < cost) return toast("Not enough funds. Add funds in Funds & deposits.");
-          var spend = spending();
-          spend.unshift({ id: Date.now(), productId: productId, name: product.name, cost: cost, date: new Date().toISOString().slice(0, 10) });
-          write(SPEND_KEY, spend);
-          var list = catalog();
-          var owned = list.find(function (item) { return item.id === productId; });
-          if (owned) {
-            list = list.map(function (item) { return item.id === productId ? Object.assign({}, item, { stock: item.stock + 1 }) : item; });
-          } else {
-            list.unshift(Object.assign({}, product, { stock: 1, sellerCost: cost }));
-          }
-          saveCatalog(list);
-          toast(product.name + " bought at " + fees().resaleDiscount + "% off retail. It is ready to list.");
-          renderPanel("source");
-        });
-      });
-    }
-
-    if (id === "inventory") {
-      $$("[data-restock]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          saveCatalog(catalog().map(function (product) {
-            return product.id === Number(button.dataset.restock) ? Object.assign({}, product, { stock: product.stock + 10 }) : product;
-          }));
-          toast("Stock increased by 10.");
-          renderPanel("inventory");
-        });
-      });
-    }
-
-    if (id === "earnings") {
-      var cryptoNetworkList = cryptoNetworks();
-      var cryptoPriceInfo = null;
-      var networkSelect = $("#crypto-network");
-      var cryptoAmountInput = $("#crypto-amount");
-      var usdtBox = $("#crypto-usdt-value");
-      var rateNote = $("#crypto-rate-note");
-      var symbolLabel = $("#crypto-coin-symbol");
-      var boxLabel = $("#crypto-usdt-label");
-      var coinToggleWrap = $("#crypto-coin-toggle-wrap");
-      var toggleLabel = $("#crypto-coin-toggle-label");
-      var modeChips = $$("[data-crypto-mode]");
-      var currentNetwork = function () {
-        var name = networkSelect ? networkSelect.value : "";
-        return cryptoNetworkList.filter(function (item) { return item.name === name; })[0] || null;
-      };
-      var refreshCryptoPreview = function () {
-        var network = currentNetwork();
-        var primary = networkCoin(network);
-        var ethUsdt = networkHasEthUsdt(network);
-        var hasToggle = networkHasToggle(network);
-        var usdtMode = cryptoInputMode === "usdt" && hasToggle;
-        var typingUsdt = usdtMode && !ethUsdt;
-        if (coinToggleWrap) coinToggleWrap.hidden = !hasToggle;
-        if (toggleLabel) toggleLabel.textContent = ethUsdt ? "Coin on Ethereum" : "Type amount in";
-        modeChips.forEach(function (button) {
-          var isUsdtChip = button.dataset.cryptoMode === "usdt";
-          button.textContent = isUsdtChip ? (ethUsdt ? "USDT (ERC-20)" : "USDT") : (primary ? primary.symbol : "Coin");
-          button.setAttribute("aria-pressed", (isUsdtChip ? usdtMode : !usdtMode) ? "true" : "false");
-        });
-        var coin = coinForNetwork(network, cryptoInputMode);
-        if (symbolLabel) symbolLabel.textContent = typingUsdt ? "USDT" : (coin ? coin.symbol : "coin");
-        if (boxLabel) boxLabel.textContent = typingUsdt ? "You send (" + (coin ? coin.symbol : "coin") + ")" : "You receive (USDT)";
-        if (cryptoAmountInput) cryptoAmountInput.placeholder = typingUsdt ? "0.00 USDT" : (coin ? "0.00 " + coin.symbol : "0.00");
-        if (!coin) {
-          if (usdtBox) usdtBox.value = "—";
-          if (rateNote) rateNote.textContent = "Live pricing isn't available for this network yet. Choose BTC, ETH, USDT or SOL.";
-          return;
-        }
-        if (!cryptoPriceInfo) {
-          if (usdtBox) usdtBox.value = "…";
-          if (rateNote) rateNote.textContent = "Fetching live " + coin.symbol + " price…";
-          return;
-        }
-        var price = cryptoPriceInfo.prices[coin.id];
-        if (!(price > 0)) {
-          if (usdtBox) usdtBox.value = "—";
-          if (rateNote) rateNote.textContent = "Live " + coin.symbol + " price is unavailable right now. Try again in a moment.";
-          return;
-        }
-        var typed = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
-        if (typingUsdt) {
-          var coinEquiv = typed > 0 ? typed / price : 0;
-          if (usdtBox) usdtBox.value = typed > 0 ? coinAmountLabel(Number(coinEquiv.toFixed(8))) + " " + coin.symbol : "0 " + coin.symbol;
-        } else {
-          var usdtCents = typed > 0 ? Math.round(typed * price * 100) : 0;
-          if (usdtBox) usdtBox.value = usdtCents > 0 ? fmtNumber(usdtCents / 100, 2) + " USDT" : "0.00 USDT";
-        }
-        var time = "";
-        try { time = new Date(cryptoPriceInfo.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (error) { time = ""; }
-        var label = cryptoPriceInfo.source === "live" ? "Live rate" : cryptoPriceInfo.source === "cache" ? "Recent rate" : "Offline estimate";
-        var digits = price < 10 ? 4 : 2;
-        var rateText = coin.id === "tether"
-          ? "1 USDT ≈ 1.00 USDT (stablecoin)"
-          : "1 " + coin.symbol + " = " + fmtNumber(price, digits) + " USDT";
-        if (rateNote) {
-          rateNote.textContent = label + " (" + (cryptoPriceInfo.provider || "market") + (time ? ", " + time : "") + "): " + rateText +
-            (cryptoPriceInfo.source === "live" ? " · the USDT value is locked in at this rate when you submit." : " · the live rate is fetched again when you submit.");
-        }
-      };
-      if (networkSelect) networkSelect.addEventListener("change", function () {
-        var network = currentNetwork();
-        $("#crypto-address").value = network ? network.address : "";
-        refreshCryptoPreview();
-      });
-      modeChips.forEach(function (button) {
-        button.addEventListener("click", function () {
-          cryptoInputMode = button.dataset.cryptoMode === "usdt" ? "usdt" : "coin";
-          refreshCryptoPreview();
-        });
-      });
-      if (cryptoAmountInput) cryptoAmountInput.addEventListener("input", refreshCryptoPreview);
-      refreshCryptoPreview();
-      getPrices(false).then(function (info) {
-        cryptoPriceInfo = info;
-        refreshCryptoPreview();
-      });
-      var copyAddress = $("#crypto-copy");
-      if (copyAddress) copyAddress.addEventListener("click", function () {
-        var value = $("#crypto-address").value;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(value).then(function () { toast("Address copied."); }, function () { toast(value); });
-        } else { toast(value); }
-      });
-      var cryptoProofInput = $("#crypto-proof");
-      var cryptoProofPreview = $("#crypto-proof-preview");
-      var cryptoProofCard = document.querySelector('[data-upload-card="crypto-proof"]');
-      if (cryptoProofInput && cryptoProofPreview) {
-        var resetCryptoProof = function (silent) {
-          cryptoProofPreview.innerHTML = "";
-          if (cryptoProofCard) {
-            cryptoProofCard.classList.remove("has-file");
-            var hint = cryptoProofCard.querySelector(".upload-hint");
-            var thumb = cryptoProofCard.querySelector(".upload-thumb");
-            if (thumb) thumb.removeAttribute("src");
-            if (hint) hint.textContent = "Upload a screenshot or photo of your deposit. The company will review it before approval.";
-          }
-          if (!silent) cryptoProofInput.value = "";
-        };
-        var applyCryptoProof = function (files) {
-          cryptoProofPreview.innerHTML = "";
-          var list = Array.prototype.slice.call(files || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); }).slice(0, 4);
-          if (!list.length) return resetCryptoProof(false);
-          list.forEach(function (file, index) {
-            var url = URL.createObjectURL(file);
-            if (index === 0 && cryptoProofCard) {
-              var thumb = cryptoProofCard.querySelector(".upload-thumb");
-              var hint = cryptoProofCard.querySelector(".upload-hint");
-              if (thumb) thumb.src = url;
-              if (hint) hint.textContent = file.name + (list.length > 1 ? " +" + (list.length - 1) + " more" : "");
-              cryptoProofCard.classList.add("has-file");
-            }
-            var img = document.createElement("img");
-            img.src = url;
-            img.alt = "Deposit proof preview";
-            img.style.width = "72px";
-            img.style.height = "72px";
-            img.style.objectFit = "cover";
-            img.style.borderRadius = "8px";
-            img.style.border = "1px solid #e5ddd0";
-            cryptoProofPreview.appendChild(img);
-          });
-        };
-        cryptoProofInput.addEventListener("change", function () { applyCryptoProof(cryptoProofInput.files); });
-        if (cryptoProofCard) {
-          var removeBtn = cryptoProofCard.querySelector('[data-upload-remove="crypto-proof"]');
-          if (removeBtn) removeBtn.addEventListener("click", function () { resetCryptoProof(false); cryptoProofInput.focus(); });
-          ["dragenter", "dragover"].forEach(function (type) {
-            cryptoProofCard.addEventListener(type, function (event) { event.preventDefault(); cryptoProofCard.classList.add("is-dragging"); });
-          });
-          cryptoProofCard.addEventListener("dragleave", function (event) {
-            if (event.relatedTarget && cryptoProofCard.contains(event.relatedTarget)) return;
-            cryptoProofCard.classList.remove("is-dragging");
-          });
-          cryptoProofCard.addEventListener("drop", function (event) {
-            event.preventDefault();
-            cryptoProofCard.classList.remove("is-dragging");
-            var files = event.dataTransfer && event.dataTransfer.files;
-            if (!files || !files.length) return;
-            try {
-              var transfer = new DataTransfer();
-              Array.prototype.slice.call(files).slice(0, 4).forEach(function (file) { transfer.items.add(file); });
-              cryptoProofInput.files = transfer.files;
-            } catch (e) { /* fallback: preview only; submit will read from input if available */ }
-            applyCryptoProof(cryptoProofInput.files && cryptoProofInput.files.length ? cryptoProofInput.files : files);
-          });
-        }
-      }
-      var cryptoForm = $("#crypto-form");
-      if (cryptoForm) cryptoForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var selectedNetwork = currentNetwork();
-        if (!selectedNetwork) return toast("Choose a deposit network.");
-        var typingUsdt = cryptoInputMode === "usdt" && networkHasToggle(selectedNetwork) && !networkHasEthUsdt(selectedNetwork);
-        var coin = coinForNetwork(selectedNetwork, cryptoInputMode);
-        if (!coin) return toast("Live pricing isn't available for this network. Choose BTC, ETH, USDT or SOL.");
-        var typedAmount = Number(String(cryptoAmountInput ? cryptoAmountInput.value : "").replace(/,/g, ""));
-        if (!(typedAmount > 0)) return toast(typingUsdt ? "Enter the USDT amount you want to deposit." : "Enter the amount of " + coin.symbol + " you deposited.");
-        var proofInput = $("#crypto-proof");
-        var proofFiles = Array.prototype.slice.call((proofInput && proofInput.files) || []).filter(function (file) { return /^image\//.test(file.type || "") || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif)$/i.test(String(file.name || "")); });
-        if (!proofFiles.length) return toast("Attach a proof of deposit picture before submitting.");
-        var submitBtn = $("#crypto-submit");
-        var resetBtn = function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit deposit request"; } };
-        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Reading proof…"; }
-        readProofFiles(proofInput).then(function (proofImages) {
-          if (!proofImages.length) {
-            resetBtn();
-            return toast("Could not read the proof image. Please try another picture.");
-          }
-          if (submitBtn) submitBtn.textContent = "Fetching live rate…";
-          return getPrices(true).then(function (info) {
-            cryptoPriceInfo = info;
-            var price = info.prices[coin.id];
-            if (!(price > 0)) {
-              resetBtn();
-              refreshCryptoPreview();
-              return toast("Live " + coin.symbol + " price is unavailable right now. Please try again.");
-            }
-            var coinAmount, usdtCents;
-            if (typingUsdt) {
-              usdtCents = Math.round(typedAmount * 100);
-              coinAmount = Number((usdtCents / 100 / price).toFixed(8));
-              if (!(usdtCents > 0) || !(coinAmount > 0)) {
-                resetBtn();
-                return toast("That amount is too small to convert to USDT.");
-              }
-            } else {
-              coinAmount = typedAmount;
-              usdtCents = Math.round(coinAmount * price * 100);
-              if (!(usdtCents > 0)) {
-                resetBtn();
-                return toast("That amount is too small to convert to USDT.");
-              }
-            }
-            var requestList = read(DEPOSIT_REQUESTS_KEY, []);
-            requestList.unshift({
-              id: Date.now(), email: sellerEmail(), name: (D.currentUser() || {}).name || "Seller",
-              network: selectedNetwork.name, address: selectedNetwork.address,
-              coin: coin.symbol, coinAmount: coinAmount, coinPrice: price, amount: usdtCents,
-              inputCurrency: typingUsdt ? "USDT" : coin.symbol,
-              priceSource: info.source, priceProvider: info.provider, priceAt: info.at,
-              proofImages: proofImages,
-              status: "pending", date: new Date().toISOString()
-            });
-            write(DEPOSIT_REQUESTS_KEY, requestList);
-            toast(typingUsdt
-              ? usdt(usdtCents) + " = " + coinAmountLabel(coinAmount) + " " + coin.symbol + " to send at the live rate. Credited after company approval."
-              : coin.id === "tether"
-                ? coinAmountLabel(coinAmount) + " USDT deposited. " + usdt(usdtCents) + " will be credited after company approval."
-                : coinAmountLabel(coinAmount) + " " + coin.symbol + " = " + usdt(usdtCents) + " at the live rate. Credited after company approval.");
-            renderPanel("earnings");
-          });
-        }).catch(function () {
-          resetBtn();
-          toast("Could not read the proof image. Please try again.");
-        });
-      });
-    }
-
-    if (id === "earnings" || id === "withdraw") {
-      var payoutForm = $("#payout-form");
-      if (payoutForm) {
-        var setWithdrawTab = function (next) {
-          withdrawTab = next === "crypto" ? "crypto" : "bank";
-          $$("[data-withdraw-tab]", payoutForm).forEach(function (tab) {
-            tab.setAttribute("aria-pressed", tab.dataset.withdrawTab === withdrawTab ? "true" : "false");
-          });
-          $$("[data-withdraw-pane]", payoutForm).forEach(function (pane) {
-            pane.hidden = pane.dataset.withdrawPane !== withdrawTab;
-          });
-        };
-        $$("[data-withdraw-tab]", payoutForm).forEach(function (tab) {
-          tab.addEventListener("click", function () {
-            setWithdrawTab(tab.dataset.withdrawTab);
-            var focusTarget = withdrawTab === "crypto" ? $("#payout-network") : $("#payout-method");
-            if (focusTarget && !focusTarget.disabled) focusTarget.focus();
-          });
-        });
-        payoutForm.addEventListener("submit", function (event) {
-          event.preventDefault();
-          // block withdrawals while a loan is active (pending/approved/disbursed)
-          var activeLoan = read(LOANS_KEY, []).find(function (loan) {
-            return String(loan.email || "").toLowerCase() === sellerEmail() && ["pending", "approved", "disbursed"].indexOf(loan.status) !== -1;
-          });
-          if (activeLoan) return toast("Withdrawals are not possible until your loan is cleared.");
-          var amount = Math.round(Number($("#payout-amount").value) * 100);
-          if (!(amount > 0)) return toast("Enter a withdrawal amount above zero.");
-          if (amount < 1000) return toast("The minimum withdrawal is $10.");
-          if (amount > earnings().available) return toast("That's more than your available balance.");
-          var list = payouts();
-          var request = { id: Date.now(), amount: amount, status: "requested", date: new Date().toISOString().slice(0, 10), note: $("#payout-note").value.trim() };
-          if (withdrawTab === "crypto") {
-            var netSelect = $("#payout-network");
-            var network = cryptoNetworks().find(function (item) { return item.name === (netSelect ? netSelect.value : ""); });
-            if (!network) return toast("Choose a crypto network for your withdrawal.");
-            var address = $("#payout-address").value.trim();
-            if (address.length < 8) return toast("Enter your wallet address so the company can send the funds.");
-            request.method = "crypto";
-            request.network = network.name;
-            request.address = address;
-          } else {
-            request.method = $("#payout-method").value;
-          }
-          var localList = read(PAYOUT_KEY, null) || list.slice();
-          localList.unshift(request);
-          write(PAYOUT_KEY, localList);
-          var globalPayouts = read("dollarama-preview-all-payouts", []);
-          globalPayouts.unshift({
-            id: request.id, store: storeProfile().name, seller: storeProfile().name, email: sellerEmail(), amount: amount, status: "requested",
-            method: request.method, network: request.network || "", address: request.address || "", date: request.date, note: request.note
-          });
-          write("dollarama-preview-all-payouts", globalPayouts);
-          toast(withdrawTab === "crypto" ? "Crypto withdrawal requested. The company can see it in Seller payouts." : "Withdrawal requested. The company can see it in Seller payouts.");
-          renderPanel(id);
-        });
-      }
-    }
-
-    if (id === "messages") {
-      var messageForm = $("#seller-message-form");
-      var messageInput = $("#seller-message-input");
-      var messageAttachment = $("#seller-message-attachment");
-      var messageAttachmentName = $("#seller-message-attachment-name");
-      if (messageAttachment && messageAttachmentName) {
-        messageAttachment.addEventListener("change", function () {
-          var file = messageAttachment.files && messageAttachment.files[0];
-          if (file) {
-            messageAttachmentName.textContent = "Attachment: " + file.name;
-            messageAttachmentName.style.display = "block";
-          } else {
-            messageAttachmentName.textContent = "";
-            messageAttachmentName.style.display = "none";
-          }
-        });
-      }
-      if (messageInput) messageInput.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" && !event.shiftKey) {
-          event.preventDefault();
-          if (messageForm) messageForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-        }
-      });
-      if (messageForm) messageForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var text = $("#seller-message-input").value.trim();
-        var hasAttachment = messageAttachment && messageAttachment.files && messageAttachment.files.length;
-        if (text.length < 2 && !hasAttachment) return toast("Write a message or attach a file.");
-        var sendMessage = function (attachment, attachmentName) {
-          var thread = read(MESSAGE_KEY, []);
-          thread.push({ role: "seller", body: text, attachment: attachment || "", attachmentName: attachmentName || "", date: new Date().toISOString() });
-          write(MESSAGE_KEY, thread);
-          toast("Reply saved in this browser.");
-          renderPanel("messages");
-        };
-        if (hasAttachment) {
-          readProofFiles(messageAttachment).then(function (images) {
-            var file = messageAttachment.files[0];
-            sendMessage(images[0] || "", file ? file.name : "Attachment");
-          }).catch(function () {
-            sendMessage("", "");
-          });
-        } else {
-          sendMessage("", "");
-        }
-      });
+        '</form></div></div>';
     }
 
     if (id === "returns") {

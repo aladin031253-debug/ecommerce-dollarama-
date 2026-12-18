@@ -10,8 +10,8 @@
 --                                  returns, reviews, deposits, loans, tickets,
 --                                  live chat, messages, balances, seller
 --                                  catalog/coupons/spending, carts, profiles…)
---   * Row level security + grants for the anon/authenticated API roles (demo
---     policies are public; tighten them before a real production launch)
+--   * Row level security + grants for the anon/authenticated API roles (open
+--     policies for this static-site setup; tighten them before a real production launch)
 --   * updated_at triggers
 --   * Realtime publication for every table (instant admin updates)
 --
@@ -66,14 +66,18 @@ drop policy if exists "demo read kv_store" on public.kv_store;
 drop policy if exists "demo insert kv_store" on public.kv_store;
 drop policy if exists "demo update kv_store" on public.kv_store;
 drop policy if exists "demo delete kv_store" on public.kv_store;
+drop policy if exists "public read kv_store" on public.kv_store;
+drop policy if exists "public insert kv_store" on public.kv_store;
+drop policy if exists "public update kv_store" on public.kv_store;
+drop policy if exists "public delete kv_store" on public.kv_store;
 
-create policy "demo read kv_store" on public.kv_store
+create policy "public read kv_store" on public.kv_store
 for select to anon, authenticated using (true);
-create policy "demo insert kv_store" on public.kv_store
+create policy "public insert kv_store" on public.kv_store
 for insert to anon, authenticated with check (true);
-create policy "demo update kv_store" on public.kv_store
+create policy "public update kv_store" on public.kv_store
 for update to anon, authenticated using (true) with check (true);
-create policy "demo delete kv_store" on public.kv_store
+create policy "public delete kv_store" on public.kv_store
 for delete to anon, authenticated using (true);
 
 do $$
@@ -668,18 +672,23 @@ begin
     -- API grants for the anon/public key (used by the static site)
     execute format('grant select, insert, update, delete on table public.%I to anon, authenticated', t);
 
-    -- Row level security with permissive DEMO policies.
-    -- NOTE: these are intentionally open so the static demo works without
-    -- Supabase Auth. Tighten them before handling real customer data.
+    -- Row level security with open policies.
+    -- NOTE: these are intentionally open because this static site uses the
+    -- anon key without Supabase Auth. Tighten them before handling sensitive
+    -- production data.
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "demo read" on public.%I', t);
     execute format('drop policy if exists "demo insert" on public.%I', t);
     execute format('drop policy if exists "demo update" on public.%I', t);
     execute format('drop policy if exists "demo delete" on public.%I', t);
-    execute format('create policy "demo read" on public.%I for select to anon, authenticated using (true)', t);
-    execute format('create policy "demo insert" on public.%I for insert to anon, authenticated with check (true)', t);
-    execute format('create policy "demo update" on public.%I for update to anon, authenticated using (true) with check (true)', t);
-    execute format('create policy "demo delete" on public.%I for delete to anon, authenticated using (true)', t);
+    execute format('drop policy if exists "public read" on public.%I', t);
+    execute format('drop policy if exists "public insert" on public.%I', t);
+    execute format('drop policy if exists "public update" on public.%I', t);
+    execute format('drop policy if exists "public delete" on public.%I', t);
+    execute format('create policy "public read" on public.%I for select to anon, authenticated using (true)', t);
+    execute format('create policy "public insert" on public.%I for insert to anon, authenticated with check (true)', t);
+    execute format('create policy "public update" on public.%I for update to anon, authenticated using (true) with check (true)', t);
+    execute format('create policy "public delete" on public.%I for delete to anon, authenticated using (true)', t);
 
     -- Keep updated_at fresh on every update (used by diagnostics).
     execute format('drop trigger if exists trg_touch_updated_at on public.%I', t);
@@ -712,8 +721,9 @@ notify pgrst, 'reload schema';
 -- 3) Policies exist:
 --    select tablename, policyname from pg_policies where schemaname = 'public' order by tablename;
 --
--- NOTE ON DEMO SECURITY: RLS policies allow anyone with the public anon key to
--- read/write every row. That matches the previous kv_store setup and is only
--- suitable for a demo. For production, enable Supabase Auth and replace the
--- "demo *" policies with owner/admin checks (e.g. auth.jwt() ->> 'email').
+-- NOTE ON SECURITY: RLS policies allow anyone with the public anon key to
+-- read and write every row. That's convenient and matches this static site,
+-- but it is not suitable for sensitive production data. For production, enable
+-- Supabase Auth and replace the "public *" policies with owner/admin checks
+-- (e.g. auth.jwt() ->> 'email').
 -- ============================================================================

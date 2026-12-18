@@ -1,4 +1,4 @@
-/* DOLLARAMA static preview core. All state lives in this browser (localStorage). */
+/* DOLLARAMA storefront core. State is cached in this browser (localStorage) and synced to Supabase. */
 (function () {
   "use strict";
 
@@ -19,7 +19,7 @@
   var REVIEWS_KEY = "dollarama-preview-reviews";
 
   /* Keys that belong to one signed-in account. The registry of accounts and the
-     admin preview state stay global; everything else is namespaced by email so a
+     admin state stay global; everything else is namespaced by email so a
      newly created account starts with no history. */
   var SCOPED_KEYS = [
     CART_KEY, WISH_KEY, COUPON_KEY, CURRENCY_KEY, COUNTRY_KEY, NOTIF_KEY, VIEWED_KEY, RECENT_KEY, REVIEWS_KEY,
@@ -107,11 +107,6 @@
     var override = read("dollarama-preview-role-overrides", {})[key];
     if (override) return override;
     if (key === String((SITE.ownerEmail || "")).toLowerCase()) return "admin";
-    if (key === "seller@dollarama.com") return "seller";
-    var sample = (window.SAMPLE_USERS || []).find(function (account) {
-      return String(account.email).toLowerCase() === key;
-    });
-    if (sample && sample.role) return sample.role;
     var application = read("dollarama-preview-seller-application", null);
     if (application && application.status === "approved" && String(application.email).toLowerCase() === key) return "seller";
     var account = read("dollarama-preview-registered-users", []).find(function (entry) {
@@ -158,13 +153,13 @@
   var cart = normalizeCart(read(CART_KEY, {}));
   var wishlist = new Set(read(WISH_KEY, []));
   var coupon = read(COUPON_KEY, null);
-  var notifications = read(NOTIF_KEY, isNewAccount() ? [] : (window.DEMO_NOTIFICATIONS || []));
+  var notifications = read(NOTIF_KEY, []);
 
   function reloadScopedState() {
     cart = normalizeCart(read(CART_KEY, {}));
     wishlist = new Set(read(WISH_KEY, []));
     coupon = read(COUPON_KEY, null);
-    notifications = read(NOTIF_KEY, isNewAccount() ? [] : (window.DEMO_NOTIFICATIONS || []));
+    notifications = read(NOTIF_KEY, []);
   }
 
   function productIdFromKey(key) { return Number(String(key).split("|")[0]); }
@@ -402,7 +397,183 @@
     nodes.forEach(function (node) { observer.observe(node); });
   }
 
-  /* ── user session (browser-only preview) ─────────── */
+  /* ── accounts & passwords ─────────────────────────
+     Accounts live in the shared "dollarama-preview-registered-users" registry
+     (synced to the app_users table). Passwords are never stored in plain text:
+     each account keeps a salted PBKDF2-SHA256 hash (falling back to an
+     iterated hash only when Web Crypto is unavailable). */
+  var REGISTRY_KEY = "dollarama-preview-registered-users";
+  var PASSWORD_SCHEME = "pbkdf2-sha256";
+  var PASSWORD_ITERATIONS = 120000;
+  var FALLBACK_ITERATIONS = 2000;
+
+  function bytesToHex(bytes) {
+    var out = "";
+    for (var i = 0; i < bytes.length; i++) out += ("0" + bytes[i].toString(16)).slice(-2);
+    return out;
+  }
+  function randomHex(length) {
+    var bytes = new Uint8Array(Math.ceil(length / 2));
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return bytesToHex(bytes).slice(0, length);
+  }
+  function fallbackDigest(text) {
+    var h1 = 0xdeadbeef ^ text.length, h2 = 0x41c6ce57 ^ text.length;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return ("00000000" + (h2 >>> 0).toString(16)).slice(-8) + ("00000000" + (h1 >>> 0).toString(16)).slice(-8);
+  }
+  function webCryptoAvailable() {
+    return !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.isSecureContext !== false);
+  }
+  async function derivePasswordDigest(password, salt, iterations) {
+    if (webCryptoAvailable()) {
+      try {
+        var enc = new TextEncoder();
+        var material = await window.crypto.subtle.importKey("raw", enc.encode(String(password)), { name: "PBKDF2" }, false, ["deriveBits"]);
+        var bits = await window.crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: iterations, hash: "SHA-256" }, material, 256);
+        return bytesToHex(new Uint8Array(bits));
+      } catch (error) { /* fall back to the JS digest below */ }
+    }
+    var acc = salt + ":" + String(password);
+    for (var i = 0; i < FALLBACK_ITERATIONS; i++) acc = fallbackDigest(acc + ":" + i + ":" + salt);
+    return "fb" + acc;
+  }
+  async function hashPassword(password) {
+    var salt = randomHex(32);
+    if (webCryptoAvailable()) {
+      try {
+        var enc = new TextEncoder();
+        var material = await window.crypto.subtle.importKey("raw", enc.encode(String(password)), { name: "PBKDF2" }, false, ["deriveBits"]);
+        var bits = await window.crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: PASSWORD_ITERATIONS, hash: "SHA-256" }, material, 256);
+        return PASSWORD_SCHEME + "$" + PASSWORD_ITERATIONS + "$" + salt + "$" + bytesToHex(new Uint8Array(bits));
+      } catch (error) { /* fall through */ }
+    }
+    return "fallback$" + FALLBACK_ITERATIONS + "$" + salt + "$" + (await derivePasswordDigest(password, salt, 0));
+  }
+  async function verifyPasswordHash(password, stored) {
+    var parts = String(stored || "").split("$");
+    if (parts.length !== 4) return false;
+    var scheme = parts[0], iterations = Number(parts[1]) || 0, salt = parts[2], expected = parts[3];
+    if (scheme !== PASSWORD_SCHEME && scheme !== "fallback") return false;
+    if (!salt || !expected) return false;
+    var actual = await derivePasswordDigest(password, salt, scheme === "fallback" ? FALLBACK_ITERATIONS : iterations);
+    if (actual.length !== expected.length) return false;
+    var diff = 0;
+    for (var i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+    return diff === 0;
+  }
+  function passwordPolicyProblem(password, email) {
+    var value = String(password || "");
+    if (value.length < 8 || !/[A-Za-z]/.test(value) || !/\d/.test(value)) return "Use at least 8 characters with a letter and a number.";
+    if (email && value.toLowerCase() === String(email).trim().toLowerCase()) return "Your password can't be your email address.";
+    return "";
+  }
+  function accountFor(email) {
+    var key = String(email || "").trim().toLowerCase();
+    if (!key) return null;
+    var registry = read(REGISTRY_KEY, []);
+    if (!Array.isArray(registry)) return null;
+    return registry.find(function (account) { return String((account && account.email) || "").toLowerCase() === key; }) || null;
+  }
+  async function refreshAccountsFromRemote() {
+    try {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) await window.DRM_BACKEND.pullKeys([REGISTRY_KEY]);
+    } catch (error) { /* offline: use the local registry */ }
+  }
+  function newAccountUid(registry) {
+    var used = {};
+    (registry || []).forEach(function (account) { if (account && account.uid) used[String(account.uid)] = true; });
+    var uid;
+    do { uid = String(Math.floor(100000 + Math.random() * 900000)); } while (used[uid]);
+    return uid;
+  }
+  async function createAccount(input) {
+    var name = String((input && input.name) || "").trim();
+    var email = String((input && input.email) || "").trim().toLowerCase();
+    var password = String((input && input.password) || "");
+    var policy = passwordPolicyProblem(password, email);
+    if (policy) return { ok: false, error: policy };
+    await refreshAccountsFromRemote();
+    if (accountFor(email)) return { ok: false, error: "An account with that email already exists. Sign in instead." };
+    var passwordHash = await hashPassword(password);
+    var registry = read(REGISTRY_KEY, []);
+    if (!Array.isArray(registry)) registry = [];
+    var account = {
+      id: Date.now(), uid: newAccountUid(registry), name: name, email: email, role: "customer",
+      status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null,
+      passwordHash: passwordHash
+    };
+    registry.push(account);
+    write(REGISTRY_KEY, registry);
+    return { ok: true, account: account };
+  }
+  async function setAccountPassword(email, password) {
+    var key = String(email || "").trim().toLowerCase();
+    await refreshAccountsFromRemote();
+    var registry = read(REGISTRY_KEY, []);
+    if (!Array.isArray(registry)) registry = [];
+    if (!registry.some(function (account) { return String((account && account.email) || "").toLowerCase() === key; })) return null;
+    var passwordHash = await hashPassword(password);
+    write(REGISTRY_KEY, registry.map(function (account) {
+      if (String((account && account.email) || "").toLowerCase() !== key) return account;
+      return Object.assign({}, account, { passwordHash: passwordHash });
+    }));
+    return passwordHash;
+  }
+  async function verifyAccountPassword(email, password) {
+    var key = String(email || "").trim().toLowerCase();
+    await refreshAccountsFromRemote();
+    var account = accountFor(key);
+    var ownerEmail = String((SITE && SITE.ownerEmail) || "").toLowerCase();
+    if (!account) {
+      if (!ownerEmail || key !== ownerEmail) return { ok: false, reason: "not_found" };
+      // The configured owner email always has an admin account.
+      var ownerPolicy = passwordPolicyProblem(password, key);
+      if (ownerPolicy) return { ok: false, reason: "policy", message: ownerPolicy };
+      var ownerHash = await hashPassword(password);
+      var registry = read(REGISTRY_KEY, []);
+      if (!Array.isArray(registry)) registry = [];
+      account = {
+        id: Date.now(), uid: newAccountUid(registry), name: SITE.ownerName || "Owner", email: key, role: "admin",
+        status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null, passwordHash: ownerHash
+      };
+      registry.push(account);
+      write(REGISTRY_KEY, registry);
+      return { ok: true, claimed: true, account: account };
+    }
+    if (String(account.status || "").toLowerCase() === "suspended") return { ok: false, reason: "suspended" };
+    if (!account.passwordHash) {
+      // Account created before passwords were stored: the first sign-in sets it.
+      var claimPolicy = passwordPolicyProblem(password, key);
+      if (claimPolicy) return { ok: false, reason: "policy", message: claimPolicy };
+      var claimHash = await setAccountPassword(key, password);
+      if (!claimHash) return { ok: false, reason: "error" };
+      return { ok: true, claimed: true, account: Object.assign({}, account, { passwordHash: claimHash }) };
+    }
+    var valid = await verifyPasswordHash(password, account.passwordHash);
+    if (!valid) return { ok: false, reason: "wrong_password" };
+    return { ok: true, account: account };
+  }
+  async function resetAccountPassword(email, password) {
+    var key = String(email || "").trim().toLowerCase();
+    await refreshAccountsFromRemote();
+    var account = accountFor(key);
+    if (!account) return { ok: false, error: "We couldn't find an account with that email address." };
+    var policy = passwordPolicyProblem(password, key);
+    if (policy) return { ok: false, error: policy };
+    var hash = await setAccountPassword(key, password);
+    if (!hash) return { ok: false, error: "Could not update the password. Please try again." };
+    return { ok: true, account: account };
+  }
+
+  /* ── user session ─────────────────────────────────── */
   function currentUser() { return user; }
   function setUser(next) {
     if (next && next.email && !next.role) next = Object.assign({}, next, { role: roleForEmail(next.email) });
@@ -1304,7 +1475,7 @@
           status: "published", date: new Date().toISOString().slice(0, 10)
         });
         write("dollarama-preview-all-reviews", globalReviews);
-        toast("Review saved in this browser.");
+        toast("Review saved.");
         renderProduct();
         var reviewsSection = $("#reviews");
         if (reviewsSection) reviewsSection.scrollIntoView({ behavior: "smooth" });
@@ -1471,7 +1642,7 @@
         '</div>' +
         '<div id="live-chat-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
       '</form>' +
-      '<p class="chat-foot">Messages stay in this browser. The company can reply from the customer service inbox.</p>';
+      '<p class="chat-foot">Your message is sent to our customer service team.</p>';
 
     document.body.appendChild(launcher);
     document.body.appendChild(panel);
@@ -1996,6 +2167,10 @@
     toggleWish: toggleWish,
     currentUser: currentUser, setUser: setUser, signOut: signOut, isNewAccount: isNewAccount, clearAccount: clearAccount,
     roleForEmail: roleForEmail, currentRole: currentRole,
+    accountFor: accountFor, refreshAccountsFromRemote: refreshAccountsFromRemote,
+    createAccount: createAccount, setAccountPassword: setAccountPassword,
+    verifyAccountPassword: verifyAccountPassword, resetAccountPassword: resetAccountPassword,
+    verifyPasswordHash: verifyPasswordHash, hashPassword: hashPassword, passwordPolicyProblem: passwordPolicyProblem,
     getNotifications: getNotifications, setNotifications: setNotifications,
     refreshBadges: updateBadges,
     renderHeader: renderHeader, renderFooter: renderFooter,

@@ -1,4 +1,4 @@
-/* DOLLARAMA static preview: storefront support pages. Requires assets/app.js (window.DRM). */
+/* DOLLARAMA storefront support pages. Requires assets/app.js (window.DRM). */
 (function () {
   "use strict";
 
@@ -32,7 +32,7 @@
   function localOrders() { return read(ORDERS_KEY, []); }
   function allOrders() {
     var seen = {};
-    return localOrders().concat(window.DEMO_ORDERS || [], read("dollarama-preview-all-orders", [])).filter(function (order) {
+    return localOrders().concat(read("dollarama-preview-all-orders", [])).filter(function (order) {
       if (!order || seen[order.number]) return false;
       seen[order.number] = true;
       return true;
@@ -69,17 +69,11 @@
   function isValidEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value).trim()); }
   function profile() {
     var user = D.currentUser();
-    var sample = D.isNewAccount()
-      ? { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" }
-      : { name: user ? user.name : "Jordan Blake", email: user ? user.email : "customer@dollarama.com", phone: "(302) 555-0148", dob: "1994-06-12", gender: "", line1: "48 Willow Creek Road", city: "Dover", state: "DE", postal: "19901", country: "United States" };
-    return read(PROFILE_KEY, sample);
+    var blank = { name: user ? user.name : "", email: user ? user.email : "", phone: "", dob: "", gender: "", line1: "", city: "", state: "", postal: "", country: "" };
+    return read(PROFILE_KEY, blank);
   }
   function addresses() {
-    if (D.isNewAccount()) return read(ADDRESS_KEY, []);
-    return read(ADDRESS_KEY, [
-      { id: 1, label: "Home", name: "Jordan Blake", line1: "48 Willow Creek Road", line2: "", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: true },
-      { id: 2, label: "Work", name: "Jordan Blake", line1: "210 Market Lane", line2: "Suite 400", city: "Dover", state: "DE", postal: "19901", country: "United States", phone: "(302) 555-0148", isDefault: false }
-    ]);
+    return read(ADDRESS_KEY, []);
   }
   function showNotice(text, tone) {
     return '<div class="notice' + (tone ? " " + tone : "") + '">' + icon(tone === "warn" ? "alert" : tone === "ok" ? "check-circle" : "info", 14) + "<span>" + escapeHtml(text) + "</span></div>";
@@ -130,7 +124,7 @@
   }
 
   /* ══════════════════════════════════════════════════
-     Auth (browser-only preview)
+     Auth
      ══════════════════════════════════════════════════ */
   function authNotice() {
     return "";
@@ -141,17 +135,27 @@
     if (role === "seller") return "seller-dashboard.html";
     return "account.html";
   }
+  function safeNext(next) {
+    return /^[a-z0-9-]+\.html(\?[^#]*)?(#.*)?$/i.test(String(next || "")) ? next : "";
+  }
   function nameFromEmail(email) {
-    if (email === "customer@dollarama.com") return "Jordan Blake";
-    if (email === "seller@dollarama.com") return "NovaTech Electronics";
-    if (email === "admin@dollarama.com") return "Alex Company";
     var owner = String((D.SITE && D.SITE.ownerEmail) || "").toLowerCase();
     if (owner && String(email).toLowerCase() === owner) return (D.SITE.ownerName || "Owner");
-    var account = D.read("dollarama-preview-registered-users", []).find(function (entry) {
-      return String(entry.email).toLowerCase() === String(email).toLowerCase();
-    });
+    var account = D.accountFor ? D.accountFor(email) : null;
     if (account && account.name) return account.name;
     return email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+  function setAuthBusy(form, busy, label) {
+    var button = form ? form.querySelector('button[type="submit"]') : null;
+    if (!button) return;
+    if (busy) {
+      if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = label || "Please wait…";
+    } else {
+      button.disabled = false;
+      if (button.dataset.idleLabel) button.textContent = button.dataset.idleLabel;
+    }
   }
   function renderAuthPage() {
     var mount = $("#auth-content");
@@ -161,7 +165,7 @@
     var side = '<aside class="auth-side"><p class="eyebrow">DOLLARAMA marketplace</p>' +
       '<h2 class="display">One cart.<br>Many good stores.</h2>' +
       "<ul><li>Buy from independent sellers in one checkout</li><li>Track every parcel from your account</li><li>30-day returns and human support</li><li>Seller tools and company moderation built in</li></ul>" +
-      '<p class="small muted" style="margin-top:1rem">Your choices are saved in this browser.</p></aside>';
+      '<p class="small muted" style="margin-top:1rem">Your account and orders sync across your devices.</p></aside>';
 
     if (mode === "register") {
       mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
@@ -177,27 +181,35 @@
         "</form>" + authNotice() +
         '<p class="small muted" style="margin-top:.7rem">Already have an account? <a class="link-inline" href="login.html">Sign in</a></p>' +
         "</section>" + side + "</div>";
-      $("#register-form").addEventListener("submit", function (event) {
+      $("#register-form").addEventListener("submit", async function (event) {
         event.preventDefault();
+        var form = event.currentTarget;
         var name = $("#reg-name").value.trim();
         var email = $("#reg-email").value.trim().toLowerCase();
         var password = $("#reg-password").value;
         if (name.length < 2) return toast("Enter your full name.");
         if (!isValidEmail(email)) return toast("Enter a valid email address.");
-        if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return toast("Use at least 8 characters with a letter and a number.");
+        var policy = D.passwordPolicyProblem(password, email);
+        if (policy) return toast(policy);
         if (password !== $("#reg-confirm").value) return toast("Those passwords don't match.");
-        var registry = read("dollarama-preview-registered-users", []);
-        if (!registry.some(function (account) { return String(account.email).toLowerCase() === email; })) {
-          var usedUids = {};
-          registry.forEach(function (account) { if (account && account.uid) usedUids[String(account.uid)] = true; });
-          var newUid;
-          do { newUid = String(Math.floor(100000 + Math.random() * 900000)); } while (usedUids[newUid]);
-          registry.push({ id: Date.now(), uid: newUid, name: name, email: email, role: "customer", status: "active", joined: new Date().toISOString(), orders: 0, spent: 0, store: null });
-          write("dollarama-preview-registered-users", registry);
+        setAuthBusy(form, true, "Creating account…");
+        var created;
+        try {
+          created = await D.createAccount({ name: name, email: email, password: password });
+        } catch (error) {
+          created = { ok: false, error: "Couldn't create the account right now. Check your connection and try again." };
+        }
+        setAuthBusy(form, false);
+        if (!created || !created.ok) {
+          if (created && /already exists/i.test(created.error || "")) {
+            return toast("An account with that email already exists. Sign in instead.");
+          }
+          return toast((created && created.error) || "Couldn't create the account. Please try again.");
         }
         D.setUser({ name: name, email: email, verified: true });
         write("dollarama-preview-profile", Object.assign(profile(), { name: name, email: email }));
-        location.href = "account.html";
+        toast("Account created.");
+        location.href = routeForEmail(email);
       });
       return;
     }
@@ -210,39 +222,80 @@
         '<button class="btn btn-dark btn-block" type="submit">Continue</button></form>' +
         '<div id="forgot-result" hidden></div>' + authNotice() +
         '<p class="small muted" style="margin-top:.7rem"><a class="link-inline" href="login.html">Back to sign in</a></p></section>' + side + "</div>";
-      $("#forgot-form").addEventListener("submit", function (event) {
+      $("#forgot-form").addEventListener("submit", async function (event) {
         event.preventDefault();
-        var email = $("#forgot-email").value.trim();
+        var form = event.currentTarget;
+        var email = $("#forgot-email").value.trim().toLowerCase();
         if (!isValidEmail(email)) return toast("Enter a valid email address.");
         var result = $("#forgot-result");
         result.hidden = false;
-        result.innerHTML = showNotice("We've prepared a reset link for you. Continue to choose a new password.", "ok") +
+        setAuthBusy(form, true, "Checking…");
+        try { await D.refreshAccountsFromRemote(); } catch (error) {}
+        setAuthBusy(form, false);
+        var owner = String((D.SITE && D.SITE.ownerEmail) || "").toLowerCase();
+        if (!D.accountFor(email) && email !== owner) {
+          result.innerHTML = showNotice("We couldn't find an account with that email address. Check the spelling or create a new account.", "warn") +
+            '<a class="btn btn-outline btn-block" style="margin-top:.5rem" href="register.html">Create an account</a>';
+          return;
+        }
+        result.innerHTML = showNotice("Account found. Continue below to choose a new password.", "ok") +
           '<a class="btn btn-outline btn-block" style="margin-top:.5rem" href="reset-password.html?email=' + encodeURIComponent(email) + '">Continue to reset password</a>';
       });
       return;
     }
 
     if (mode === "reset") {
-      var email = new URLSearchParams(location.search).get("email") || "";
+      var email = (new URLSearchParams(location.search).get("email") || "").trim().toLowerCase();
+      var resetEmailValid = isValidEmail(email);
       mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
         '<p class="eyebrow">Account help</p><h1 class="display">Choose a new password</h1>' +
-        "<p>" + (email ? "For " + escapeHtml(email) + ". " : "") + "Use at least 8 characters with a letter and a number.</p>" +
-        '<form class="auth-form" id="reset-form">' +
-          '<div class="field"><label class="label" for="reset-password">New password</label><input class="input" id="reset-password" type="password" autocomplete="new-password" required></div>' +
-          '<div class="field"><label class="label" for="reset-confirm">Confirm new password</label><input class="input" id="reset-confirm" type="password" autocomplete="new-password" required></div>' +
-          '<button class="btn btn-dark btn-block" type="submit">Update password</button>' +
-        "</form>" + authNotice() +
-        '<div id="reset-result" hidden></div></section>' + side + "</div>";
-      $("#reset-form").addEventListener("submit", function (event) {
+        (resetEmailValid
+          ? "<p>For <strong>" + escapeHtml(email) + "</strong>. Use at least 8 characters with a letter and a number.</p>" +
+            '<form class="auth-form" id="reset-form" novalidate>' +
+              '<input type="hidden" id="reset-email" value="' + escapeHtml(email) + '">' +
+              '<div class="field"><label class="label" for="reset-password">New password</label><input class="input" id="reset-password" type="password" autocomplete="new-password" required></div>' +
+              '<div class="field"><label class="label" for="reset-confirm">Confirm new password</label><input class="input" id="reset-confirm" type="password" autocomplete="new-password" required></div>' +
+              '<button class="btn btn-dark btn-block" type="submit">Update password</button>' +
+            "</form>"
+          : "<p>Enter the email address on your account first, then choose a new password.</p>" +
+            '<form class="auth-form" id="reset-email-form" novalidate>' +
+              '<div class="field"><label class="label" for="reset-email">Email address</label><input class="input" id="reset-email" type="email" autocomplete="email" required></div>' +
+              '<button class="btn btn-dark btn-block" type="submit">Continue</button>' +
+            "</form>") +
+        authNotice() +
+        '<div id="reset-result" hidden></div>' +
+        '<p class="small muted" style="margin-top:.7rem"><a class="link-inline" href="forgot-password.html">Forgot password</a> · <a class="link-inline" href="login.html">Back to sign in</a></p></section>' + side + "</div>";
+      if (!resetEmailValid) {
+        $("#reset-email-form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var value = $("#reset-email").value.trim().toLowerCase();
+          if (!isValidEmail(value)) return toast("Enter a valid email address.");
+          location.href = "reset-password.html?email=" + encodeURIComponent(value);
+        });
+        return;
+      }
+      $("#reset-form").addEventListener("submit", async function (event) {
         event.preventDefault();
+        var form = event.currentTarget;
+        var targetEmail = $("#reset-email").value.trim().toLowerCase();
         var password = $("#reset-password").value;
-        if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return toast("Use at least 8 characters with a letter and a number.");
+        var policy = D.passwordPolicyProblem(password, targetEmail);
+        if (policy) return toast(policy);
         if (password !== $("#reset-confirm").value) return toast("Those passwords don't match.");
-        var result = $("#reset-result");
-        result.hidden = false;
-        result.innerHTML = showNotice("Your password has been updated. You can now sign in with your new password.", "ok") +
+        setAuthBusy(form, true, "Updating…");
+        var result;
+        try {
+          result = await D.resetAccountPassword(targetEmail, password);
+        } catch (error) {
+          result = { ok: false, error: "Couldn't update the password right now. Please try again." };
+        }
+        setAuthBusy(form, false);
+        if (!result || !result.ok) return toast((result && result.error) || "Couldn't update the password. Please try again.");
+        var box = $("#reset-result");
+        box.hidden = false;
+        box.innerHTML = showNotice("Your password has been updated. You can now sign in with your new password.", "ok") +
           '<a class="btn btn-dark btn-block" style="margin-top:.5rem" href="login.html">Back to sign in</a>';
-        $("#reset-form").reset();
+        form.reset();
       });
       return;
     }
@@ -268,9 +321,6 @@
     mount.innerHTML = '<div class="auth-shell"><section class="auth-card">' +
       '<p class="eyebrow">Welcome back</p><h1 class="display">Sign in</h1>' +
       "<p>Your wishlist, orders and saved details are waiting.</p>" +
-      '<div class="auth-demo"><button type="button" class="chip" data-demo="customer@dollarama.com">Customer</button>' +
-      '<button type="button" class="chip" data-demo="seller@dollarama.com">Seller</button>' +
-      '<button type="button" class="chip" data-demo="admin@dollarama.com">Company</button></div>' +
       '<form class="auth-form" id="login-form" novalidate>' +
         '<div class="field"><label class="label" for="login-email">Email address</label><input class="input" id="login-email" type="email" autocomplete="email" required></div>' +
         '<div class="field"><label class="label" for="login-password">Password</label><input class="input" id="login-password" type="password" autocomplete="current-password" required></div>' +
@@ -280,22 +330,35 @@
       '<p class="small muted" style="margin-top:.7rem">New here? <a class="link-inline" href="register.html">Create an account</a></p>' +
       "</section>" + side + "</div>";
 
-    $$("[data-demo]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        $("#login-email").value = button.dataset.demo;
-        $("#login-password").value = "Demo1234!";
-      });
-    });
-    $("#login-form").addEventListener("submit", function (event) {
+    $("#login-form").addEventListener("submit", async function (event) {
       event.preventDefault();
+      var form = event.currentTarget;
       var email = $("#login-email").value.trim().toLowerCase();
       var password = $("#login-password").value;
       if (!isValidEmail(email)) return toast("Enter a valid email address.");
-      if (password.length < 4) return toast("Enter your password.");
-      D.setUser({ name: nameFromEmail(email), email: email, verified: true });
-      write("dollarama-preview-profile", Object.assign(profile(), { name: nameFromEmail(email), email: email }));
-      toast("Signed in.");
-      location.href = next || routeForEmail(email);
+      if (!password) return toast("Enter your password.");
+      setAuthBusy(form, true, "Signing in…");
+      var result;
+      try {
+        result = await D.verifyAccountPassword(email, password);
+      } catch (error) {
+        result = { ok: false, reason: "error" };
+      }
+      setAuthBusy(form, false);
+      if (!result || !result.ok) {
+        if (result && result.reason === "not_found") return toast("No account found for that email. Create an account first.");
+        if (result && result.reason === "suspended") return toast("This account is suspended. Contact support for help.");
+        if (result && result.reason === "policy") return toast(result.message || "Use a stronger password.");
+        if (result && result.reason === "error") return toast("Couldn't sign in right now. Check your connection and try again.");
+        return toast("Incorrect password. Try again or use Forgot password.");
+      }
+      var name = nameFromEmail(email);
+      D.setUser({ name: name, email: email, verified: true });
+      var existingProfile = read("dollarama-preview-profile", null);
+      if (!existingProfile) write("dollarama-preview-profile", Object.assign(profile(), { name: name, email: email }));
+      toast(result.claimed ? "Signed in. Your password is now saved for this account." : "Signed in.");
+      var target = safeNext(next) || routeForEmail(email);
+      location.href = target;
     });
   }
 
@@ -952,10 +1015,10 @@
       });
     });
     var place = $("#place-order");
-    if (place) place.addEventListener("click", function () { placeDemoOrder(); });
+    if (place) place.addEventListener("click", function () { placeOrder(); });
   }
 
-  function placeDemoOrder() {
+  function placeOrder() {
     var address = selectedAddress();
     var totals = checkoutTotals();
     var entries = D.cartEntries();
