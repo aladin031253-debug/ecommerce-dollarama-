@@ -767,8 +767,8 @@
     var localDeletes = [];
     if (prevKnown && Object.keys(prevKnown).length && local.exists && (spec.kind === "array" || spec.kind === "map")) {
       var localIds = {};
-      rowsFromValue(spec, localValue).forEach(function (r) { localIds[String(r.id)] = true; });
-      var remoteRows = rowsFromValue(spec, remote.value);
+      rowsForValue(spec, localValue).forEach(function (r) { localIds[String(r.id)] = true; });
+      var remoteRows = rowsForValue(spec, remote.value);
       var keptRemote = [];
       remoteRows.forEach(function (r) {
         var rid = String(r.id);
