@@ -248,6 +248,40 @@
   function coinAmountLabel(value) {
     return Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 8 });
   }
+  function getCoinPriceUsd(symbol) {
+    var sym = String(symbol || "").toUpperCase();
+    if (sym === "USDT" || sym === "USDC" || sym === "USD") return Promise.resolve(1);
+    var coin = COINS.find(function(c){ return String(c.symbol).toUpperCase() === sym; }) || null;
+    var id = coin ? coin.id : "";
+    var fallback = (id && COIN_PRICES_FALLBACK[id]) ? Number(COIN_PRICES_FALLBACK[id]) : 0;
+    try {
+      var cached = JSON.parse(localStorage.getItem(PRICE_CACHE_KEY) || "null");
+      if (cached && cached.prices && cached.at && (Date.now() - Number(cached.at) < PRICE_MAX_AGE)) {
+        if (id && cached.prices[id]) return Promise.resolve(Number(cached.prices[id]));
+      }
+    } catch (e) {}
+    var url = coin && coin.binance
+      ? "https://api.binance.com/api/v3/ticker/price?symbol=" + encodeURIComponent(coin.binance)
+      : (id ? "https://api.coingecko.com/api/v3/simple/price?ids=" + encodeURIComponent(id) + "&vs_currencies=usd" : "");
+    if (!url) return fallback ? Promise.resolve(fallback) : Promise.reject(new Error("No price source"));
+    return fetchJson(url, 7000).then(function(data){
+      var price = 0;
+      if (data && data.price) price = Number(data.price);
+      else if (id && data && data[id] && data[id].usd) price = Number(data[id].usd);
+      if (!isFinite(price) || price <= 0) throw new Error("bad price");
+      try {
+        var cached2 = JSON.parse(localStorage.getItem(PRICE_CACHE_KEY) || "null") || { prices: {} };
+        cached2.at = Date.now();
+        cached2.prices = cached2.prices || {};
+        if (id) cached2.prices[id] = price;
+        localStorage.setItem(PRICE_CACHE_KEY, JSON.stringify(cached2));
+      } catch (e) {}
+      return price;
+    }).catch(function(){
+      if (fallback) return fallback;
+      throw new Error("Price unavailable");
+    });
+  }
   function fetchJson(url, ms) {
     return new Promise(function (resolve, reject) {
       var timer = setTimeout(function () { reject(new Error("timeout")); }, ms || 7000);
@@ -1039,6 +1073,207 @@
 
         toast("Loan request submitted.");
         renderPanel("loans");
+      });
+    }
+
+    if (id === "earnings") {
+      var netSel = $("#crypto-network");
+      var addrInput = $("#crypto-address");
+      var copyBtn = $("#crypto-copy");
+      var cryptoForm = $("#crypto-form");
+      var proofInput = $("#crypto-proof");
+      var proofPreview = $("#crypto-proof-preview");
+      var amountInput = $("#crypto-amount");
+      var usdtBox = $("#crypto-usdt-value");
+      var coinSymbolEl = $("#crypto-coin-symbol");
+      var coinToggleWrap = $("#crypto-coin-toggle-wrap");
+      var coinMode = "coin";
+      var proofData = [];
+      function selectedNetwork() {
+        var nets = cryptoNetworks();
+        var name = netSel ? netSel.value : (nets[0] && nets[0].name);
+        return nets.find(function(n){ return n.name === name; }) || nets[0] || null;
+      }
+      function refreshCryptoUi() {
+        var n = selectedNetwork();
+        if (addrInput) addrInput.value = n ? (n.address || "") : "";
+        var sym = (n && n.coin && n.coin.symbol) ? n.coin.symbol : ((n && n.symbol) || "USDT");
+        var hasUsdt = !!(n && n.coin && (n.usdt || n.hasUsdt || String(sym).toUpperCase() !== "USDT"));
+        if (coinToggleWrap) coinToggleWrap.hidden = !hasUsdt;
+        if (coinSymbolEl) coinSymbolEl.textContent = (coinMode === "usdt" && hasUsdt) ? "USDT" : sym;
+        updateDepositEstimate();
+      }
+      function updateDepositEstimate() {
+        if (!usdtBox) return;
+        var n = selectedNetwork();
+        var amt = Number(amountInput && amountInput.value);
+        if (!isFinite(amt) || amt <= 0) { usdtBox.value = "-"; return; }
+        if (coinMode === "usdt") { usdtBox.value = amt.toFixed(2) + " USDT"; return; }
+        var sym = (n && n.coin && n.coin.symbol) ? n.coin.symbol : ((n && n.symbol) || "USDT");
+        if (String(sym).toUpperCase() === "USDT") { usdtBox.value = amt.toFixed(2) + " USDT"; return; }
+        usdtBox.value = "Calculating...";
+        getCoinPriceUsd(sym).then(function(price){
+          if (!amountInput) return;
+          var a = Number(amountInput.value);
+          if (!isFinite(a) || a <= 0) { usdtBox.value = "-"; return; }
+          usdtBox.value = (a * price).toFixed(2) + " USDT";
+        }).catch(function(){ usdtBox.value = "Price unavailable"; });
+      }
+      if (netSel) netSel.addEventListener("change", function(){ coinMode = "coin"; refreshCryptoUi(); });
+      $$("[data-crypto-mode]", cryptoForm || mount).forEach(function(btn){
+        btn.addEventListener("click", function(){
+          coinMode = btn.getAttribute("data-crypto-mode") || "coin";
+          $$("[data-crypto-mode]", cryptoForm || mount).forEach(function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+          refreshCryptoUi();
+        });
+      });
+      if (amountInput) amountInput.addEventListener("input", updateDepositEstimate);
+      if (copyBtn) copyBtn.addEventListener("click", function(){
+        var val = addrInput ? addrInput.value : "";
+        if (!val) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(function(){ toast("Address copied."); }).catch(function(){ toast("Copy failed."); });
+        } else { toast("Copy not available."); }
+      });
+      if (proofInput) proofInput.addEventListener("change", function(){
+        proofData = [];
+        if (proofPreview) proofPreview.innerHTML = "";
+        var files = Array.prototype.slice.call(proofInput.files || []).slice(0,3);
+        if (!files.length) return;
+        files.forEach(function(file){
+          if (!/^image\//.test(file.type)) return;
+          var reader = new FileReader();
+          reader.onload = function(){
+            var src = String(reader.result || "");
+            proofData.push(src);
+            if (proofPreview) {
+              var img = document.createElement("img");
+              img.src = src; img.alt = "Proof"; img.style.width="72px"; img.style.height="72px"; img.style.objectFit="cover"; img.style.borderRadius=".5rem"; img.style.border="1px solid #e5ddd0";
+              proofPreview.appendChild(img);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+      var removeProofBtn = mount.querySelector('[data-upload-remove="crypto-proof"]');
+      if (removeProofBtn) removeProofBtn.addEventListener("click", function(){ proofData = []; if (proofInput) proofInput.value = ""; if (proofPreview) proofPreview.innerHTML = ""; });
+      if (cryptoForm) cryptoForm.addEventListener("submit", function(event){
+        event.preventDefault();
+        var n = selectedNetwork();
+        if (!n) return toast("No deposit network is configured.");
+        var amt = Number(amountInput && amountInput.value);
+        if (!isFinite(amt) || amt <= 0) return toast("Enter a valid amount.");
+        if (!proofData.length) return toast("Upload proof of deposit.");
+        var sym = (n && n.coin && n.coin.symbol) ? n.coin.symbol : ((n && n.symbol) || "USDT");
+        var isUsdt = coinMode === "usdt" || String(sym).toUpperCase() === "USDT";
+        var submitBtn = $("#crypto-submit");
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Submitting..."; }
+        var finish = function(usdtAmount, coinPrice){
+          var requests = read(DEPOSIT_REQUESTS_KEY, []);
+          requests.unshift({
+            id: Date.now(),
+            email: sellerEmail(),
+            store: storeProfile().name || "Seller",
+            network: n.name,
+            coin: isUsdt ? "USDT" : sym,
+            coinAmount: amt,
+            coinPrice: coinPrice || (isUsdt ? 1 : 0),
+            amount: Math.round(usdtAmount * 100) / 100,
+            proofImages: proofData.slice(0,3),
+            status: "pending",
+            date: new Date().toISOString()
+          });
+          write(DEPOSIT_REQUESTS_KEY, requests);
+          toast("Deposit request submitted. Waiting for company approval.");
+          renderPanel("earnings");
+        };
+        if (isUsdt) { finish(amt, 1); return; }
+        getCoinPriceUsd(sym).then(function(price){ finish(amt * price, price); }).catch(function(){
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Submit deposit request"; }
+          toast("Could not fetch live price. Try again.");
+        });
+      });
+      refreshCryptoUi();
+    }
+
+    if (id === "withdraw") {
+      var payoutForm = $("#payout-form");
+      $$("[data-withdraw-tab]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          withdrawTab = btn.getAttribute("data-withdraw-tab") || "crypto";
+          renderPanel("withdraw");
+        });
+      });
+      if (payoutForm) payoutForm.addEventListener("submit", function(event){
+        event.preventDefault();
+        var earn = earnings();
+        var amount = Math.round(Number(($("#payout-amount")||{}).value) * 100) / 100;
+        if (!isFinite(amount) || amount < 10) return toast("Minimum withdrawal is $10.");
+        if (amount > earn.available) return toast("Amount exceeds available balance.");
+        var method = withdrawTab === "crypto" ? "crypto" : String(($("#payout-method")||{}).value || "bank_transfer");
+        var network = String(($("#payout-network")||{}).value || "").trim();
+        var address = String(($("#payout-address")||{}).value || "").trim();
+        var note = String(($("#payout-note")||{}).value || "").trim();
+        if (method === "crypto") {
+          if (!network) return toast("Select a crypto network.");
+          if (address.length < 8) return toast("Enter a valid wallet address.");
+        }
+        var req = {
+          id: Date.now(),
+          store: storeProfile().name || "Seller",
+          email: sellerEmail(),
+          amount: amount,
+          method: method,
+          network: network,
+          address: method === "crypto" ? address : "",
+          note: note,
+          status: "requested",
+          date: new Date().toISOString()
+        };
+        var all = read("dollarama-preview-all-payouts", []);
+        all.unshift(req);
+        write("dollarama-preview-all-payouts", all);
+        var mine = read(PAYOUT_KEY, []);
+        mine.unshift(req);
+        write(PAYOUT_KEY, mine);
+        toast("Withdrawal request submitted.");
+        renderPanel("withdraw");
+      });
+    }
+
+    if (id === "messages") {
+      var msgForm = $("#seller-message-form");
+      var msgInput = $("#seller-message-input");
+      var msgAttach = $("#seller-message-attachment");
+      var msgAttachName = $("#seller-message-attachment-name");
+      if (msgAttach && msgAttachName) msgAttach.addEventListener("change", function(){
+        var f = msgAttach.files && msgAttach.files[0];
+        if (f) { msgAttachName.textContent = "Attachment: " + f.name; msgAttachName.style.display = "block"; }
+        else { msgAttachName.textContent = ""; msgAttachName.style.display = "none"; }
+      });
+      if (msgInput) msgInput.addEventListener("keydown", function(event){
+        if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (msgForm) msgForm.dispatchEvent(new Event("submit", {cancelable:true,bubbles:true})); }
+      });
+      if (msgForm) msgForm.addEventListener("submit", function(event){
+        event.preventDefault();
+        var body = String((msgInput && msgInput.value) || "").trim();
+        var file = msgAttach && msgAttach.files && msgAttach.files[0];
+        if (!body && !file) return;
+        var sendMsg = function(imageData){
+          var list = read(MESSAGE_KEY, []);
+          list.push({ id: Date.now(), me: true, from: "You", role: "seller", body: body, image: imageData || "", date: new Date().toISOString() });
+          write(MESSAGE_KEY, list);
+          if (msgInput) msgInput.value = "";
+          if (msgAttach) msgAttach.value = "";
+          if (msgAttachName) { msgAttachName.textContent = ""; msgAttachName.style.display = "none"; }
+          renderPanel("messages");
+        };
+        if (file && /^image\//.test(file.type)) {
+          var r = new FileReader();
+          r.onload = function(){ sendMsg(String(r.result||"")); };
+          r.onerror = function(){ sendMsg(""); };
+          r.readAsDataURL(file);
+        } else { sendMsg(""); }
       });
     }
     } catch (err) { console.error("Seller panel wire error:", err); }

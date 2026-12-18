@@ -951,9 +951,10 @@
           var next = Object.assign({}, current, patch);
           try { localStorage.setItem(scopedKey, JSON.stringify(next)); } catch (e) {}
           if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(scopedKey, next);
-          // also update plain key if it belongs to this email
+          // also update plain/global key so the seller's own device sees the status change
           var local = read(APPLICATION_KEY, null);
-          if (local && String(local.email || "").toLowerCase() === targetEmail) { write(APPLICATION_KEY, Object.assign({}, local, patch)); }
+          var globalPatch = Object.assign({}, (local && String(local.email || "").toLowerCase() === targetEmail) ? local : {}, app, patch);
+          write(APPLICATION_KEY, globalPatch);
         }
         writeScopedApp(email, { status: action, reviewedAt: app.reviewedAt });
 
@@ -986,6 +987,26 @@
             if (String(entry.email || "").toLowerCase() !== email) return entry;
             return Object.assign({}, entry, { sellerApplicationStatus: "rejected" });
           }));
+        }
+        // Notify the seller in live chat so they see a clear response.
+        if (email) {
+          try {
+            var chat = read(LIVE_CHAT_KEY, []);
+            chat.push({
+              id: Date.now() + Math.floor(Math.random() * 1000),
+              thread: email,
+              name: app.applicant || email,
+              email: email,
+              role: "admin",
+              body: action === "approved"
+                ? "Your seller application has been approved. You can now open your Seller dashboard."
+                : "Your seller application was reviewed and could not be approved at this time. Please reply here if you need help.",
+              date: new Date().toISOString(),
+              readByCustomer: false,
+              readByAdmin: true
+            });
+            write(LIVE_CHAT_KEY, chat);
+          } catch (e) {}
         }
         log("Seller application " + action, app.store || app.email); save(); toast("Application " + action + "."); renderPanel(id);
       });

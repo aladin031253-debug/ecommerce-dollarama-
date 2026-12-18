@@ -319,7 +319,26 @@
      (so an admin approval/update isn't reverted by a stale remote pull). */
   function unionValue(spec, remoteValue, localValue, localExists) {
     if (!localExists) return remoteValue;
-    if (spec.kind === "doc") return remoteValue === undefined ? localValue : remoteValue;
+    if (spec.kind === "doc") {
+      if (remoteValue === undefined) return localValue;
+      // Prefer the newer-timestamped version so local admin actions (approve/reject etc.)
+      // are not reverted by a stale remote pull before push completes.
+      var localStampDoc = itemStamp(localValue);
+      var remoteStampDoc = itemStamp(remoteValue);
+      if (localStampDoc > remoteStampDoc) return localValue;
+      if (remoteStampDoc > localStampDoc) return remoteValue;
+      // Tie/no timestamps: prefer remote, but keep local-only fields.
+      if (localValue && typeof localValue === "object" && !Array.isArray(localValue) && remoteValue && typeof remoteValue === "object" && !Array.isArray(remoteValue)) {
+        var mergedDoc = Object.assign({}, localValue, remoteValue);
+        // If remote is missing status but local has a resolved status, keep local status.
+        var localStatus = String(localValue.status || "").toLowerCase();
+        var remoteStatus = String(remoteValue.status || "").toLowerCase();
+        var resolved = { approved: 1, rejected: 1, paid: 1, delivered: 1, cancelled: 1, canceled: 1, complete: 1, completed: 1, disbursed: 1, repaid: 1, resolved: 1 };
+        if (resolved[localStatus] && !resolved[remoteStatus]) mergedDoc.status = localValue.status;
+        return mergedDoc;
+      }
+      return remoteValue;
+    }
     if (spec.kind === "map") {
       var out = {};
       var rv = (remoteValue && typeof remoteValue === "object" && !Array.isArray(remoteValue)) ? remoteValue : {};

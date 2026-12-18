@@ -1967,10 +1967,11 @@
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Submitting…"; }
       Promise.all([readAsData(frontFile), readAsData(backFile)]).then(function (results) {
         var application = {
+          id: Date.now(),
           name: name, email: email, phone: phone, country: country, store: store,
           documents: [frontFile.name, backFile.name],
           verification: { type: docType, front: frontFile.name, back: backFile.name, frontData: results[0], backData: results[1] },
-          status: "pending", date: new Date().toISOString(), note: ""
+          status: "pending", date: new Date().toISOString(), note: "", reviewedAt: ""
         };
         write("dollarama-preview-seller-application", application);
         var reg = read("dollarama-preview-registered-users", []);
