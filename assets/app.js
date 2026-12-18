@@ -1998,8 +1998,15 @@
       if (changed && changed.indexOf(LIVE_CHAT_KEY) === -1) return;
       renderChat();
     });
-    // Slow safety net only; realtime events above are the primary refresh.
-    chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 15000);
+    window.addEventListener("drm:sync-ready", function () { renderChat(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) renderChat(); });
+    // Safety net: poll faster while chat is open, slower when closed.
+    chatTimer = setInterval(function () {
+      if (document.hidden) return;
+      if (!panel.classList.contains("open") && !window.__drmForceChatPoll) return;
+      renderChat();
+    }, 3000);
+    setInterval(function () { if (!document.hidden) renderChat(); }, 15000);
   }
 
   /* ── dashboard sidebars → mobile hamburger drawer ── */
