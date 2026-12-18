@@ -385,6 +385,35 @@
   function isEnabled() { return enabled && !!client; }
   function getMode() { return mode; }
 
+  async function rest(path, options) {
+    options = options || {};
+    var base = String(url || "").replace(/\/+$/, "");
+    var headers = {
+      "apikey": anonKey,
+      "Authorization": "Bearer " + anonKey,
+      "Accept": "application/json"
+    };
+    if (options.prefer) headers["Prefer"] = options.prefer;
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.headers) {
+      Object.keys(options.headers).forEach(function (k) { headers[k] = options.headers[k]; });
+    }
+    var res = await fetch(base + "/rest/v1/" + path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+    });
+    var data = null;
+    if (res.status !== 204 && res.status !== 205) {
+      try { data = await res.json(); } catch (e) { data = null; }
+    }
+    if (!res.ok) {
+      var msg = (data && (data.message || data.error || data.msg)) || ("HTTP " + res.status);
+      return { data: null, error: { message: msg, code: data && data.code, status: res.status, details: data && data.details } };
+    }
+    return { data: data, error: null, status: res.status };
+  }
+
   async function init() {
     if (ready) return ready;
     ready = (async function () {
@@ -399,7 +428,7 @@
         return null;
       }
       client = window.supabase.createClient(url, anonKey, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
       log("Supabase connected.");
       return client;
@@ -417,7 +446,7 @@
     if (mode !== "unknown") return mode;
     if (!client) { mode = "kv"; return mode; }
     try {
-      var res = await client.from("app_users").select("id").limit(1);
+      var res = await rest("app_users?select=id&limit=1");
       if (!res || !res.error) { mode = "tables"; log("Section tables active."); return mode; }
       log("Section tables not found (" + (res.error.code || res.error.message || "missing") + "). Using kv_store fallback.");
     } catch (e) {}
@@ -480,7 +509,7 @@
   async function legacyMigrationPending() {
     if (!client) return false;
     try {
-      var marker = await client.from("kv_store").select("key").eq("key", MIGRATION_MARKER).limit(1);
+      var marker = await rest("kv_store?select=key&key=eq." + encodeURIComponent(MIGRATION_MARKER) + "&limit=1");
       if (!marker.error && Array.isArray(marker.data)) return marker.data.length === 0;
     } catch (e) {}
     return false;
@@ -488,7 +517,7 @@
 
   async function adoptLegacyValues() {
     var res;
-    try { res = await client.from("kv_store").select("key,value"); } catch (e) { return; }
+    try { res = await rest("kv_store?select=key,value"); } catch (e) { return; }
     if (!res || res.error || !Array.isArray(res.data)) return;
     res.data.forEach(function (row) {
       if (!row || !row.key) return;
@@ -507,7 +536,7 @@
 
   async function markLegacyMigrated() {
     try {
-      await client.from("kv_store").upsert({ key: MIGRATION_MARKER, value: { migratedAt: new Date().toISOString() } }, { onConflict: "key" });
+      await rest("kv_store?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: [{ key: MIGRATION_MARKER, value: { migratedAt: new Date().toISOString() } }] });
     } catch (e) {}
   }
 
@@ -571,7 +600,7 @@
       var sending = batch;
       batch = [];
       batchBytes = 0;
-      var res = await client.from(spec.table).upsert(sending, { onConflict: "scope,id" });
+      var res = await rest(spec.table + "?on_conflict=scope,id", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: sending });
       if (res && res.error) throw res.error;
     }
     for (var i = 0; i < upserts.length; i++) {
@@ -585,7 +614,8 @@
 
     for (var j = 0; j < deletes.length; j += 100) {
       var chunk = deletes.slice(j, j + 100);
-      var delRes = await client.from(spec.table).delete().eq("scope", p.scope).in("id", chunk);
+      var inList = chunk.map(function (v) { return encodeURIComponent(v); }).join(",");
+      var delRes = await rest(spec.table + "?scope=eq." + encodeURIComponent(p.scope) + "&id=in.(" + inList + ")", { method: "DELETE", prefer: "return=minimal" });
       if (delRes && delRes.error) throw delRes.error;
     }
     setKnown(actualKey, next);
@@ -646,10 +676,10 @@
 
   /* ── 6. Table mode: pull + realtime ───────────────────────────────────── */
   async function fetchRows(spec, scope) {
-    var query = client.from(spec.table).select("id,data,sort").eq("scope", scope);
-    if (spec.kind === "doc") query = query.eq("id", spec.id || "current");
-    if (spec.kind === "array") query = query.order("sort", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true });
-    var res = await query;
+    var path = spec.table + "?select=id,data,sort&scope=eq." + encodeURIComponent(scope);
+    if (spec.kind === "doc") path += "&id=eq." + encodeURIComponent(spec.id || "current");
+    if (spec.kind === "array") path += "&order=sort.asc,created_at.asc,id.asc";
+    var res = await rest(path);
     if (res && res.error) throw res.error;
     return (res && res.data) || [];
   }
@@ -914,7 +944,8 @@
     var keys = Object.keys(snapshot).filter(function (k) { return k.indexOf(PREFIX) === 0 && !NO_MERGE[k]; });
     if (!keys.length) return;
     try {
-      var res0 = await client.from("kv_store").select("key,value").in("key", keys);
+      var inKeys = keys.map(function(k){ return encodeURIComponent(k); }).join(",");
+      var res0 = await rest("kv_store?select=key,value&key=in.(" + inKeys + ")");
       var remoteMap = {};
       if (!res0.error && Array.isArray(res0.data)) res0.data.forEach(function (row) { remoteMap[String(row.key)] = row.value; });
       keys.forEach(function (k) {
@@ -926,7 +957,7 @@
     } catch (e) {}
     var rows = keys.map(function (k) { return { key: k, value: snapshot[k], updated_at: new Date().toISOString() }; });
     for (var i = 0; i < rows.length; i += 10) {
-      var res = await client.from("kv_store").upsert(rows.slice(i, i + 10), { onConflict: "key" });
+      var res = await rest("kv_store?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows.slice(i, i + 10) });
       if (res && res.error) throw res.error;
     }
     kvLastPushAt = Date.now();
@@ -935,9 +966,9 @@
   async function kvPullKeys(keys) {
     await init();
     if (!client) return { ok: false, changed: [] };
-    var query = client.from("kv_store").select("key,value,updated_at");
-    if (Array.isArray(keys) && keys.length) query = query.in("key", keys);
-    var res = await query;
+    var path = "kv_store?select=key,value,updated_at";
+    if (Array.isArray(keys) && keys.length) path += "&key=in.(" + keys.map(function(k){ return encodeURIComponent(k); }).join(",") + ")";
+    var res = await rest(path);
     if (res.error) { log("Pull failed", res.error); return { ok: false, changed: [] }; }
     var changed = [];
     (res.data || []).forEach(function (row) {
@@ -987,7 +1018,7 @@
     });
     for (var i = 0; i < rows.length; i += 10) {
       try {
-        var res = await client.from("kv_store").upsert(rows.slice(i, i + 10), { onConflict: "key" });
+        var res = await rest("kv_store?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows.slice(i, i + 10) });
         if (res.error) throw res.error;
       } catch (err) { log("Legacy upload failed", err); }
     }
@@ -996,9 +1027,9 @@
   async function kvStart(keys, intervalMs) {
     var remoteRows = [];
     try {
-      var q = client.from("kv_store").select("key,value");
-      if (Array.isArray(keys) && keys.length) q = q.in("key", keys);
-      var remoteRes = await q;
+      var qpath = "kv_store?select=key,value";
+      if (Array.isArray(keys) && keys.length) qpath += "&key=in.(" + keys.map(function(k){ return encodeURIComponent(k); }).join(",") + ")";
+      var remoteRes = await rest(qpath);
       if (!remoteRes.error && Array.isArray(remoteRes.data)) remoteRows = remoteRes.data;
     } catch (e) {}
     var first = await kvPullKeys(keys);
