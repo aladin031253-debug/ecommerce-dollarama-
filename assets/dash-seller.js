@@ -1241,6 +1241,40 @@
       });
     }
 
+    $$("[data-buy-stock]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pid = Number(btn.getAttribute("data-buy-stock"));
+        var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
+        if (!product) return toast("Product not found.");
+        var cost = resaleCost(product.price);
+        var avail = earnings().available;
+        if (cost > avail) return toast("Not enough available balance. Deposit funds first.");
+        var list = catalog();
+        var existing = list.find(function (p) { return Number(p.id) === pid; });
+        if (existing) {
+          existing.stock = Number(existing.stock || 0) + 1;
+          existing.price = Number(existing.price || product.price);
+        } else {
+          list.push({
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            stock: 1,
+            category: product.category,
+            image: (product.images && product.images[0]) || "",
+            description: product.description || "",
+            active: true
+          });
+        }
+        saveCatalog(list);
+        var spends = spending();
+        spends.unshift({ id: Date.now(), productId: pid, name: product.name, qty: 1, cost: cost, date: new Date().toISOString() });
+        write(SPEND_KEY, spends);
+        toast("Purchased 1 unit of " + product.name + " for " + money(cost) + ".");
+        renderPanel("source");
+      });
+    });
+
     if (id === "messages") {
       var msgForm = $("#seller-message-form");
       var msgInput = $("#seller-message-input");
