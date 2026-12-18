@@ -869,8 +869,8 @@
         await pollTables();
       }
     } catch (e) {}
-    // With a healthy realtime socket, polling is only a slow safety net.
-    schedulePoll(realtimeOk ? 25000 : pollIntervalMs);
+    // Keep polling fast so chat/orders update quickly even if realtime misses.
+    schedulePoll(Math.min(pollIntervalMs, 3000));
   }
 
   /* ── 7. Legacy kv_store fallback (used until the new tables are installed) ── */
@@ -1071,6 +1071,15 @@
     if (pendingUserRefresh) { var em = pendingUserEmail; pendingUserRefresh = false; try { await pullUserScoped(em, true); } catch (e) {} }
 
     subscribe();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) schedulePoll(120);
+    });
+    window.addEventListener("focus", function () {
+      if (!document.hidden) schedulePoll(120);
+    });
+    window.addEventListener("online", function () {
+      schedulePoll(120);
+    });
     schedulePoll(600);
     return true;
   }
@@ -1088,6 +1097,7 @@
       var res = await pullScope(p.base, p.scope, p.spec, {});
       res.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
     }
+    if (changed.length) notify(changed);
     return { ok: true, changed: changed };
   }
 

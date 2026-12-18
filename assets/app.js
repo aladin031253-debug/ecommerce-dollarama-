@@ -1833,7 +1833,12 @@
     launcher.addEventListener("click", function () {
       var open = panel.classList.toggle("open");
       launcher.setAttribute("aria-expanded", String(open));
-      if (open) { markChatRead(); var input = $("#live-chat-input"); if (input) input.focus(); }
+      if (open) {
+        markChatRead();
+        try { if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) window.DRM_BACKEND.pullKeys([LIVE_CHAT_KEY]).then(function(){ renderChat(true); }).catch(function(){ renderChat(true); }); } catch (e) {}
+        renderChat(true);
+        var input = $("#live-chat-input"); if (input) input.focus();
+      }
     });
     $("#live-chat-close").addEventListener("click", function () {
       panel.classList.remove("open");
@@ -2012,9 +2017,22 @@
     chatTimer = setInterval(function () {
       if (document.hidden) return;
       if (!panel.classList.contains("open") && !window.__drmForceChatPoll) return;
+      try {
+        if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) {
+          window.DRM_BACKEND.pullKeys([LIVE_CHAT_KEY]).catch(function () {});
+        }
+      } catch (e) {}
       renderChat();
-    }, 3000);
-    setInterval(function () { if (!document.hidden) renderChat(); }, 15000);
+    }, 2000);
+    setInterval(function () {
+      if (document.hidden) return;
+      try {
+        if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) {
+          window.DRM_BACKEND.pullKeys([LIVE_CHAT_KEY]).catch(function () {});
+        }
+      } catch (e) {}
+      renderChat();
+    }, 5000);
   }
 
   /* ── dashboard sidebars → mobile hamburger drawer ── */
@@ -2230,7 +2248,7 @@
   function startBackendSync() {
     if (!(window.DRM_BACKEND && window.DRM_BACKEND.startAutoSync)) return;
     window.DRM_BACKEND.startAutoSync({
-      intervalMs: 4000,
+      intervalMs: 3000,
       onChange: function (changedKeys) {
         try {
           (changedKeys || []).forEach(function (key) {
