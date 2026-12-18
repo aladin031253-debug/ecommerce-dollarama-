@@ -1428,6 +1428,9 @@
       mount.innerHTML = '<div class="panel"><div class="empty-mini">This section could not load. Please refresh.</div></div>';
     }
     try { wireAdminPanel(id); } catch (err) { console.error("Admin panel wire error:", err); }
+    if (id === "livechat" && window.DRM_BACKEND && typeof window.DRM_BACKEND.pullKeys === "function") {
+      window.DRM_BACKEND.pullKeys(["dollarama-preview-live-chat"]).catch(function () {});
+    }
     // sync bottom nav active/counts
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
