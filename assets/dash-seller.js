@@ -378,7 +378,7 @@
     var deposits = cryptoDeposits()
       .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
     var pending = Math.round((gross - deliveredGross) * rate.netRate);
-    var reserved = payouts().filter(function (payout) { return ["requested", "processing", "paid"].indexOf(payout.status) !== -1; })
+    var reserved = payouts().filter(function (payout) { return ["requested", "processing", "approved", "paid"].indexOf(payout.status) !== -1; })
       .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
     var spent = spending().reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
     var adjustments = balanceAdjustments().reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
@@ -440,14 +440,13 @@
   function payoutFormHtml(earn) {
     var networks = cryptoNetworks();
     var disabled = earn.available < 1000;
-    var amountValue = (Math.min(earn.available, 5000) / 100).toFixed(2);
     var cryptoOn = withdrawTab === "crypto";
     return '<form id="payout-form" class="form-grid">' +
       '<div class="full"><p class="label" id="payout-mode-label">Withdraw to</p><div class="chip-row" role="group" aria-labelledby="payout-mode-label">' +
         '<button type="button" class="chip" data-withdraw-tab="crypto" aria-pressed="' + (cryptoOn ? "true" : "false") + '">' + icon("wallet", 13) + ' Crypto</button>' +
         '<button type="button" class="chip" data-withdraw-tab="bank" aria-pressed="' + (cryptoOn ? "false" : "true") + '">' + icon("card", 13) + ' Bank / PayPal</button>' +
       "</div></div>" +
-      '<div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" value="' + amountValue + '"></div>' +
+      '<div class="field"><label class="label" for="payout-amount">Amount (USD)</label><input class="input" id="payout-amount" inputmode="decimal" placeholder="0.00" value=""></div>' +
       '<div class="field" data-withdraw-pane="bank"' + (cryptoOn ? " hidden" : "") + '><label class="label" for="payout-method">Method</label><select class="select" id="payout-method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option></select></div>' +
       '<div class="field" data-withdraw-pane="crypto"' + (cryptoOn ? "" : " hidden") + '><label class="label" for="payout-network">Crypto network</label>' +
         (networks.length

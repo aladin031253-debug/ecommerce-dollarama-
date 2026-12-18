@@ -479,13 +479,20 @@
     var key = String(email || "").trim().toLowerCase();
     if (!key) return null;
     var registry = read(REGISTRY_KEY, []);
-    if (!Array.isArray(registry)) return null;
-    return registry.find(function (account) { return String((account && account.email) || "").toLowerCase() === key; }) || null;
+    if (!Array.isArray(registry)) registry = [];
+    return registry.find(function (account) { return String((account && account.email) || "").trim().toLowerCase() === key; }) || null;
   }
   async function refreshAccountsFromRemote() {
     try {
       if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) await window.DRM_BACKEND.pullKeys([REGISTRY_KEY]);
     } catch (error) { /* offline: use the local registry */ }
+    // Fallback: if registry is still empty/missing account, try a full pull once.
+    try {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.pullAll) {
+        var reg = read(REGISTRY_KEY, []);
+        if (!Array.isArray(reg) || !reg.length) await window.DRM_BACKEND.pullAll();
+      }
+    } catch (error2) { /* ignore */ }
   }
   function newAccountUid(registry) {
     var used = {};
@@ -531,6 +538,11 @@
     var key = String(email || "").trim().toLowerCase();
     await refreshAccountsFromRemote();
     var account = accountFor(key);
+    if (!account) {
+      // one more direct pull attempt for cross-device/new session cases
+      try { if (window.DRM_BACKEND && window.DRM_BACKEND.pullAll) await window.DRM_BACKEND.pullAll(); } catch (e) {}
+      account = accountFor(key);
+    }
     var ownerEmail = String((SITE && SITE.ownerEmail) || "").toLowerCase();
     if (!account) {
       if (!ownerEmail || key !== ownerEmail) return { ok: false, reason: "not_found" };

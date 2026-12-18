@@ -512,7 +512,31 @@
       var adminCount = customers.filter(function (user) { return user.role === "admin"; }).length;
       var suspendedCount = customers.filter(function (user) { return user.status !== "active"; }).length;
       var sessionEmail = (read(D.keys.user, null) || {}).email || "";
-      var balances = read("dollarama-preview-balances", {}) || {};
+      var allDeposits = read("dollarama-preview-deposit-requests", []);
+      var allAdjustments = read("dollarama-preview-balance-adjustments", []);
+      var allPayouts = read("dollarama-preview-all-payouts", []);
+      var commission = (D.commissionSettings ? D.commissionSettings() : { seller: 10, admin: 5, resaleDiscount: 15 });
+      var netRate = Math.max(0, (100 - (Number(commission.seller)||0) - (Number(commission.admin)||0)) / 100);
+      function fundsForEmail(email) {
+        var key = String(email || "").toLowerCase();
+        if (!key) return 0;
+        var dep = (Array.isArray(allDeposits) ? allDeposits : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && r.status==="approved"; }).reduce(function (s,r){ var a=Number(r.amount||0); if(a>0 && a<1000 && Number(r.coinAmount||0)>0) a=Math.round(a*100); return s+a; }, 0);
+        var adj = (Array.isArray(allAdjustments) ? allAdjustments : []).filter(function (r) { return String(r.email||"").toLowerCase()===key; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
+        var reserved = (Array.isArray(allPayouts) ? allPayouts : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && ["requested","processing","approved","paid"].indexOf(r.status)!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
+        var spent = read("dollarama-preview-seller-spending@@" + key, []).reduce(function (s,r){ return s+Number(r.cost||0); }, 0);
+        var deliveredNet = 0;
+        (Array.isArray(state.orders) ? state.orders : []).forEach(function (order) {
+          var oEmail = String(order.sellerEmail || order.seller_email || "").toLowerCase();
+          if (oEmail !== key) return;
+          var status = String(order.status || "").toLowerCase();
+          if (status !== "delivered") return;
+          var gross = 0;
+          if (Array.isArray(order.items)) gross = order.items.reduce(function (ss,it){ var p=Number(it.price); if(!isFinite(p)) p=0; return ss + (p * (Number(it.qty)||0)); }, 0);
+          if (!gross) gross = Number(order.total || 0);
+          deliveredNet += Math.round(gross * netRate);
+        });
+        return Math.max(0, dep + adj + deliveredNet - reserved - spent);
+      }
       return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts</p></div>" +
         (D.currentRole() === "admin" && D.currentUser() ? '<button type="button" class="btn btn-outline btn-sm" id="keep-only-me">Keep only my account</button>' : "") + "</div>" +
         '<div class="stat-grid" style="margin-bottom:.7rem">' +
@@ -532,7 +556,7 @@
         newestFirst(customers).map(function (user) {
           var isSession = sessionEmail && String(user.email).toLowerCase() === String(sessionEmail).toLowerCase();
           var uid = user.uid || (D.uidForEmail ? D.uidForEmail(user.email) : "") || "—";
-          var bal = Number((balances[String(user.email || "").toLowerCase()] || 0));
+          var bal = fundsForEmail(user.email);
           return '<tr data-user-row="' + esc((user.name + " " + user.email + " " + (user.store || "") + " " + uid).toLowerCase()) + '" data-role="' + esc(user.role) + '" data-status="' + esc(user.status) + '">' +
             '<td><span class="cell-main">' + esc(user.name) + (user.owner ? ' <span class="badge badge-dark">Owner</span>' : "") + (isSession ? ' <span class="badge badge-yellow">You</span>' : "") + '</span><span class="cell-sub">' + esc(user.email) + "</span></td>" +
             '<td><span class="cell-main">' + esc(String(uid)) + "</span></td>" +
@@ -1078,8 +1102,19 @@
     $$("#admin-panel [data-payout-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var pid = Number(btn.getAttribute("data-payout")); var action = btn.getAttribute("data-payout-action");
+        var target = (state.payouts || []).find(function (p) { return Number(p.id) === pid; });
         state.payouts = state.payouts.map(function (p) { return Number(p.id) === pid ? Object.assign({}, p, { status: action, updatedAt: new Date().toISOString() }) : p; });
-        write("dollarama-preview-all-payouts", state.payouts); log("Payout " + action, "#" + pid); save(); toast("Payout " + action + "."); renderPanel(id);
+        write("dollarama-preview-all-payouts", state.payouts);
+        // keep seller-scoped payout history in sync
+        if (target && target.email) {
+          var sKey = "dollarama-preview-seller-payouts@@" + String(target.email).toLowerCase();
+          var mine = read(sKey, []);
+          if (Array.isArray(mine) && mine.length) {
+            mine = mine.map(function (p) { return Number(p.id) === pid ? Object.assign({}, p, { status: action, updatedAt: new Date().toISOString() }) : p; });
+            write(sKey, mine);
+          }
+        }
+        log("Payout " + action, "#" + pid); save(); toast("Payout " + action + "."); renderPanel(id);
       });
     });
     $$("#admin-panel [data-deposit-action]").forEach(function (btn) {
