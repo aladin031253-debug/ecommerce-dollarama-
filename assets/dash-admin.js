@@ -932,7 +932,7 @@
 
   function wireAdminPanel(id) {
     // Generic/admin actions
-    $("#admin-panel [data-application-action]").forEach(function (btn) {
+    $$("#admin-panel [data-application-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var idNum = Number(btn.getAttribute("data-application"));
         var action = btn.getAttribute("data-application-action");
@@ -1421,8 +1421,13 @@
   function renderPanel(id) {
     var mount = $("#admin-panel");
     if (!mount) return;
-    mount.innerHTML = panel(id);
-    wireAdminPanel(id);
+    try {
+      mount.innerHTML = panel(id);
+    } catch (err) {
+      console.error("Admin panel render error:", err);
+      mount.innerHTML = '<div class="panel"><div class="empty-mini">This section could not load. Please refresh.</div></div>';
+    }
+    try { wireAdminPanel(id); } catch (err) { console.error("Admin panel wire error:", err); }
     // sync bottom nav active/counts
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
@@ -1438,6 +1443,10 @@
       } else if (badgeEl) {
         badgeEl.remove();
       }
+    });
+    $$("[data-admin-panel]").forEach(function (link) {
+      if (link.getAttribute("data-admin-panel") === id) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     });
   }
 

@@ -719,6 +719,45 @@
     }
 
 
+    if (id === "analytics") {
+      var paid = paidSellerOrders();
+      var delivered = paid.filter(function (order) { return orderStatus(order) === "delivered"; });
+      var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+      var units = unitsSold(paid);
+      var byProduct = {};
+      paid.forEach(function (order) {
+        sellerItems(order).forEach(function (item) {
+          var pid = String(item.productId || item.id || item.name || "item");
+          if (!byProduct[pid]) byProduct[pid] = { name: item.name || ("Product #" + pid), units: 0, revenue: 0 };
+          byProduct[pid].units += Number(item.qty || 1);
+          byProduct[pid].revenue += Number(item.price || 0) * Number(item.qty || 1);
+        });
+      });
+      var top = Object.keys(byProduct).map(function (k) { return byProduct[k]; }).sort(function (a, b) { return b.revenue - a.revenue; }).slice(0, 8);
+      return '<div class="panel"><div class="panel-head"><h2>Sales analytics</h2><p>Performance based on your store orders.</p></div>' +
+        '<div class="stat-grid">' +
+          [["Gross sales", money(gross), "chart"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"]].map(function (stat) {
+            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
+          }).join("") + "</div>" +
+        '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h3>Top products</h3></div>' +
+        (top.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Units</th><th>Revenue</th></tr></thead><tbody>' +
+          top.map(function (row) { return '<tr><td>' + esc(row.name) + '</td><td>' + row.units + '</td><td>' + money(row.revenue) + '</td></tr>'; }).join("") +
+        '</tbody></table></div>' : '<div class="empty-mini">No sales data yet.</div>') + '</div></div>';
+    }
+
+    if (id === "settings") {
+      var profile = storeProfile();
+      return '<div class="panel"><div class="panel-head"><h2>Store settings</h2><p>Update how your store appears to customers.</p></div>' +
+        '<form id="store-form" class="form-grid" style="display:grid;gap:.8rem;max-width:42rem">' +
+          '<label class="field"><span class="label">Store name</span><input class="input" id="store-name" value="' + esc(profile.name || "") + '" required></label>' +
+          '<label class="field"><span class="label">Tagline</span><input class="input" id="store-tagline" value="' + esc(profile.tagline || "") + '" placeholder="Short store tagline"></label>' +
+          '<label class="field"><span class="label">Description</span><textarea class="input" id="store-description" rows="4" placeholder="Describe your store">' + esc(profile.description || "") + '</textarea></label>' +
+          '<label class="field"><span class="label">Support email</span><input class="input" id="store-support" type="email" value="' + esc(profile.supportEmail || "") + '" placeholder="support@example.com"></label>' +
+          '<label class="field"><span class="label">Payout email</span><input class="input" id="store-payout" type="email" value="' + esc(profile.payoutEmail || "") + '" placeholder="payout@example.com"></label>' +
+          '<div><button class="btn btn-dark" type="submit">Save settings</button></div>' +
+        '</form></div>';
+    }
+
     if (id === "messages") {
       var thread = read(MESSAGE_KEY, []);
       return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Messages from your customers.</p></div>' +
@@ -748,8 +787,18 @@
   function renderPanel(id) {
     var mount = $("#seller-panel");
     if (!mount) return;
-    mount.innerHTML = panel(id);
+    try {
+      mount.innerHTML = panel(id);
+    } catch (err) {
+      console.error("Seller panel render error:", err);
+      mount.innerHTML = '<div class="panel"><div class="empty-mini">This section could not load. Please refresh.</div></div>';
+    }
+    $$("[data-seller-panel]").forEach(function (link) {
+      if (link.getAttribute("data-seller-panel") === id) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
 
+    try {
     if (id === "returns") {
       $$("[data-return]").forEach(function (button) {
         button.addEventListener("click", function () {
@@ -762,7 +811,8 @@
     }
 
     if (id === "settings") {
-      $("#store-form").addEventListener("submit", function (event) {
+      var storeForm = $("#store-form");
+      if (storeForm) storeForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var name = $("#store-name").value.trim();
         var support = $("#store-support").value.trim();
@@ -779,7 +829,8 @@
     }
 
     if (id === "coupons") {
-      $("#coupon-form").addEventListener("submit", function (event) {
+      var couponForm = $("#coupon-form");
+      if (couponForm) couponForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var code = $("#coupon-code").value.trim().toUpperCase();
         var percent = Math.min(90, Math.max(1, Math.round(Number($("#coupon-percent").value))));
@@ -990,6 +1041,7 @@
         renderPanel("loans");
       });
     }
+    } catch (err) { console.error("Seller panel wire error:", err); }
   }
 
   function renderSellerDashboard() {

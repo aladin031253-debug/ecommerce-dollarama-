@@ -583,12 +583,17 @@
   function renderPanel(id) {
     var mount = $("#account-panel");
     if (!mount) return;
-    mount.innerHTML = accountPanel(id);
+    try {
+      mount.innerHTML = accountPanel(id);
+    } catch (err) {
+      console.error("Account panel render error:", err);
+      mount.innerHTML = '<div class="panel"><div class="empty-mini">This section could not load. Please refresh.</div></div>';
+    }
     $$("[data-account-panel]").forEach(function (link) {
       if (link.dataset.accountPanel === id) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
-    wireAccountPanel(id);
+    try { wireAccountPanel(id); } catch (err) { console.error("Account panel wire error:", err); }
     D.reveal(mount);
   }
 
