@@ -1600,17 +1600,24 @@
       if (!TITLES[next]) next = "overview";
       renderPanel(next);
     };
+    var sellerRefreshTimer = null;
+    var queueSellerRefresh = function () {
+      if (sellerRefreshTimer) return;
+      sellerRefreshTimer = setTimeout(function () { sellerRefreshTimer = null; liveSellerRefresh(); }, 30);
+    };
     window.addEventListener("storage", function (event) {
       if (!event || !event.key) return;
-      if (event.key.indexOf("dollarama-preview-") !== 0) return;
-      liveSellerRefresh();
+      if (String(event.key).indexOf("dollarama-preview-") !== 0) return;
+      queueSellerRefresh();
     });
-    window.addEventListener("drm:sync", function () { liveSellerRefresh(); });
+    // Instant refresh when the backend pulls new data (loans, deposits, payouts…).
+    window.addEventListener("drm:sync", function () { queueSellerRefresh(); });
     window.addEventListener("drm:sync-ready", function () { liveSellerRefresh(); });
+    // Slow safety net only; realtime events above drive the live updates.
     setInterval(function () {
       if (document.hidden) return;
       liveSellerRefresh();
-    }, 1000);
+    }, 15000);
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";

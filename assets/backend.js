@@ -1,7 +1,31 @@
-/* Supabase-backed sync for DOLLARAMA demo.
-   - Keeps localStorage as fast cache (so existing sync code still works)
-   - Syncs keys to Supabase table `kv_store`
-   - Pulls remote changes (poll + realtime when available)
+/* DOLLARAMA backend sync v2 — Supabase section tables + localStorage cache.
+   ---------------------------------------------------------------------------
+   Every section of the app (users, orders, payouts, returns, deposits, loans,
+   tickets, live chat, messages, balances, seller catalog, ...) has its own
+   Supabase table. Each row is:
+
+     scope : ''  for shared/global sections, or the account email for
+             per-account sections (localStorage key "<base>@@<scope>")
+     id    : stable id of the item inside that section
+     data  : full JSON of the item (the same object the UI already uses)
+     sort  : array position, so list ordering survives a round trip
+
+   How it stays fast and conflict-free:
+   - The UI keeps using localStorage synchronously (D.read / D.write).
+   - D.write -> queuePush() -> flushPush() (about 20 ms later) pushes ONLY the
+     rows that changed (upsert) and deletes rows removed on this device, so
+     two devices never overwrite each other's registrations or requests.
+   - Realtime subscriptions on every table push remote changes to every open
+     page immediately (pull changed table slice -> localStorage -> events).
+   - Polling is only a slow safety net.
+   - On first run after installing the new schema, values already in the old
+     `kv_store` table are migrated automatically into the section tables.
+   - If the new tables are not installed yet, the old kv_store sync is used
+     automatically so the site never breaks.
+
+   Public API (kept compatible with the previous backend):
+     init(), isEnabled(), queuePush(key, value), flushPush(), pullKeys(keys),
+     pullAll(), startAutoSync(options), getClient(), getMode()
 */
 (function () {
   "use strict";
@@ -10,18 +34,298 @@
   var url = String(cfg.url || "").trim();
   var anonKey = String(cfg.anonKey || "").trim();
   var enabled = !!(url && anonKey && !/YOUR_PROJECT_ID|YOUR_SUPABASE_ANON_KEY/i.test(url + " " + anonKey));
+  var PREFIX = "dollarama-preview-";
+  var USER_KEY = "dollarama-preview-user";
+
   var client = null;
   var ready = null;
-  var pushTimer = null;
-  var pending = {};
-  var lastPushAt = 0;
+  var mode = "unknown"; // "tables" | "kv"
 
   function log() {
     if (window.console && console.log) {
       try { console.log.apply(console, ["[DRM backend]"].concat([].slice.call(arguments))); } catch (e) {}
     }
   }
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
+  /* ── 1. Section registry: localStorage base key -> Supabase table ─────── */
+  var TABLES = {
+    /* Shared / global sections */
+    "dollarama-preview-registered-users": { table: "app_users", kind: "array", ids: ["email", "id"] },
+    "dollarama-preview-role-overrides": { table: "role_overrides", kind: "map" },
+    "dollarama-preview-seller-application": { table: "seller_applications", kind: "doc", id: "current" },
+    "dollarama-preview-all-orders": { table: "orders", kind: "array", ids: ["number", "id"] },
+    "dollarama-preview-all-payouts": { table: "payouts", kind: "array", ids: ["id"] },
+    "dollarama-preview-all-returns": { table: "returns", kind: "array", ids: ["id"] },
+    "dollarama-preview-all-reviews": { table: "reviews", kind: "array", ids: ["id"] },
+    "dollarama-preview-deposit-requests": { table: "deposit_requests", kind: "array", ids: ["id"] },
+    "dollarama-preview-loans": { table: "loans", kind: "array", ids: ["id"] },
+    "dollarama-preview-tickets": { table: "tickets", kind: "array", ids: ["id", "number"] },
+    "dollarama-preview-live-chat": { table: "live_chat", kind: "array", ids: ["id"] },
+    "dollarama-preview-balance-adjustments": { table: "balance_adjustments", kind: "array", ids: ["id"] },
+    "dollarama-preview-balances": { table: "balances", kind: "map" },
+    "dollarama-preview-crypto-networks": { table: "crypto_networks", kind: "array", ids: ["id", "name"] },
+    "dollarama-preview-coin-prices": { table: "coin_prices", kind: "doc", id: "current" },
+    "dollarama-preview-commissions": { table: "commissions", kind: "doc", id: "current" },
+    "dollarama-preview-newsletter": { table: "newsletter_subscribers", kind: "array", ids: ["email", "id"] },
+    "dollarama-preview-order-status-global": { table: "order_status_global", kind: "map" },
+    /* Customer / per-account sections (key stored as <base>@@<email>) */
+    "dollarama-preview-cart": { table: "carts", kind: "map", scoped: true },
+    "dollarama-preview-wishlist": { table: "wishlists", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-coupon": { table: "cart_coupons", kind: "doc", id: "current", scoped: true },
+    "dollarama-preview-currency": { table: "user_preferences", kind: "doc", id: "currency", scoped: true },
+    "dollarama-preview-country": { table: "user_preferences", kind: "doc", id: "country", scoped: true },
+    "dollarama-preview-privacy": { table: "user_preferences", kind: "doc", id: "privacy", scoped: true },
+    "dollarama-preview-settings": { table: "user_preferences", kind: "doc", id: "settings", scoped: true },
+    "dollarama-preview-profile": { table: "profiles", kind: "doc", id: "current", scoped: true },
+    "dollarama-preview-addresses": { table: "addresses", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-cards": { table: "cards", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-orders": { table: "customer_orders", kind: "array", ids: ["number", "id"], scoped: true },
+    "dollarama-preview-returns": { table: "customer_returns", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-order-status": { table: "order_status_overrides", kind: "map", scoped: true },
+    "dollarama-preview-messages": { table: "messages", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-chat": { table: "customer_chat", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-reviews": { table: "customer_reviews", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-notifications": { table: "notifications", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-viewed": { table: "viewed_products", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-searches": { table: "recent_searches", kind: "array", ids: ["id"], scoped: true },
+    /* Seller sections */
+    "dollarama-preview-seller-catalog": { table: "seller_catalog", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-seller-payouts": { table: "seller_payouts", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-store-profile": { table: "store_profiles", kind: "doc", id: "current", scoped: true },
+    "dollarama-preview-seller-coupons": { table: "seller_coupons", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-seller-messages": { table: "seller_messages", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-crypto-deposits": { table: "crypto_deposits", kind: "array", ids: ["id"], scoped: true },
+    "dollarama-preview-seller-spending": { table: "seller_spending", kind: "array", ids: ["id"], scoped: true }
+  };
+
+  /* Session / device-only keys (never pushed, never overwritten). */
+  var LOCAL_ONLY = {
+    "dollarama-preview-admin-state": true,
+    "dollarama-preview-user": true,
+    "dollarama-preview-chat-guest": true
+  };
+
+  var TABLE_BASES = {};
+  var ALL_TABLES = [];
+  (function () {
+    var seen = {};
+    Object.keys(TABLES).forEach(function (base) {
+      var table = TABLES[base].table;
+      if (!TABLE_BASES[table]) TABLE_BASES[table] = [];
+      TABLE_BASES[table].push(base);
+      if (!seen[table]) { seen[table] = true; ALL_TABLES.push(table); }
+    });
+  })();
+
+  /* ── 2. Small helpers ─────────────────────────────────────────────────── */
+  function stableStringify(value) {
+    if (value === undefined) return "undefined";
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
+    var keys = Object.keys(value).sort();
+    return "{" + keys.map(function (k) { return JSON.stringify(k) + ":" + stableStringify(value[k]); }).join(",") + "}";
+  }
+
+  function hashString(text) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return "h" + h.toString(16);
+  }
+
+  function hasMeaningfulValue(value) {
+    if (value === null || value === undefined) return false;
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === "object") return Object.keys(value).length > 0;
+    if (typeof value === "string") return value.trim() !== "";
+    return true;
+  }
+
+  function baseOf(actualKey) {
+    var i = actualKey.indexOf("@@");
+    return i === -1 ? actualKey : actualKey.slice(0, i);
+  }
+  function scopeOf(actualKey) {
+    var i = actualKey.indexOf("@@");
+    return i === -1 ? "" : actualKey.slice(i + 2);
+  }
+  function actualKeyFor(base, scope) { return scope ? base + "@@" + scope : base; }
+
+  function parseKey(actualKey) {
+    if (!actualKey || LOCAL_ONLY[actualKey]) return null;
+    var base = baseOf(actualKey);
+    var spec = TABLES[base];
+    if (!spec) return null;
+    return { base: base, spec: spec, table: spec.table, scope: scopeOf(actualKey), actualKey: actualKey };
+  }
+
+  function currentUserScope() {
+    try {
+      var raw = localStorage.getItem(USER_KEY);
+      if (!raw) return "";
+      var user = JSON.parse(raw);
+      return user && user.email ? String(user.email).trim().toLowerCase() : "";
+    } catch (e) { return ""; }
+  }
+
+  function readLocal(actualKey) {
+    try {
+      var raw = localStorage.getItem(actualKey);
+      if (raw === null) return { exists: false, value: undefined };
+      return { exists: true, value: JSON.parse(raw) };
+    } catch (e) { return { exists: false, value: undefined }; }
+  }
+  function writeLocal(actualKey, value) {
+    try { localStorage.setItem(actualKey, JSON.stringify(value === undefined ? null : value)); return true; } catch (e) { return false; }
+  }
+  function setLocalIfChanged(actualKey, value) {
+    var local = readLocal(actualKey);
+    if (local.exists && stableStringify(local.value) === stableStringify(value)) return false;
+    if (!local.exists && value === undefined) return false;
+    writeLocal(actualKey, value);
+    return true;
+  }
+
+  function listLocalKeys() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PREFIX) === 0) out.push(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  /* ── 3. Value <-> rows mapping ────────────────────────────────────────── */
+  function idForValue(spec, item) {
+    if (item !== null && item !== undefined && typeof item !== "object") return "v:" + String(item);
+    if (item && typeof item === "object" && !Array.isArray(item)) {
+      var ids = spec.ids || ["id"];
+      for (var i = 0; i < ids.length; i++) {
+        var field = ids[i];
+        var value = item[field];
+        if (value === undefined || value === null || value === "") continue;
+        if (field === "email") return String(value).trim().toLowerCase();
+        return String(value);
+      }
+    }
+    return "h:" + hashString(stableStringify(item));
+  }
+
+  /* Signature of a remotely stored row: data + list position. Including the
+     position means unshifting a new item (which shifts every later item's
+     sort) re-upserts those rows too, so other devices order the list right. */
+  function rowSig(data, sort) {
+    return stableStringify(data) + "@" + String(Number(sort) || 0);
+  }
+
+  /* Returns [{ id, data }] for a section value. */
+  function rowsForValue(spec, value) {
+    var out = [];
+    if (spec.kind === "doc") {
+      out.push({ id: spec.id || "current", data: value === undefined ? null : value });
+      return out;
+    }
+    if (spec.kind === "map") {
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        Object.keys(value).forEach(function (key) {
+          if (value[key] === undefined) return;
+          out.push({ id: String(key), data: value[key] });
+        });
+      }
+      return out;
+    }
+    // array
+    if (Array.isArray(value)) {
+      var seen = {};
+      value.forEach(function (item) {
+        var id = idForValue(spec, item);
+        if (seen[id]) return;
+        seen[id] = true;
+        out.push({ id: id, data: item });
+      });
+    }
+    return out;
+  }
+
+  /* Builds the localStorage value from table rows. */
+  function valueFromRows(spec, rows) {
+    var known = {};
+    if (spec.kind === "doc") {
+      if (!rows.length) return { hasRemote: false, value: undefined, known: known };
+      known[rows[0].id] = rowSig(rows[0].data, rows[0].sort);
+      return { hasRemote: true, value: rows[0].data === undefined ? null : rows[0].data, known: known };
+    }
+    if (spec.kind === "map") {
+      if (!rows.length) return { hasRemote: false, value: undefined, known: known };
+      var obj = {};
+      rows.forEach(function (row) {
+        obj[row.id] = row.data;
+        known[row.id] = rowSig(row.data, row.sort);
+      });
+      return { hasRemote: true, value: obj, known: known };
+    }
+    if (!rows.length) return { hasRemote: false, value: undefined, known: known };
+    var arr = rows.map(function (row) {
+      known[row.id] = rowSig(row.data, row.sort);
+      return row.data;
+    });
+    return { hasRemote: true, value: arr, known: known };
+  }
+
+  /* Drop local items that were previously confirmed remote and have since
+     been deleted on another device (prevents resurrecting remote deletes).
+     Items never seen remotely stay, so genuinely local data is never lost. */
+  function stripRemovedRemote(spec, value, prevKnown, remoteKnown) {
+    if (!prevKnown) return value;
+    var removed = {};
+    var any = false;
+    Object.keys(prevKnown).forEach(function (id) {
+      if (!Object.prototype.hasOwnProperty.call(remoteKnown, id)) { removed[id] = true; any = true; }
+    });
+    if (!any) return value;
+    if (spec.kind === "map") {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+      var out = {};
+      Object.keys(value).forEach(function (k) { if (!removed[k]) out[k] = value[k]; });
+      return out;
+    }
+    if (spec.kind === "array") {
+      if (!Array.isArray(value)) return value;
+      return value.filter(function (item) { return !removed[idForValue(spec, item)]; });
+    }
+    return value;
+  }
+
+  /* Remote wins on conflicts; local-only items are kept so they can be pushed. */
+  function unionValue(spec, remoteValue, localValue, localExists) {
+    if (!localExists) return remoteValue;
+    if (spec.kind === "doc") return remoteValue === undefined ? localValue : remoteValue;
+    if (spec.kind === "map") {
+      var out = {};
+      var rv = (remoteValue && typeof remoteValue === "object" && !Array.isArray(remoteValue)) ? remoteValue : {};
+      var lv = (localValue && typeof localValue === "object" && !Array.isArray(localValue)) ? localValue : {};
+      Object.keys(rv).forEach(function (k) { out[k] = rv[k]; });
+      Object.keys(lv).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = lv[k]; });
+      return out;
+    }
+    var arr = Array.isArray(remoteValue) ? remoteValue.slice() : [];
+    var seen = {};
+    arr.forEach(function (item) { seen[idForValue(spec, item)] = true; });
+    (Array.isArray(localValue) ? localValue : []).forEach(function (item) {
+      var id = idForValue(spec, item);
+      if (seen[id]) return;
+      seen[id] = true;
+      arr.push(item);
+    });
+    return arr;
+  }
+
+  /* ── 4. Supabase client bootstrap ─────────────────────────────────────── */
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       if (window.supabase && window.supabase.createClient) return resolve();
@@ -42,11 +346,9 @@
     });
   }
 
-  function getClient() {
-    return client;
-  }
-
+  function getClient() { return client; }
   function isEnabled() { return enabled && !!client; }
+  function getMode() { return mode; }
 
   async function init() {
     if (ready) return ready;
@@ -75,157 +377,471 @@
     return ready;
   }
 
-  function storageKey(key) { return String(key || ""); }
+  /* Detect whether the section tables from assets/supabase-schema.sql exist. */
+  async function detectMode() {
+    if (mode !== "unknown") return mode;
+    if (!client) { mode = "kv"; return mode; }
+    try {
+      var res = await client.from("app_users").select("id").limit(1);
+      if (!res || !res.error) { mode = "tables"; log("Section tables active."); return mode; }
+      log("Section tables not found (" + (res.error.code || res.error.message || "missing") + "). Using kv_store fallback.");
+    } catch (e) {}
+    mode = "kv";
+    return mode;
+  }
+
+  /* ── 5. Table mode: state + push ──────────────────────────────────────── */
+  var known = {};            // actualKey -> { id: stableStringify(data) } as last seen remotely/confirmed
+  var pending = {};          // actualKey -> value waiting to be pushed
+  var pendingUserRefresh = false;
+  var pendingUserEmail = "";
+  var pushTimer = null;
+  var flushBusy = null;
+  var retryCount = 0;
+  var onChangeCb = null;
+  var realtimeOk = false;
+  var lastRealtimeAt = 0;
+  var channel = null;
+  var pollTimer = null;
+  var pollIntervalMs = 2500;
+  var started = false;
+  var pullTimers = {};
+  var lastPullFinishedAt = 0;
+  var META_PREFIX = "drm-sync-meta::"; // persisted "known remote" ids/hashes per key
+
+  function loadKnown(actualKey) {
+    try {
+      var raw = localStorage.getItem(META_PREFIX + actualKey);
+      if (raw !== null) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+  function saveKnown(actualKey, map) {
+    try {
+      if (!map || !Object.keys(map).length) localStorage.removeItem(META_PREFIX + actualKey);
+      else localStorage.setItem(META_PREFIX + actualKey, JSON.stringify(map));
+    } catch (e) {}
+  }
+  function getKnown(actualKey) {
+    if (!Object.prototype.hasOwnProperty.call(known, actualKey)) known[actualKey] = loadKnown(actualKey);
+    return known[actualKey];
+  }
+  function setKnown(actualKey, map) {
+    known[actualKey] = map || {};
+    saveKnown(actualKey, known[actualKey]);
+  }
+
+  /* ── One-time migration of the old kv_store blob into the section tables ──
+     A marker row in kv_store records that migration happened, so it runs once
+     and never re-imports stale data into an emptied table. Each device that
+     opens the upgraded site while the marker is missing adopts the legacy
+     values into its localStorage (union with what it already has) and then
+     uploads them with the normal pushLocalKeys() pass. */
+  var MIGRATION_MARKER = "__drm_sections_v2_migrated";
+
+  async function legacyMigrationPending() {
+    if (!client) return false;
+    try {
+      var marker = await client.from("kv_store").select("key").eq("key", MIGRATION_MARKER).limit(1);
+      if (!marker.error && Array.isArray(marker.data)) return marker.data.length === 0;
+    } catch (e) {}
+    return false;
+  }
+
+  async function adoptLegacyValues() {
+    var res;
+    try { res = await client.from("kv_store").select("key,value"); } catch (e) { return; }
+    if (!res || res.error || !Array.isArray(res.data)) return;
+    res.data.forEach(function (row) {
+      if (!row || !row.key) return;
+      var k = String(row.key);
+      var p = parseKey(k);
+      if (!p) return;                       // skips local-only keys + the marker
+      var val = row.value;
+      if (!hasMeaningfulValue(val)) return;
+      var local = readLocal(k);
+      // Legacy data behaves like a remote seed: it wins same-id conflicts,
+      // while items this device already has locally are kept.
+      var merged = unionValue(p.spec, val, local.value, local.exists);
+      setLocalIfChanged(k, merged);
+    });
+  }
+
+  async function markLegacyMigrated() {
+    try {
+      await client.from("kv_store").upsert({ key: MIGRATION_MARKER, value: { migratedAt: new Date().toISOString() } }, { onConflict: "key" });
+    } catch (e) {}
+  }
+
+  function scheduleFlush(delay) {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { flushPush(); }, typeof delay === "number" ? delay : 20);
+  }
 
   function queuePush(key, value) {
     if (!enabled) return;
-    pending[storageKey(key)] = value;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(flushPush, 350);
+    var actualKey = String(key || "");
+    if (actualKey === USER_KEY) {
+      pendingUserRefresh = true;
+      pendingUserEmail = value && value.email ? String(value.email).trim().toLowerCase() : "";
+      scheduleFlush(20);
+      return;
+    }
+    if (LOCAL_ONLY[actualKey]) return;
+    if (!TABLES[baseOf(actualKey)]) return;
+    pending[actualKey] = value;
+    scheduleFlush(20);
+  }
+
+  function byteSize(row) {
+    try { return JSON.stringify(row).length; } catch (e) { return 1024; }
+  }
+
+  /* Push one section value as row-level upserts/deletes (diff against known). */
+  async function pushKey(actualKey, value, forceAll) {
+    var p = parseKey(actualKey);
+    if (!p) return;
+    var spec = p.spec;
+    var rows = rowsForValue(spec, value);
+    var prev = forceAll ? {} : getKnown(actualKey);
+    var next = {};
+    var upserts = [];
+    var deletes = [];
+    rows.forEach(function (row, index) {
+      var sortVal = spec.kind === "array" ? index : 0;
+      var sig = rowSig(row.data, sortVal);
+      next[row.id] = sig;
+      if (prev[row.id] !== sig) {
+        upserts.push({
+          scope: p.scope,
+          id: row.id,
+          data: row.data === undefined ? null : row.data,
+          sort: sortVal
+        });
+      }
+    });
+    Object.keys(prev).forEach(function (id) {
+      if (!Object.prototype.hasOwnProperty.call(next, id)) deletes.push(id);
+    });
+    if (!upserts.length && !deletes.length) { setKnown(actualKey, next); return; }
+
+    // Upsert in byte-bounded batches (some rows carry proof-of-payment images).
+    var batch = [];
+    var batchBytes = 0;
+    async function sendBatch() {
+      if (!batch.length) return;
+      var sending = batch;
+      batch = [];
+      batchBytes = 0;
+      var res = await client.from(spec.table).upsert(sending, { onConflict: "scope,id" });
+      if (res && res.error) throw res.error;
+    }
+    for (var i = 0; i < upserts.length; i++) {
+      var row = upserts[i];
+      var size = byteSize(row);
+      if (batch.length && (batchBytes + size > 900000 || batch.length >= 25)) await sendBatch();
+      batch.push(row);
+      batchBytes += size;
+    }
+    await sendBatch();
+
+    for (var j = 0; j < deletes.length; j += 100) {
+      var chunk = deletes.slice(j, j + 100);
+      var delRes = await client.from(spec.table).delete().eq("scope", p.scope).in("id", chunk);
+      if (delRes && delRes.error) throw delRes.error;
+    }
+    setKnown(actualKey, next);
+  }
+
+  async function flushOnceTables(keys, snapshot) {
+    var failed = [];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      try {
+        await pushKey(k, snapshot[k], false);
+      } catch (err) {
+        failed.push(k);
+        log("Push failed for " + k, err && err.message ? err.message : err);
+      }
+    }
+    if (pendingUserRefresh) {
+      pendingUserRefresh = false;
+      var email = pendingUserEmail;
+      try {
+        var scopedChanged = await pullUserScoped(email, true);
+        notify(scopedChanged);
+      } catch (e) {}
+    }
+    return failed;
   }
 
   async function flushPush() {
     if (!enabled) return;
     await init();
     if (!client) return;
+    if (flushBusy) return flushBusy;
     var keys = Object.keys(pending);
-    if (!keys.length) return;
-
-    // Snapshot pending
+    if (!keys.length && !pendingUserRefresh) return;
     var snapshot = {};
     keys.forEach(function (k) { snapshot[k] = pending[k]; delete pending[k]; });
 
-    // For shared keys, merge with remote to avoid one device overwriting another device's data.
-    try {
-      var mergeKeys = {
-        "dollarama-preview-registered-users": true,
-        "dollarama-preview-live-chat": true,
-        "dollarama-preview-seller-application": true,
-        "dollarama-preview-all-orders": true,
-        "dollarama-preview-all-payouts": true,
-        "dollarama-preview-all-returns": true,
-        "dollarama-preview-all-reviews": true,
-        "dollarama-preview-deposit-requests": true,
-        "dollarama-preview-loans": true,
-        "dollarama-preview-tickets": true,
-        "dollarama-preview-messages": true,
-        "dollarama-preview-order-status-global": true,
-        "dollarama-preview-balance-adjustments": true,
-        "dollarama-preview-balances": true,
-        "dollarama-preview-crypto-networks": true,
-        "dollarama-preview-role-overrides": true,
-        "dollarama-preview-reviews": true,
-        "dollarama-preview-seller-messages": true,
-        "dollarama-preview-seller-payouts": true,
-        "dollarama-preview-seller-catalog": true,
-        "dollarama-preview-orders": true,
-        "dollarama-preview-returns": true,
-        "dollarama-preview-notifications": true
-      };
-      var res0 = await client.from("kv_store").select("key,value").in("key", keys);
-      var remoteMap = {};
-      if (!res0.error && Array.isArray(res0.data)) {
-        res0.data.forEach(function (row) { remoteMap[String(row.key)] = row.value; });
+    var run = async function () {
+      var m = await detectMode();
+      var failed = [];
+      if (m === "tables") {
+        failed = await flushOnceTables(keys, snapshot);
+      } else {
+        try { await kvPushSnapshot(snapshot); } catch (err) { failed = keys.slice(); log("kv push failed", err); }
       }
-      var noMerge = { "dollarama-preview-admin-state": true, "dollarama-preview-user": true, "dollarama-preview-chat-guest": true };
-      keys.forEach(function (k) {
-        if (!Object.prototype.hasOwnProperty.call(remoteMap, k)) return;
-        if (!noMerge[k] && (mergeKeys[k] || k.indexOf("dollarama-preview-") === 0)) {
-          var merged = mergeValues(snapshot[k], remoteMap[k]);
-          snapshot[k] = merged;
-          try { localStorage.setItem(k, JSON.stringify(snapshot[k])); } catch (e) {}
-        }
-      });
-    } catch (e) {
-      // continue with local snapshot
-    }
-
-    var rows = keys.map(function (k) {
-      return { key: k, value: snapshot[k], updated_at: new Date().toISOString() };
-    });
-    try {
-      var res = await client.from("kv_store").upsert(rows, { onConflict: "key" });
-      if (res.error) throw res.error;
-      lastPushAt = Date.now();
-    } catch (err) {
-      rows.forEach(function (r) { if (!(r.key in pending)) pending[r.key] = r.value; });
-      log("Push failed", err);
-    }
+      if (failed.length) {
+        failed.forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(pending, k)) pending[k] = snapshot[k]; });
+        retryCount = Math.min(retryCount + 1, 2);
+        scheduleFlush(1200 * retryCount);
+      } else {
+        retryCount = 0;
+        if (Object.keys(pending).length || pendingUserRefresh) scheduleFlush(15);
+      }
+    };
+    flushBusy = run().then(function () { flushBusy = null; }, function (err) { flushBusy = null; log("Flush error", err); });
+    return flushBusy;
   }
 
-  async function pullKeys(keys) {
-    await init();
-    if (!client) return { ok: false, changed: [] };
-    var query = client.from("kv_store").select("key,value,updated_at");
-    if (Array.isArray(keys) && keys.length) query = query.in("key", keys);
+  /* ── 6. Table mode: pull + realtime ───────────────────────────────────── */
+  async function fetchRows(spec, scope) {
+    var query = client.from(spec.table).select("id,data,sort").eq("scope", scope);
+    if (spec.kind === "doc") query = query.eq("id", spec.id || "current");
+    if (spec.kind === "array") query = query.order("sort", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true });
     var res = await query;
-    if (res.error) {
-      log("Pull failed", res.error);
-      return { ok: false, changed: [] };
-    }
-    var changed = [];
-    (res.data || []).forEach(function (row) {
-      if (!row || !row.key) return;
-      var k = String(row.key);
-      var next = JSON.stringify(row.value === undefined ? null : row.value);
-      var prev = localStorage.getItem(k);
-      if (prev !== next) {
-        try { localStorage.setItem(k, next); } catch (e) {}
-        changed.push(k);
-      }
-    });
-    return { ok: true, changed: changed };
+    if (res && res.error) throw res.error;
+    return (res && res.data) || [];
   }
 
-  async function pullAll() {
-    return pullKeys(null);
-  }
-
-  function subscribe(onChange) {
-    init().then(function () {
-      if (!client || !client.channel) return;
-      try {
-        var channel = client.channel("kv-store-changes")
-          .on("postgres_changes", { event: "*", schema: "public", table: "kv_store" }, function (payload) {
-            var row = (payload && (payload.new || payload.old)) || {};
-            var key = row.key ? String(row.key) : "";
-            if (key) {
-              // pull just that key
-              pullKeys([key]).then(function (result) {
-                if (result && result.changed && result.changed.length && typeof onChange === "function") onChange(result.changed);
-              });
-            } else {
-              pullAll().then(function (result) {
-                if (result && result.changed && result.changed.length && typeof onChange === "function") onChange(result.changed);
-              });
-            }
-          })
-          .subscribe();
-        window.__drmKvChannel = channel;
-      } catch (err) {
-        log("Realtime unavailable", err);
-      }
-    });
-  }
-
-  function localPreviewKeys() {
+  function scopesFor(base, spec, includeUser) {
     var out = [];
+    function add(scope) {
+      var s = String(scope || "");
+      if (out.indexOf(s) === -1) out.push(s);
+    }
+    var prefix = base + "@@";
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && k.indexOf("dollarama-preview-") === 0) out.push(k);
+        if (k === base) add("");
+        else if (k && k.indexOf(prefix) === 0) add(k.slice(prefix.length));
       }
     } catch (e) {}
+    if (!spec.scoped) add("");
+    else if (includeUser !== false) {
+      var userScope = currentUserScope();
+      if (userScope) add(userScope);
+    }
     return out;
   }
 
-  function hasMeaningfulValue(value) {
-    if (value === null || value === undefined) return false;
-    if (Array.isArray(value)) return value.length > 0;
-    if (typeof value === "object") return Object.keys(value).length > 0;
-    if (typeof value === "string") return value.trim() !== "";
-    return true;
+  /* Pull one section slice, merge remote + local, keep known state in sync. */
+  async function pullScope(base, scope, spec, options) {
+    options = options || {};
+    var actualKey = actualKeyFor(base, scope);
+    var changed = [];
+    var rows;
+    try { rows = await fetchRows(spec, scope); }
+    catch (err) {
+      if (options.logErrors !== false) log("Pull failed for " + spec.table + " (" + scope + ")", err && err.message ? err.message : err);
+      return changed;
+    }
+    var remote = valueFromRows(spec, rows);
+    var local = readLocal(actualKey);
+
+    if (!remote.hasRemote) {
+      // All rows are gone remotely. Drop items that were previously confirmed
+      // remote (deleted elsewhere), but keep never-synced local items.
+      var prevK = getKnown(actualKey);
+      setKnown(actualKey, {});
+      if (Object.keys(prevK).length && local.exists) {
+        var strippedEmpty = stripRemovedRemote(spec, local.value, prevK, {});
+        if (setLocalIfChanged(actualKey, strippedEmpty)) changed.push(actualKey);
+      }
+      return changed; // nothing remote: pushLocalKeys uploads local-only items
+    }
+
+    var prevKnown = getKnown(actualKey);
+    var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
+
+    var remoteChanged = false;
+    if (!local.exists) remoteChanged = true;
+    else if (stableStringify(remote.value) !== stableStringify(localValue)) remoteChanged = true;
+
+    var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null);
+    setKnown(actualKey, remote.known);
+    if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
+    else if (remoteChanged) changed.push(actualKey);
+    return changed;
   }
+
+  async function pullAllTables(options) {
+    options = options || {};
+    var changed = [];
+    var bases = Object.keys(TABLES);
+    var tasks = [];
+    bases.forEach(function (base) {
+      var spec = TABLES[base];
+      scopesFor(base, spec).forEach(function (scope) {
+        tasks.push({ base: base, scope: scope, spec: spec });
+      });
+    });
+    var batchSize = 10;
+    for (var i = 0; i < tasks.length; i += batchSize) {
+      await Promise.all(tasks.slice(i, i + batchSize).map(function (task) {
+        return pullScope(task.base, task.scope, task.spec, {}).then(function (list) {
+          if (!list.length) return;
+          list.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
+          // Optional progressive callback: lets the UI show each section as soon
+          // as its slice arrives instead of waiting for every table.
+          if (typeof options.onSlice === "function") { try { options.onSlice(list); } catch (e) {} }
+        });
+      }));
+    }
+    return changed;
+  }
+
+  async function pushLocalKeys(onlyScope) {
+    var keys = listLocalKeys().filter(function (k) {
+      var p = parseKey(k);
+      if (!p) return false;
+      if (onlyScope !== undefined && onlyScope !== null) return p.scope === onlyScope;
+      return true;
+    });
+    for (var i = 0; i < keys.length; i += 5) {
+      await Promise.all(keys.slice(i, i + 5).map(function (k) {
+        var local = readLocal(k);
+        if (!local.exists) return null;
+        return pushKey(k, local.value, false).catch(function (err) {
+          log("Upload skipped for " + k, err && err.message ? err.message : err);
+        });
+      }));
+    }
+  }
+
+  async function pullUserScoped(email, withPush) {
+    var scope = String(email || "").trim().toLowerCase();
+    if (!scope || mode !== "tables" || !client) return [];
+    var changed = [];
+    var bases = Object.keys(TABLES).filter(function (base) { return TABLES[base].scoped; });
+    for (var i = 0; i < bases.length; i += 10) {
+      await Promise.all(bases.slice(i, i + 10).map(function (base) {
+        return pullScope(base, scope, TABLES[base], {}).then(function (list) {
+          list.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
+        });
+      }));
+    }
+    if (withPush) await pushLocalKeys(scope);
+    return changed;
+  }
+
+  function pullKey(actualKey) {
+    var p = parseKey(actualKey);
+    if (!p || mode !== "tables" || !client) return Promise.resolve(false);
+    return pullScope(p.base, p.scope, p.spec, {}).then(function (list) {
+      if (list.length) notify(list);
+      return list.length > 0;
+    }).catch(function () { return false; });
+  }
+
+  function notify(changedKeys) {
+    if (!changedKeys || !changedKeys.length) return;
+    try { if (typeof onChangeCb === "function") onChangeCb(changedKeys); } catch (e) {}
+  }
+
+  function scheduleKeyPull(actualKey) {
+    if (pullTimers[actualKey]) return;
+    pullTimers[actualKey] = setTimeout(function () {
+      delete pullTimers[actualKey];
+      pullKey(actualKey);
+    }, 35);
+  }
+
+  function handleRealtime(table, payload) {
+    lastRealtimeAt = Date.now();
+    var row = (payload && (payload.new || payload.old)) || {};
+    var scope = row && row.scope !== undefined && row.scope !== null ? String(row.scope) : "";
+    var bases = TABLE_BASES[table] || [];
+    bases.forEach(function (base) {
+      var spec = TABLES[base];
+      if (spec.scoped) {
+        if (!scope) return;
+        var userScope = currentUserScope();
+        var localScopes = scopesFor(base, spec, false);
+        if (scope === userScope || localScopes.indexOf(scope) !== -1) scheduleKeyPull(actualKeyFor(base, scope));
+      } else {
+        scheduleKeyPull(base);
+      }
+    });
+  }
+
+  function subscribe() {
+    if (!client || !client.channel || channel) return;
+    try {
+      channel = client.channel("drm-sections-realtime");
+      ALL_TABLES.forEach(function (table) {
+        channel.on("postgres_changes", { event: "*", schema: "public", table: table }, function (payload) {
+          handleRealtime(table, payload);
+        });
+      });
+      channel.subscribe(function (status) {
+        realtimeOk = status === "SUBSCRIBED";
+        if (realtimeOk) {
+          lastRealtimeAt = Date.now();
+          // Catch anything missed while the socket was connecting.
+          scheduleKeyPullAll();
+        }
+      });
+      window.__drmSectionChannel = channel;
+    } catch (err) {
+      log("Realtime unavailable", err);
+    }
+  }
+
+  var fullPullTimer = null;
+  function scheduleKeyPullAll() {
+    if (fullPullTimer) return;
+    fullPullTimer = setTimeout(function () {
+      fullPullTimer = null;
+      pollTables().catch(function () {});
+    }, 120);
+  }
+
+  async function pollTables() {
+    if (mode !== "tables" || !client) return [];
+    if (Object.keys(pending).length || flushBusy) return [];
+    var changed = await pullAllTables({});
+    lastPullFinishedAt = Date.now();
+    if (changed.length) notify(changed);
+    // Retry any local-only items that have not reached their table yet.
+    await pushLocalKeys();
+    return changed;
+  }
+
+  function schedulePoll(delay) {
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollTick, delay);
+  }
+  async function pollTick() {
+    try {
+      if (!document.hidden && !Object.keys(pending).length && !flushBusy && mode === "tables") {
+        await pollTables();
+      }
+    } catch (e) {}
+    // With a healthy realtime socket, polling is only a slow safety net.
+    schedulePoll(realtimeOk ? 25000 : pollIntervalMs);
+  }
+
+  /* ── 7. Legacy kv_store fallback (used until the new tables are installed) ── */
+  var kvLastPushAt = 0;
+
+  var NO_MERGE = { "dollarama-preview-admin-state": true, "dollarama-preview-user": true, "dollarama-preview-chat-guest": true };
 
   function mergeValues(localVal, remoteVal) {
     if (Array.isArray(localVal) && Array.isArray(remoteVal)) {
@@ -235,10 +851,10 @@
         if (item && typeof item === "object") {
           if (item.id != null) return "id:" + String(item.id);
           if (item.email) return "email:" + String(item.email).toLowerCase();
-          if (item.number) return "number:" + String(item.number);
+          if (item.number != null) return "number:" + String(item.number);
           if (item.key) return "key:" + String(item.key);
         }
-        return "json:" + JSON.stringify(item);
+        return "json:" + stableStringify(item);
       }
       out.forEach(function (item) { seen[keyFor(item)] = true; });
       localVal.forEach(function (item) {
@@ -259,16 +875,66 @@
     return hasMeaningfulValue(remoteVal) ? remoteVal : localVal;
   }
 
-  async function pushLocalMissing(remoteRows) {
+  async function kvPushSnapshot(snapshot) {
+    var keys = Object.keys(snapshot).filter(function (k) { return k.indexOf(PREFIX) === 0 && !NO_MERGE[k]; });
+    if (!keys.length) return;
+    try {
+      var res0 = await client.from("kv_store").select("key,value").in("key", keys);
+      var remoteMap = {};
+      if (!res0.error && Array.isArray(res0.data)) res0.data.forEach(function (row) { remoteMap[String(row.key)] = row.value; });
+      keys.forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(remoteMap, k)) return;
+        var merged = mergeValues(snapshot[k], remoteMap[k]);
+        snapshot[k] = merged;
+        try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+      });
+    } catch (e) {}
+    var rows = keys.map(function (k) { return { key: k, value: snapshot[k], updated_at: new Date().toISOString() }; });
+    for (var i = 0; i < rows.length; i += 10) {
+      var res = await client.from("kv_store").upsert(rows.slice(i, i + 10), { onConflict: "key" });
+      if (res && res.error) throw res.error;
+    }
+    kvLastPushAt = Date.now();
+  }
+
+  async function kvPullKeys(keys) {
     await init();
-    if (!client) return;
-    var remote = {};
-    (remoteRows || []).forEach(function (row) {
+    if (!client) return { ok: false, changed: [] };
+    var query = client.from("kv_store").select("key,value,updated_at");
+    if (Array.isArray(keys) && keys.length) query = query.in("key", keys);
+    var res = await query;
+    if (res.error) { log("Pull failed", res.error); return { ok: false, changed: [] }; }
+    var changed = [];
+    (res.data || []).forEach(function (row) {
       if (!row || !row.key) return;
-      remote[String(row.key)] = row.value;
+      var k = String(row.key);
+      var next = JSON.stringify(row.value === undefined ? null : row.value);
+      var prev = localStorage.getItem(k);
+      if (prev !== next) {
+        try { localStorage.setItem(k, next); } catch (e) {}
+        changed.push(k);
+      }
     });
+    return { ok: true, changed: changed };
+  }
+
+  function kvLocalPreviewKeys() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PREFIX) === 0) out.push(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  async function kvPushLocalMissing(remoteRows) {
+    var remote = {};
+    (remoteRows || []).forEach(function (row) { if (row && row.key) remote[String(row.key)] = row.value; });
     var rows = [];
-    localPreviewKeys().forEach(function (k) {
+    kvLocalPreviewKeys().forEach(function (k) {
+      if (NO_MERGE[k]) return;
       try {
         var raw = localStorage.getItem(k);
         if (raw === null) return;
@@ -280,31 +946,19 @@
           rows.push({ key: k, value: localVal, updated_at: new Date().toISOString() });
         } else {
           var merged = mergeValues(localVal, remoteVal);
-          if (JSON.stringify(merged) !== JSON.stringify(remoteVal)) {
-            rows.push({ key: k, value: merged, updated_at: new Date().toISOString() });
-          }
+          if (JSON.stringify(merged) !== JSON.stringify(remoteVal)) rows.push({ key: k, value: merged, updated_at: new Date().toISOString() });
         }
       } catch (e) {}
     });
-    if (!rows.length) return;
-    try {
-      var res = await client.from("kv_store").upsert(rows, { onConflict: "key" });
-      if (res.error) throw res.error;
-      log("Uploaded/merged local data keys:", rows.length);
-    } catch (err) {
-      log("Initial local upload failed", err);
+    for (var i = 0; i < rows.length; i += 10) {
+      try {
+        var res = await client.from("kv_store").upsert(rows.slice(i, i + 10), { onConflict: "key" });
+        if (res.error) throw res.error;
+      } catch (err) { log("Legacy upload failed", err); }
     }
   }
 
-  async function startAutoSync(options) {
-    await init();
-    if (!client) return;
-    var opts = options || {};
-    var keys = Array.isArray(opts.keys) ? opts.keys : null;
-    var onChange = typeof opts.onChange === "function" ? opts.onChange : null;
-    var intervalMs = Number(opts.intervalMs || 4000);
-
-    // Pull remote first (remote wins), then upload local data that is missing/empty remotely.
+  async function kvStart(keys, intervalMs) {
     var remoteRows = [];
     try {
       var q = client.from("kv_store").select("key,value");
@@ -312,25 +966,104 @@
       var remoteRes = await q;
       if (!remoteRes.error && Array.isArray(remoteRes.data)) remoteRows = remoteRes.data;
     } catch (e) {}
-
-    var first = await pullKeys(keys);
-    if (first.changed.length && onChange) onChange(first.changed);
-
-    await pushLocalMissing(remoteRows);
-
-    // Pull again after upload so this device also gets any merged result.
-    var second = await pullKeys(keys);
-    if (second.changed.length && onChange) onChange(second.changed);
-
-    subscribe(function (changed) { if (onChange) onChange(changed); });
-
+    var first = await kvPullKeys(keys);
+    if (first.changed.length) notify(first.changed);
+    await kvPushLocalMissing(remoteRows);
+    var second = await kvPullKeys(keys);
+    if (second.changed.length) notify(second.changed);
+    try {
+      if (client && client.channel) {
+        var ch = client.channel("kv-store-changes")
+          .on("postgres_changes", { event: "*", schema: "public", table: "kv_store" }, function (payload) {
+            var row = (payload && (payload.new || payload.old)) || {};
+            var key = row.key ? String(row.key) : "";
+            if (key) kvPullKeys([key]).then(function (result) { if (result.changed.length) notify(result.changed); });
+            else kvPullKeys(keys).then(function (result) { if (result.changed.length) notify(result.changed); });
+          })
+          .subscribe();
+        window.__drmKvChannel = ch;
+      }
+    } catch (err) { log("Realtime unavailable", err); }
     setInterval(function () {
       if (document.hidden) return;
-      if (Date.now() - lastPushAt < 1500) return;
-      pullKeys(keys).then(function (result) {
-        if (result.changed.length && onChange) onChange(result.changed);
-      });
-    }, intervalMs);
+      if (Date.now() - kvLastPushAt < 1500) return;
+      kvPullKeys(keys).then(function (result) { if (result.changed.length) notify(result.changed); });
+    }, intervalMs || 3000);
+  }
+
+  /* ── 8. Public API ────────────────────────────────────────────────────── */
+  async function startAutoSync(options) {
+    await init();
+    if (!client) return false;
+    var opts = options || {};
+    if (started) return true;
+    started = true;
+    onChangeCb = typeof opts.onChange === "function" ? opts.onChange : null;
+    pollIntervalMs = Math.max(800, Number(opts.intervalMs || 2500));
+    var m = await detectMode();
+
+    if (m !== "tables") {
+      // ── legacy single-table mode ──
+      if (Object.keys(pending).length) {
+        var snapshot = {};
+        Object.keys(pending).forEach(function (k) { snapshot[k] = pending[k]; delete pending[k]; });
+        try { await kvPushSnapshot(snapshot); } catch (e) {}
+      }
+      await kvStart(Array.isArray(opts.keys) ? opts.keys : null, Number(opts.intervalMs || 3000));
+      return true;
+    }
+
+    // ── section-table mode ──
+    // First run after the SQL is installed: bring the old kv_store blob into
+    // the new section tables (one-time, recorded by a marker row in kv_store).
+    var migrating = await legacyMigrationPending();
+    if (migrating) await adoptLegacyValues();
+
+    // Pull remote sections; onSlice notifies as each slice lands so pages can
+    // render live data progressively instead of waiting for every table.
+    var initialChanged = await pullAllTables({
+      onSlice: function (list) { notify(list); }
+    });
+    if (initialChanged.length) notify(initialChanged);
+
+    // Upload local-only data (and anything adopted from kv_store above).
+    await pushLocalKeys();
+    if (migrating) await markLegacyMigrated();
+
+    var secondChanged = await pullAllTables({});
+    if (secondChanged.length) notify(secondChanged);
+
+    if (pendingUserRefresh) { var em = pendingUserEmail; pendingUserRefresh = false; try { await pullUserScoped(em, true); } catch (e) {} }
+
+    subscribe();
+    schedulePoll(600);
+    return true;
+  }
+
+  async function pullKeys(keys) {
+    await init();
+    if (!client) return { ok: false, changed: [] };
+    var m = await detectMode();
+    if (m !== "tables") return kvPullKeys(keys);
+    var changed = [];
+    var list = Array.isArray(keys) ? keys.map(function (k) { return String(k); }) : listLocalKeys();
+    for (var i = 0; i < list.length; i++) {
+      var p = parseKey(list[i]);
+      if (!p) continue;
+      var res = await pullScope(p.base, p.scope, p.spec, {});
+      res.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
+    }
+    return { ok: true, changed: changed };
+  }
+
+  async function pullAll() {
+    await init();
+    if (!client) return { ok: false, changed: [] };
+    var m = await detectMode();
+    if (m !== "tables") return kvPullKeys(null);
+    var changed = await pullAllTables({});
+    if (changed.length) notify(changed);
+    return { ok: true, changed: changed };
   }
 
   window.DRM_BACKEND = {
@@ -341,6 +1074,11 @@
     pullKeys: pullKeys,
     pullAll: pullAll,
     startAutoSync: startAutoSync,
-    getClient: getClient
+    getClient: getClient,
+    getMode: getMode,
+    // exports for tests / debugging
+    _tables: TABLES,
+    _localOnly: LOCAL_ONLY,
+    _mergeValues: mergeValues
   };
 })();

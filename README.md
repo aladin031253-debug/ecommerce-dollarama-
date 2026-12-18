@@ -44,7 +44,29 @@ No build command, environment variables or server are required. (If you keep the
 - Support tickets, live-chat preview, searchable FAQ and all policy pages
 - Country and currency selectors, newsletter signup, notification centre and messages
 
-All state is stored in your browser with `localStorage`. There is no server: accounts are not authenticated, no payment is processed, and data is not shared between devices. The UI says so wherever it matters.
+All state is stored in your browser with `localStorage` as the instant local cache, and (when configured) synced to Supabase in real time — see **Backend sync** below. Accounts are still a preview login (no Supabase Auth), and no payment is processed.
+
+## Backend sync (Supabase)
+
+Every section of the site has its own Supabase table, so registrations, orders, loan/deposit requests, tickets, chat messages, payouts, returns, balances and seller catalog changes reach the admin dashboard on any device instantly.
+
+**One-time setup**
+
+1. Open your Supabase project → **SQL Editor** → paste and run `assets/supabase-schema.sql`. It is safe to re-run.
+2. Confirm `assets/supabase-config.js` holds your project URL and anon key.
+3. Deploy the site files (any static host, e.g. GitHub Pages). No build step.
+
+**How it works**
+
+- `assets/backend.js` keeps `localStorage` as the synchronous cache (keys stay `dollarama-preview-*`). Every write is diffed and pushed as row-level upserts/deletes to its section table; two devices never overwrite each other's items.
+- One realtime channel subscribes to every table. Remote changes are pulled and dispatched as `drm:sync` events, so the admin, seller, account and storefront pages refresh the moment something changes. Polling is only a slow safety net.
+- On first run after the SQL is installed, data from the old `kv_store` table is migrated once into the section tables (recorded by a marker row in `kv_store`).
+- If the new tables are missing, the backend automatically falls back to the original `kv_store` sync so the site keeps working.
+- Section tables (all use `scope`, `id`, `data jsonb`, `sort`, timestamps; PK `(scope, id)`):
+  - Shared: `app_users`, `role_overrides`, `seller_applications`, `orders`, `payouts`, `returns`, `reviews`, `deposit_requests`, `loans`, `tickets`, `live_chat`, `balance_adjustments`, `balances`, `crypto_networks`, `coin_prices`, `commissions`, `newsletter_subscribers`, `order_status_global`
+  - Per-account (`scope` = account email): `carts`, `wishlists`, `cart_coupons`, `user_preferences`, `profiles`, `addresses`, `cards`, `customer_orders`, `customer_returns`, `order_status_overrides`, `messages`, `customer_chat`, `customer_reviews`, `notifications`, `viewed_products`, `recent_searches`
+  - Seller (`scope` = seller email): `seller_catalog`, `seller_payouts`, `store_profiles`, `seller_coupons`, `seller_messages`, `crypto_deposits`, `seller_spending`
+- Security: the schema ships permissive **demo** RLS policies (anon key can read/write) to match the preview's password-only login. Tighten them before handling real customer data.
 
 ## Structure
 
@@ -58,6 +80,9 @@ assets/dash-account.js customer account, notifications and messages
 assets/dash-seller.js  seller dashboard
 assets/dash-admin.js   admin dashboard
 assets/data.js         catalogue, categories, FAQs, policies and demo data
+assets/backend.js      Supabase sync engine (section tables + kv_store fallback)
+assets/supabase-config.js   Supabase URL + anon key
+assets/supabase-schema.sql  full backend schema (tables, RLS, realtime)
 assets/products/       generated SVG product artwork
 ```
 

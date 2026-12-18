@@ -423,6 +423,8 @@
     Object.keys(localStorage).forEach(function (key) {
       if (key.indexOf("dollarama-preview-") === 0 && (key.slice(-suffix.length) === suffix || key === USER_KEY)) {
         localStorage.removeItem(key);
+        // forget the sync snapshot too so a wiped account starts clean
+        localStorage.removeItem("drm-sync-meta::" + key);
       }
     });
     user = null;
@@ -1784,10 +1786,17 @@
     });
 
     window.addEventListener("storage", function (event) {
-      if (!event || event.key !== CHAT_KEY) return;
+      if (!event || event.key !== LIVE_CHAT_KEY) return;
       renderChat();
     });
-    chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 3000);
+    // New chat messages arrive from Supabase via the backend's realtime pull.
+    window.addEventListener("drm:sync", function (event) {
+      var changed = event && event.detail && event.detail.changed;
+      if (changed && changed.indexOf(LIVE_CHAT_KEY) === -1) return;
+      renderChat();
+    });
+    // Slow safety net only; realtime events above are the primary refresh.
+    chatTimer = setInterval(function () { if (!document.hidden) renderChat(); }, 15000);
   }
 
   /* ── dashboard sidebars → mobile hamburger drawer ── */

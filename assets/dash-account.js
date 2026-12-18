@@ -595,21 +595,32 @@
       var mount = $("#account-panel");
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
-        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if (tag === "input" || tag === "textarea" || tag === "select") {
+          if (String(active.value === undefined ? "" : active.value) !== "") return;
+        }
       }
       var next = (location.hash || "#overview").slice(1);
       if (!PANEL_TITLES[next]) next = "overview";
       renderPanel(next);
     };
+    var accountRefreshTimer = null;
+    var queueAccountRefresh = function () {
+      if (accountRefreshTimer) return;
+      accountRefreshTimer = setTimeout(function () { accountRefreshTimer = null; liveAccountRefresh(); }, 30);
+    };
     window.addEventListener("storage", function (event) {
       if (!event || !event.key) return;
-      if (event.key.indexOf("dollarama-preview-") !== 0) return;
-      liveAccountRefresh();
+      if (String(event.key).indexOf("dollarama-preview-") !== 0) return;
+      queueAccountRefresh();
     });
+    // Instant refresh when the backend pulls new data (orders, returns, chat…).
+    window.addEventListener("drm:sync", function () { queueAccountRefresh(); });
+    window.addEventListener("drm:sync-ready", function () { liveAccountRefresh(); });
+    // Slow safety net only; realtime events above drive the live updates.
     setInterval(function () {
       if (document.hidden) return;
       liveAccountRefresh();
-    }, 4000);
+    }, 15000);
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!PANEL_TITLES[next]) next = "overview";
@@ -667,6 +678,16 @@
       render();
       toast("Read notifications cleared.");
     });
+    var notifRefreshTimer = null;
+    var queueNotifRefresh = function () {
+      if (notifRefreshTimer) return;
+      notifRefreshTimer = setTimeout(function () { notifRefreshTimer = null; render(); }, 30);
+    };
+    window.addEventListener("storage", function (event) {
+      if (event && String(event.key || "").indexOf("dollarama-preview-") === 0) queueNotifRefresh();
+    });
+    window.addEventListener("drm:sync", function () { queueNotifRefresh(); });
+    window.addEventListener("drm:sync-ready", function () { render(); });
     render();
   }
 
@@ -721,6 +742,23 @@
       var log = $("#message-log");
       if (log) log.scrollTop = log.scrollHeight;
     }
+    var msgRefreshTimer = null;
+    var queueMsgRefresh = function () {
+      if (msgRefreshTimer) return;
+      msgRefreshTimer = setTimeout(function () {
+        msgRefreshTimer = null;
+        var input = $("#message-input");
+        if (input && document.activeElement === input) return; // don't interrupt typing
+        local = read(LOCAL_MESSAGES_KEY, []);
+        all = seeded.concat(local);
+        render();
+      }, 30);
+    };
+    window.addEventListener("storage", function (event) {
+      if (event && String(event.key || "").indexOf("dollarama-preview-") === 0) queueMsgRefresh();
+    });
+    window.addEventListener("drm:sync", function () { queueMsgRefresh(); });
+    window.addEventListener("drm:sync-ready", function () { queueMsgRefresh(); });
     render();
   }
 

@@ -127,11 +127,18 @@
     };
   }
 
-  var state = read(STATE_KEY, null);
+  var state = null;
+
+  /* Rebuilds the admin state from the persisted admin doc + latest live
+     sections (registrations, orders, payouts, returns, reviews, tickets,
+     applications). Called once at boot and again on every sync / storage
+     event so new registrations and requests appear in the panel instantly. */
+  function hydrateState() {
   if (!state || state.version !== 2) {
-    state = seedState();
-    write(STATE_KEY, state);
+    var persistedState = read(STATE_KEY, null);
+    state = (persistedState && persistedState.version === 2) ? persistedState : seedState();
   }
+  var __beforeHydrate = JSON.stringify(state);
   // Live data created in this browser since the admin state was last opened.
   var initialStatusOverrides = read(GLOBAL_STATUS_KEY, {});
   state.orders = read("dollarama-preview-all-orders", []).map(function (order) {
@@ -243,7 +250,11 @@
     });
     if (regChanged) write("dollarama-preview-registered-users", reg);
   }
-  write(STATE_KEY, state);
+  // Persist only when hydration actually added/changed something (avoids
+  // write loops between open admin tabs).
+  if (JSON.stringify(state) !== __beforeHydrate) write(STATE_KEY, state);
+  }
+  hydrateState();
   function save() { write(STATE_KEY, state); }
   function log(action, entity) {
     state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Alex Company", date: new Date().toISOString() });
@@ -1376,31 +1387,48 @@
       });
     });
     var liveAdminRefresh = function () {
+      // Never interrupt someone typing into a panel form field.
       var active = document.activeElement;
       var mount = $("#admin-panel");
+      var restoreFocusId = "", restoreSelStart = null, restoreSelEnd = null;
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
-        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if (tag === "input" || tag === "textarea" || tag === "select") {
+          if (String(active.value === undefined ? "" : active.value) !== "") return;
+          // Empty field (e.g. the reply box): re-render but keep the caret here.
+          if (active.id) {
+            restoreFocusId = active.id;
+            try { restoreSelStart = active.selectionStart; restoreSelEnd = active.selectionEnd; } catch (e) {}
+          }
+        }
       }
+      hydrateState();
       var id = (location.hash || "#overview").slice(1); if (!TITLES[id]) id = "overview"; renderPanel(id);
+      if (restoreFocusId) {
+        var again = document.getElementById(restoreFocusId);
+        if (again && again.closest && again.closest("#admin-panel")) {
+          try {
+            again.focus();
+            if (restoreSelStart !== null && typeof again.setSelectionRange === "function") again.setSelectionRange(restoreSelStart, restoreSelEnd);
+          } catch (e) {}
+        }
+      }
+    };
+    // Coalesce bursts of sync/storage notifications into one instant refresh.
+    var adminRefreshTimer = null;
+    var queueAdminRefresh = function () {
+      if (adminRefreshTimer) return;
+      adminRefreshTimer = setTimeout(function () { adminRefreshTimer = null; liveAdminRefresh(); }, 30);
     };
     window.addEventListener("storage", function (event) {
       if (!event || !event.key) return;
-      if (event.key.indexOf("dollarama-preview-") !== 0) return;
-      liveAdminRefresh();
+      if (String(event.key).indexOf("dollarama-preview-") !== 0) return;
+      queueAdminRefresh();
     });
-    var __drmSyncReloaded = false;
-    window.addEventListener("drm:sync", function () { liveAdminRefresh(); });
-    window.addEventListener("drm:sync-ready", function () {
-      if (__drmSyncReloaded) return;
-      if (sessionStorage.getItem("drm-admin-sync-reloaded") === "1") {
-        sessionStorage.removeItem("drm-admin-sync-reloaded");
-        return;
-      }
-      __drmSyncReloaded = true;
-      sessionStorage.setItem("drm-admin-sync-reloaded", "1");
-      liveAdminRefresh();
-    });
+    // Backend events are only fired for changes pulled from Supabase (other
+    // devices), so refreshing here never fights the admin's own clicks.
+    window.addEventListener("drm:sync", function () { queueAdminRefresh(); });
+    window.addEventListener("drm:sync-ready", function () { liveAdminRefresh(); });
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
