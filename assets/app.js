@@ -1704,6 +1704,10 @@
       var messages = chatMessages().filter(function (message) { return message.thread === identity.thread; });
       function sellerFormHtml(message) {
         var current = read("dollarama-preview-seller-application", null);
+        var scopedCurrent = null;
+        try { scopedCurrent = read("dollarama-preview-seller-application@@" + String(identity.email || "").toLowerCase(), null); } catch (e) { scopedCurrent = null; }
+        if (scopedCurrent && String(scopedCurrent.email || "").toLowerCase() === String(identity.email || "").toLowerCase()) current = scopedCurrent;
+        else if (current && String(current.email || "").toLowerCase() !== String(identity.email || "").toLowerCase()) current = scopedCurrent || null;
         var uid = "chat-sa-" + String(message.id || Date.now());
         var countries = Object.keys((SITE && SITE.countries) || {}).sort(function (a, b) {
           var la = ((SITE.countries[a] || {}).label) || a;
@@ -1974,6 +1978,9 @@
           status: "pending", date: new Date().toISOString(), note: "", reviewedAt: ""
         };
         write("dollarama-preview-seller-application", application);
+        // Also mirror the application under the email-scoped key so the admin
+        // dashboard (and any device) sees it immediately, even before sync.
+        try { write("dollarama-preview-seller-application@@" + email, application); } catch (e) {}
         var reg = read("dollarama-preview-registered-users", []);
         reg = reg.map(function (entry) {
           if (String(entry.email || "").toLowerCase() !== email) return entry;

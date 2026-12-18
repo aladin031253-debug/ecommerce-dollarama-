@@ -765,6 +765,40 @@
     return changed;
   }
 
+  // Seller applications are stored as one doc per scope (email). Admin needs to
+  // see every scope, not just scopes already present in localStorage.
+  async function pullAllSellerApplicationScopes(changed, options) {
+    options = options || {};
+    var base = "dollarama-preview-seller-application";
+    var spec = TABLES[base];
+    if (!spec) return;
+    try {
+      var res = await rest(spec.table + "?select=scope,id,data,sort&order=created_at.asc");
+      if (res && res.error) throw res.error;
+      var rows = (res && res.data) || [];
+      var byScope = {};
+      rows.forEach(function (row) {
+        var scope = String((row && row.scope) || "");
+        (byScope[scope] = byScope[scope] || []).push(row);
+      });
+      Object.keys(byScope).forEach(function (scope) {
+        var actualKey = actualKeyFor(base, scope);
+        var remote = valueFromRows(spec, byScope[scope]);
+        if (!remote.hasRemote) return;
+        var local = readLocal(actualKey);
+        var prevKnown = getKnown(actualKey);
+        var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
+        var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
+        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null);
+        setKnown(actualKey, remote.known);
+        if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
+        else if (remoteChanged) changed.push(actualKey);
+      });
+    } catch (err) {
+      if (options.logErrors !== false) log("Seller applications pull failed", err && err.message ? err.message : err);
+    }
+  }
+
   async function pullAllTables(options) {
     options = options || {};
     var changed = [];
@@ -788,6 +822,7 @@
         });
       }));
     }
+    await pullAllSellerApplicationScopes(changed, options);
     return changed;
   }
 
@@ -861,6 +896,9 @@
         if (scope === userScope || localScopes.indexOf(scope) !== -1) scheduleKeyPull(actualKeyFor(base, scope));
       } else {
         scheduleKeyPull(base);
+        // Some global docs (e.g. seller applications) are also written per-email
+        // scope so each seller device can read its own row. Pull those scoped rows too.
+        if (scope) scheduleKeyPull(actualKeyFor(base, scope));
       }
     });
   }
