@@ -1172,8 +1172,41 @@
     });
     // send order
     var assignSeller = $("#assign-seller"); var assignItem = $("#assign-item"); var assignQty = $("#assign-qty"); var assignTotal = $("#assign-total");
-    function refreshAssignItems() { if (!assignSeller || !assignItem) return; var items = sellerInventoryItems(assignSeller.value); assignItem.innerHTML = items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>'; assignItem.disabled = !items.length; updateAssignTotal(); }
-    function updateAssignTotal() { if (!assignItem || !assignTotal) return; var items = sellerInventoryItems(assignSeller ? assignSeller.value : ""); var selected = items.find(function (p) { return String(p.id) === String(assignItem.value); }); var qty = Math.max(1, Number(assignQty && assignQty.value) || 1); if (!selected) { assignTotal.textContent = ""; return; } var total = Math.round(Number(selected.price || 0) * qty * 100); assignTotal.textContent = "Order total: " + money(total) + " · Seller receives: " + money(sellerNetCents(total)) + " after commissions."; }
+    function refreshAssignItems() {
+      if (!assignSeller || !assignItem) return;
+      var items = sellerInventoryItems(assignSeller.value);
+      assignItem.innerHTML = items.length ? items.map(function (product) {
+        var stock = Math.max(0, Number(product.stock) || 0);
+        return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (stock > 0 ? stock + " in stock" : "out of stock") + ")</option>";
+      }).join("") : '<option value="">No items in this seller\'s inventory</option>';
+      assignItem.disabled = !items.length;
+      if (assignQty) {
+        var first = items[0];
+        var max = first ? Math.max(1, Number(first.stock) || 1) : 1;
+        assignQty.max = String(max);
+        if (Number(assignQty.value) > max) assignQty.value = String(max);
+        if (!Number(assignQty.value) || Number(assignQty.value) < 1) assignQty.value = "1";
+      }
+      updateAssignTotal();
+    }
+    function updateAssignTotal() {
+      if (!assignItem || !assignTotal) return;
+      var items = sellerInventoryItems(assignSeller ? assignSeller.value : "");
+      var selected = items.find(function (p) { return String(p.id) === String(assignItem.value); });
+      var maxStock = selected ? Math.max(0, Number(selected.stock) || 0) : 0;
+      if (assignQty) {
+        if (maxStock > 0) assignQty.max = String(maxStock);
+        else assignQty.removeAttribute("max");
+      }
+      var qty = Math.max(1, Math.floor(Number(assignQty && assignQty.value) || 1));
+      if (maxStock > 0 && qty > maxStock) {
+        qty = maxStock;
+        if (assignQty) assignQty.value = String(qty);
+      }
+      if (!selected) { assignTotal.textContent = ""; return; }
+      var total = Math.round(Number(selected.price || 0) * qty); // price is cents
+      assignTotal.textContent = "Order total: " + money(total) + " · Seller receives: " + money(sellerNetCents(total)) + " after commissions." + (maxStock > 0 ? " (Max: " + maxStock + ")" : "");
+    }
     if (assignSeller) assignSeller.addEventListener("change", function () {
       var email = String(assignSeller.value || "").toLowerCase();
       if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys && email) {
@@ -1195,7 +1228,13 @@
       var qty = Math.max(1, Math.floor(Number(assignQty.value) || 1));
       if (!seller) return toast("Select a registered seller.");
       if (!product) return toast("Select an item from this seller's inventory.");
-      var total = Math.round(Number(product.price || 0) * qty * 100);
+      var maxStock = Math.max(0, Number(product.stock) || 0);
+      if (maxStock > 0 && qty > maxStock) {
+        qty = maxStock;
+        if (assignQty) assignQty.value = String(maxStock);
+        toast("Quantity limited to seller stock (" + maxStock + ").");
+      }
+      var total = Math.round(Number(product.price || 0) * qty); // price is cents
       var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "processing", adminStatus: "processing", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "processing", message: "Order assigned to seller by company.", date: new Date().toISOString() }] };
       var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
       log("Order sent to seller", order.number + " -> " + seller.email); save(); toast("Order sent to seller."); renderPanel("sendorder");
