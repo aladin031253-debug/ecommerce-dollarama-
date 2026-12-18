@@ -401,7 +401,7 @@
   }
 
   function getClient() { return client; }
-  function isEnabled() { return enabled && !!client; }
+  function isEnabled() { return !!enabled; }
   function getMode() { return mode; }
 
   async function rest(path, options) {
@@ -440,21 +440,27 @@
         log("Supabase config missing. Using localStorage only.");
         return null;
       }
-      await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js");
-      if (!(window.supabase && window.supabase.createClient)) {
-        enabled = false;
-        log("Supabase library unavailable. Using localStorage only.");
-        return null;
+      // Data sync uses direct REST (works even when supabase-js CDN is blocked).
+      // The JS client is optional and only used for realtime subscriptions.
+      try {
+        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js");
+        if (window.supabase && window.supabase.createClient) {
+          client = window.supabase.createClient(url, anonKey, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+          });
+          log("Supabase connected (REST + realtime client).");
+        } else {
+          client = null;
+          log("Supabase JS client unavailable; using REST sync only.");
+        }
+      } catch (err) {
+        client = null;
+        log("Supabase JS client unavailable; using REST sync only.", err);
       }
-      client = window.supabase.createClient(url, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-      });
-      log("Supabase connected.");
       return client;
     })().catch(function (err) {
-      enabled = false;
       client = null;
-      log("Init failed, using localStorage only.", err);
+      log("Init warning (REST sync still available).", err);
       return null;
     });
     return ready;
@@ -463,7 +469,7 @@
   /* Detect whether the section tables from assets/supabase-schema.sql exist. */
   async function detectMode() {
     if (mode !== "unknown") return mode;
-    if (!client) { mode = "kv"; return mode; }
+    if (!enabled) { mode = "kv"; return mode; }
     try {
       var res = await rest("app_users?select=id&limit=1");
       if (!res || !res.error) { mode = "tables"; log("Section tables active."); return mode; }
@@ -526,7 +532,7 @@
   var MIGRATION_MARKER = "__drm_sections_v2_migrated";
 
   async function legacyMigrationPending() {
-    if (!client) return false;
+    if (!enabled) return false;
     try {
       var marker = await rest("kv_store?select=key&key=eq." + encodeURIComponent(MIGRATION_MARKER) + "&limit=1");
       if (!marker.error && Array.isArray(marker.data)) return marker.data.length === 0;
@@ -665,7 +671,7 @@
   async function flushPush() {
     if (!enabled) return;
     await init();
-    if (!client) return;
+    if (!enabled) return;
     if (flushBusy) return flushBusy;
     var keys = Object.keys(pending);
     if (!keys.length && !pendingUserRefresh) return;
@@ -846,7 +852,7 @@
 
   async function pullUserScoped(email, withPush) {
     var scope = String(email || "").trim().toLowerCase();
-    if (!scope || mode !== "tables" || !client) return [];
+    if (!scope || mode !== "tables" || !enabled) return [];
     var changed = [];
     var bases = Object.keys(TABLES).filter(function (base) { return TABLES[base].scoped; });
     for (var i = 0; i < bases.length; i += 10) {
@@ -862,7 +868,7 @@
 
   function pullKey(actualKey) {
     var p = parseKey(actualKey);
-    if (!p || mode !== "tables" || !client) return Promise.resolve(false);
+    if (!p || mode !== "tables" || !enabled) return Promise.resolve(false);
     return pullScope(p.base, p.scope, p.spec, {}).then(function (list) {
       if (list.length) notify(list);
       return list.length > 0;
@@ -936,7 +942,7 @@
   }
 
   async function pollTables() {
-    if (mode !== "tables" || !client) return [];
+    if (mode !== "tables" || !enabled) return [];
     if (Object.keys(pending).length || flushBusy) return [];
     var changed = await pullAllTables({});
     lastPullFinishedAt = Date.now();
@@ -1022,7 +1028,7 @@
 
   async function kvPullKeys(keys) {
     await init();
-    if (!client) return { ok: false, changed: [] };
+    if (!enabled) return { ok: false, changed: [] };
     var path = "kv_store?select=key,value,updated_at";
     if (Array.isArray(keys) && keys.length) path += "&key=in.(" + keys.map(function(k){ return encodeURIComponent(k); }).join(",") + ")";
     var res = await rest(path);
@@ -1117,7 +1123,7 @@
   /* ── 8. Public API ────────────────────────────────────────────────────── */
   async function startAutoSync(options) {
     await init();
-    if (!client) return false;
+    if (!enabled) return false;
     var opts = options || {};
     if (started) return true;
     started = true;
@@ -1174,7 +1180,7 @@
 
   async function pullKeys(keys) {
     await init();
-    if (!client) return { ok: false, changed: [] };
+    if (!enabled) return { ok: false, changed: [] };
     var m = await detectMode();
     if (m !== "tables") return kvPullKeys(keys);
     var changed = [];
@@ -1191,7 +1197,7 @@
 
   async function pullAll() {
     await init();
-    if (!client) return { ok: false, changed: [] };
+    if (!enabled) return { ok: false, changed: [] };
     var m = await detectMode();
     if (m !== "tables") return kvPullKeys(null);
     var changed = await pullAllTables({});
