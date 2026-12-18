@@ -1503,7 +1503,7 @@
         var tag = (active.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select") {
           var activeValue = String(active.value === undefined ? "" : active.value);
-          var isChatReply = active.id === "admin-chat-reply";
+          var isChatReply = active.id === "admin-chat-input";
           if (activeValue !== "" && !isChatReply) return;
           // Empty field or chat reply: re-render but keep caret/value.
           if (active.id) {
