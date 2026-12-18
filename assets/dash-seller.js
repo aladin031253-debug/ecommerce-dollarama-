@@ -393,6 +393,7 @@
     var rate = fees();
     var net = Math.round(gross * rate.netRate);
     var deliveredNet = Math.round(deliveredGross * rate.netRate);
+    var commissionEarned = Math.round(deliveredGross * (Number(rate.seller || 0) / 100));
     var deposits = cryptoDeposits()
       .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
     var pending = Math.round((gross - deliveredGross) * rate.netRate);
@@ -408,7 +409,9 @@
       available: Math.max(0, deliveredNet + deposits + adjustments - reserved - spent),
       delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid),
       ordersPlaced: sellerOrders().length, deliveredUnits: unitsSold(delivered),
-      invested: spent, withdrawn: withdrawn
+      invested: spent, withdrawn: withdrawn,
+      commissionEarned: commissionEarned,
+      investedPlusCommission: spent + commissionEarned
     };
   }
   function sellerArt(product) {
@@ -493,7 +496,7 @@
       var orders = sellerOrders();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
-        [["Revenue (sold items)", money(stats.deliveredNet), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
+        [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.investedPlusCommission), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
@@ -613,7 +616,7 @@
       ledger.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
       return '<div class="stat-grid">' +
-        [["Available now", money(earn.available), "wallet"], ["Sales (net)", money(earn.net), "chart"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Spent on stock", money(earn.spent), "box"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
+        [["Available now (withdrawable)", money(earn.available), "wallet"], ["Commission earned (delivered)", money(earn.commissionEarned), "chart"], ["Invested + commission", money(earn.investedPlusCommission), "tag"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Commission is the seller commission (" + earnRate.seller + "%) and the company commission (" + earnRate.admin + "%); you receive the remainder of each delivered order.</p>" +
@@ -784,7 +787,10 @@
       var delivered = paid.filter(function (order) { return orderStatus(order) === "delivered"; });
       var pending = paid.filter(function (order) { return orderStatus(order) !== "delivered" && orderStatus(order) !== "cancelled" && orderStatus(order) !== "refunded"; });
       var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+      var deliveredGross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
+      var rate = fees();
       var net = sellerNet(gross);
+      var commissionEarned = Math.round(deliveredGross * (Number(rate.seller || 0) / 100));
       var units = unitsSold(paid);
       var avg = paid.length ? Math.round(gross / paid.length) : 0;
       var byProduct = {};
@@ -804,7 +810,7 @@
           '<button type="button" class="chip" data-analytics-range="30" aria-pressed="' + (rangeDays === 30 ? "true" : "false") + '">Last 30 days</button>' +
         '</div></div>' +
         '<div class="stat-grid">' +
-          [["Gross sales", money(gross), "chart"], ["Net earnings (after fees)", money(net), "wallet"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"], ["Avg. order value", money(avg), "tag"]].map(function (stat) {
+          [["Commission earned (delivered)", money(commissionEarned), "chart"], ["Gross sales (period)", money(gross), "wallet"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"], ["Avg. order value", money(avg), "tag"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:.6rem">Showing last ' + rangeDays + ' days. Pending/processing in this period: <strong>' + pending.length + '</strong>. All-time paid orders: <strong>' + allPaid.length + '</strong>.</p>' +
