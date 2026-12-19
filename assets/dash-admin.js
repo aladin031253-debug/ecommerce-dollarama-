@@ -296,13 +296,14 @@
   }
   function syncGlobalOrderStatus(number, status, message) {
     var list = read("dollarama-preview-all-orders", []);
+    var now = new Date().toISOString();
     write("dollarama-preview-all-orders", list.map(function (order) {
       if (order.number !== number) return order;
       var timeline = (order.timeline || []).slice();
       if (!timeline.some(function (event) { return event.status === status; })) {
-        timeline.push({ status: status, message: message || ("Order marked " + status + "."), date: new Date().toISOString() });
+        timeline.push({ status: status, message: message || ("Order marked " + status + "."), date: now });
       }
-      return Object.assign({}, order, { status: status, timeline: timeline });
+      return Object.assign({}, order, { status: status, updatedAt: now, timeline: timeline });
     }));
   }
   function adminOrderStatus(order) {
@@ -364,7 +365,7 @@
       if (!timeline.some(function (event) { return event.status === "delivered"; })) {
         timeline.push({ status: "delivered", message: "Delivered by the company.", date: now });
       }
-      return Object.assign({}, order, { status: "delivered", timeline: timeline });
+      return Object.assign({}, order, { status: "delivered", updatedAt: now, timeline: timeline });
     }));
     return { count: pending.length, credited: credited };
   }
@@ -389,34 +390,41 @@
   function sellerInventoryItems(sellerEmail) {
     var email = String(sellerEmail || "").toLowerCase();
     if (!email) return [];
-    // Seller catalogs are stored per-seller (scoped key). Fall back to legacy global key.
+    // Seller catalogs are stored per-seller (scoped key). Read the raw scoped key
+    // so it works for the admin account no matter which seller is selected.
     var scoped = read("dollarama-preview-seller-catalog@@" + email, null);
-    var global = read("dollarama-preview-seller-catalog", null);
-    var list = Array.isArray(scoped) ? scoped : (Array.isArray(global) ? global : []);
+    var legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem("dollarama-preview-seller-catalog")); } catch (e) {}
+    var list = Array.isArray(scoped) ? scoped : (Array.isArray(legacy) ? legacy : []);
     // Keep items that belong to this seller's catalog.
     var filtered = list.filter(function (item) {
       if (!item) return false;
       if (item.sellerEmail) return String(item.sellerEmail).toLowerCase() === email;
       return true;
     });
-    // If scoped key exists but is empty, don't fall back to unrelated global items.
-    if (!filtered.length && !scoped && !global) {
+    // If no scoped catalog exists yet, fall back to listed storefront products.
+    if (!filtered.length && !scoped && !legacy) {
       filtered = D.PRODUCTS.filter(function (product) {
         var seller = adminSellers().find(function (s) { return s.email === email; });
         if (!seller) return false;
         return String(product.store || "").toLowerCase() === String(seller.store || "").toLowerCase();
       });
     }
-    // Only show items that are actually in stock / available in inventory.
-    filtered = filtered.filter(function (item) { return Number(item.stock) > 0; });
-    // Deduplicate by id
+    // Show every product in the seller's store, including out-of-stock ones
+    // (stock 0 is labelled in the dropdown; in-stock items are listed first).
     var seen = {};
-    return filtered.filter(function (item) {
+    var out = filtered.filter(function (item) {
       var id = String(item.id || item.productId || item.name || "");
       if (!id || seen[id]) return false;
       seen[id] = true;
       return true;
     });
+    out.sort(function (a, b) {
+      var as = Number(a.stock) > 0 ? 0 : 1;
+      var bs = Number(b.stock) > 0 ? 0 : 1;
+      return as - bs;
+    });
+    return out;
   }
 
   var GROUPS = [
@@ -549,7 +557,7 @@
             '<td><span class="cell-main">' + esc(String(uid)) + "</span></td>" +
             "<td>" + badge(user.role === "admin" ? "company" : user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
               (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
-            "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
+            "<td>" + (Number(user.orders) || 0) + "</td><td>" + money(Number(user.spent) || 0) + "</td>" +
             '<td><span class="cell-main">' + money(bal) + '</span><span class="cell-sub">wallet</span></td>' +
             "<td>" + badge(user.status, user.status === "active" ? "badge-green" : "badge-yellow") + "</td>" +
             "<td>" + formatDate(user.joined) + "</td>" +
@@ -1139,7 +1147,7 @@
         log("Order delivered", number); save(); toast("Order marked delivered."); renderPanel(id);
       });
     });
-    var deliverAllBtn = $("#deliver-all-btn");
+    var deliverAllBtn = $("#admin-deliver-all") || $("#deliver-all-btn");
     if (deliverAllBtn) deliverAllBtn.addEventListener("click", function () {
       if (!confirm("Mark all non-delivered orders as delivered and credit sellers?")) return;
       var result = markAllOrdersDelivered();
@@ -1265,7 +1273,7 @@
       if (!seller) return toast("Select a registered seller.");
       if (!product) return toast("Select an item from this seller's inventory.");
       var maxStock = Math.max(0, Number(product.stock) || 0);
-      if (maxStock <= 0) return toast("This item is out of stock.");
+      if (maxStock <= 0) return toast("This item is out of stock. The seller needs to restock it first.");
       if (qty > maxStock) {
         qty = maxStock;
         if (assignQty) assignQty.value = String(maxStock);
@@ -1274,23 +1282,20 @@
       // debit seller inventory
       var catalogKey = "dollarama-preview-seller-catalog@@" + String(sellerEmail || "").toLowerCase();
       var sellerCatalog = read(catalogKey, null);
-      if (!Array.isArray(sellerCatalog)) sellerCatalog = read("dollarama-preview-seller-catalog", []);
-      if (Array.isArray(sellerCatalog)) {
-        var debited = false;
-        sellerCatalog = sellerCatalog.map(function (item) {
-          if (String(item.id) === String(product.id)) {
-            debited = true;
-            var nextStock = Math.max(0, (Number(item.stock) || 0) - qty);
-            return Object.assign({}, item, { stock: nextStock });
-          }
-          return item;
-        });
-        if (debited) {
-          write(catalogKey, sellerCatalog);
+      if (!Array.isArray(sellerCatalog)) sellerCatalog = [];
+      var debited = false;
+      var stockNow = new Date().toISOString();
+      sellerCatalog = sellerCatalog.map(function (item) {
+        if (String(item.id) === String(product.id)) {
+          debited = true;
+          var nextStock = Math.max(0, (Number(item.stock) || 0) - qty);
+          return Object.assign({}, item, { stock: nextStock, updatedAt: stockNow });
         }
-      }
+        return item;
+      });
+      if (debited) write(catalogKey, sellerCatalog);
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
-      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
+      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
       var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
       // Always notify the seller in their own notifications feed.
       try {

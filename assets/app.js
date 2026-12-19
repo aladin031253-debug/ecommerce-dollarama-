@@ -113,6 +113,7 @@
     };
     if (!key) return result;
     var orders = read("dollarama-preview-all-orders", []);
+    var statusOverrides = read("dollarama-preview-order-status-global", {});
     var catalog = read("dollarama-preview-seller-catalog@@" + key, []);
     var spending = read("dollarama-preview-seller-spending@@" + key, []);
     var deposits = read("dollarama-preview-deposit-requests", []);
@@ -146,7 +147,11 @@
         return assigned || catalogIds[Number(item && item.productId)] === true;
       });
       if (!assigned && !matching.length) return;
-      var status = String(order.status || order.adminStatus || "").toLowerCase();
+      // The shared global order-status map is authoritative: admin delivery
+      // updates it immediately, even when another device still has an older
+      // copy of the order row cached locally.
+      var overrideStatus = statusOverrides && order.number != null ? statusOverrides[order.number] : "";
+      var status = String(overrideStatus || order.status || order.adminStatus || "").toLowerCase();
       if (status !== "delivered") return;
       var gross = matching.reduce(function (sum, item) {
         var qty = Number(item && item.qty) || 0;
@@ -194,10 +199,9 @@
       if (!item || String(item.email || "").trim().toLowerCase() !== key) return;
       var pid = String(item.id != null ? item.id : "");
       if (!pid) return;
-      var existing = payoutMap[pid];
-      var prevAt = stampOf(existing && (existing.updatedAt || existing.date), existing && existing.id);
-      var nextAt = stampOf(item.updatedAt || item.date, item.id);
-      if (!existing || nextAt >= prevAt || item.updatedAt) payoutMap[pid] = item;
+      // The shared payout list is authoritative for status changes (admin
+      // mark paid / rejected); the seller-scoped copy can be stale.
+      payoutMap[pid] = item;
     });
     var activePayoutStatuses = { requested: true, processing: true, approved: true, paid: true };
     Object.keys(payoutMap).forEach(function (pid) {

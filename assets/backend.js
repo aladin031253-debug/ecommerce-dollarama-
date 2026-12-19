@@ -316,8 +316,10 @@
 
   /* Remote wins on conflicts; local-only items are kept so they can be pushed.
      For same-id conflicts, prefer the version with the newer action timestamp
-     (so an admin approval/update isn't reverted by a stale remote pull). */
-  function unionValue(spec, remoteValue, localValue, localExists) {
+     (so an admin approval/update isn't reverted by a stale remote pull). When
+     timestamps tie (or are missing), use the last confirmed remote copy
+     (prevKnown) to tell a stale local cache apart from a pending local edit. */
+  function unionValue(spec, remoteValue, localValue, localExists, prevKnown) {
     if (!localExists) return remoteValue;
     if (spec.kind === "doc") {
       if (remoteValue === undefined) return localValue;
@@ -373,9 +375,28 @@
       var remoteItem = byId[id];
       var localStamp = itemStamp(item);
       var remoteStamp = itemStamp(remoteItem);
-      if (localStamp > remoteStamp) byId[id] = item;
-      else if (remoteStamp > localStamp) byId[id] = remoteItem;
-      else byId[id] = item; // tie: prefer local (likely just edited)
+      if (localStamp > remoteStamp) { byId[id] = item; return; }
+      if (remoteStamp > localStamp) { byId[id] = remoteItem; return; }
+      // Tie / no timestamps: compare with the previously confirmed remote copy.
+      var localSig = stableStringify(item);
+      var remoteSig = stableStringify(remoteItem);
+      if (localSig === remoteSig) { byId[id] = item; return; }
+      var prevSig = prevKnown && Object.prototype.hasOwnProperty.call(prevKnown, id)
+        ? String(prevKnown[id] || "").replace(/@-?\d+$/, "")
+        : null;
+      if (prevSig === null) {
+        // Never synced this id before: remote is the shared source of truth.
+        byId[id] = remoteItem;
+      } else if (localSig === prevSig) {
+        // Local is an untouched copy of the old remote row -> accept the remote update.
+        byId[id] = remoteItem;
+      } else if (remoteSig === prevSig) {
+        // Remote unchanged, local edited -> keep local so the edit can be pushed.
+        byId[id] = item;
+      } else {
+        // Both sides changed without timestamps: keep local.
+        byId[id] = item;
+      }
     });
     return order.map(function (id) { return byId[id]; });
   }
@@ -794,7 +815,7 @@
     if (!local.exists) remoteChanged = true;
     else if (stableStringify(remoteValue) !== stableStringify(localValue)) remoteChanged = true;
 
-    var unioned = unionValue(spec, remoteValue, localValue, local.exists || prevKnown !== null);
+    var unioned = unionValue(spec, remoteValue, localValue, local.exists || prevKnown !== null, prevKnown);
     setKnown(actualKey, remote.known);
     if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
     else if (remoteChanged) changed.push(actualKey);
@@ -825,7 +846,7 @@
         var prevKnown = getKnown(actualKey);
         var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
         var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
-        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null);
+        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
         setKnown(actualKey, remote.known);
         if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
         else if (remoteChanged) changed.push(actualKey);
@@ -879,7 +900,7 @@
           var prevKnown = getKnown(actualKey);
           var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
           var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
-          var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null);
+          var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
           setKnown(actualKey, remote.known);
           if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
           else if (remoteChanged) changed.push(actualKey);
@@ -1033,8 +1054,10 @@
     var changed = await pullAllTables({});
     lastPullFinishedAt = Date.now();
     if (changed.length) notify(changed);
-    // Retry any local-only items that have not reached their table yet.
-    await pushLocalKeys();
+    // Local edits are pushed through the pending queue (D.write -> queuePush).
+    // Do NOT re-upload every localStorage key here: a stale cached copy on a
+    // second device must never overwrite fresher remote rows (e.g. stock 0
+    // overwriting a seller's newly purchased inventory).
     return changed;
   }
 
@@ -1310,6 +1333,7 @@
     // exports for tests / debugging
     _tables: TABLES,
     _localOnly: LOCAL_ONLY,
-    _mergeValues: mergeValues
+    _mergeValues: mergeValues,
+    _unionValue: unionValue
   };
 })();

@@ -1296,9 +1296,10 @@
         var all = read("dollarama-preview-all-orders", []);
         all = Array.isArray(all) ? all.map(function (order) {
           if (String(order.number) !== String(num)) return order;
-          var next = Object.assign({}, order, { status: "processing", sellerApprovedAt: new Date().toISOString() });
+          var now = new Date().toISOString();
+          var next = Object.assign({}, order, { status: "processing", updatedAt: now, sellerApprovedAt: now });
           next.timeline = Array.isArray(order.timeline) ? order.timeline.slice() : [];
-          next.timeline.push({ status: "processing", message: "Seller approved the order.", date: new Date().toISOString() });
+          next.timeline.push({ status: "processing", message: "Seller approved the order.", date: now });
           return next;
         }) : all;
         write("dollarama-preview-all-orders", all);
@@ -1314,9 +1315,10 @@
         var target = (Array.isArray(all) ? all : []).find(function (order) { return String(order.number) === String(num); });
         all = Array.isArray(all) ? all.map(function (order) {
           if (String(order.number) !== String(num)) return order;
-          var next = Object.assign({}, order, { status: "cancelled", sellerRejectedAt: new Date().toISOString() });
+          var now = new Date().toISOString();
+          var next = Object.assign({}, order, { status: "cancelled", updatedAt: now, sellerRejectedAt: now });
           next.timeline = Array.isArray(order.timeline) ? order.timeline.slice() : [];
-          next.timeline.push({ status: "cancelled", message: "Seller rejected the order.", date: new Date().toISOString() });
+          next.timeline.push({ status: "cancelled", message: "Seller rejected the order.", date: now });
           return next;
         }) : all;
         write("dollarama-preview-all-orders", all);
@@ -1324,11 +1326,12 @@
         if (target && Array.isArray(target.items)) {
           var catalogList = catalog();
           var changed = false;
+          var stockNow = new Date().toISOString();
           target.items.forEach(function (it) {
             var pid = Number(it.productId || it.id);
             var qty = Math.max(0, Number(it.qty) || 0);
             var found = catalogList.find(function (p) { return Number(p.id) === pid; });
-            if (found && qty > 0) { found.stock = Math.max(0, Number(found.stock || 0)) + qty; changed = true; }
+            if (found && qty > 0) { found.stock = Math.max(0, Number(found.stock || 0)) + qty; found.updatedAt = stockNow; changed = true; }
           });
           if (changed) saveCatalog(catalogList);
         }
@@ -1354,9 +1357,11 @@
         if (cost > avail) return toast("Not enough available balance. Deposit funds first.");
         var list = catalog();
         var existing = list.find(function (p) { return Number(p.id) === pid; });
+        var stockAt = new Date().toISOString();
         if (existing) {
           existing.stock = Number(existing.stock || 0) + 1;
           existing.price = Number(existing.price || product.price);
+          existing.updatedAt = stockAt;
         } else {
           list.push({
             id: product.id,
@@ -1366,7 +1371,8 @@
             category: product.category,
             image: (product.images && product.images[0]) || "",
             description: product.description || "",
-            active: true
+            active: true,
+            updatedAt: stockAt
           });
         }
         saveCatalog(list);
