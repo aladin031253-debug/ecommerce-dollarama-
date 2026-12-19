@@ -1002,8 +1002,8 @@
 
   function mergeValues(localVal, remoteVal) {
     if (Array.isArray(localVal) && Array.isArray(remoteVal)) {
-      var out = remoteVal.slice();
-      var seen = {};
+      var localByKey = {};
+      var order = [];
       function keyFor(item) {
         if (item && typeof item === "object") {
           if (item.id != null) return "id:" + String(item.id);
@@ -1013,23 +1013,29 @@
         }
         return "json:" + stableStringify(item);
       }
-      out.forEach(function (item) { seen[keyFor(item)] = true; });
       localVal.forEach(function (item) {
         var k = keyFor(item);
-        if (seen[k]) return;
-        seen[k] = true;
-        out.push(item);
+        if (!Object.prototype.hasOwnProperty.call(localByKey, k)) order.push(k);
+        localByKey[k] = item; // local wins for same key (edited record)
       });
-      return out;
+      remoteVal.forEach(function (item) {
+        var k = keyFor(item);
+        if (!Object.prototype.hasOwnProperty.call(localByKey, k)) {
+          localByKey[k] = item;
+          order.push(k);
+        }
+      });
+      return order.map(function (k) { return localByKey[k]; });
     }
     if (localVal && remoteVal && typeof localVal === "object" && typeof remoteVal === "object" && !Array.isArray(localVal) && !Array.isArray(remoteVal)) {
       var merged = Object.assign({}, remoteVal);
       Object.keys(localVal).forEach(function (k) {
-        if (!(k in merged) || !hasMeaningfulValue(merged[k])) merged[k] = localVal[k];
+        if (hasMeaningfulValue(localVal[k])) merged[k] = localVal[k];
+        else if (!(k in merged)) merged[k] = localVal[k];
       });
       return merged;
     }
-    return hasMeaningfulValue(remoteVal) ? remoteVal : localVal;
+    return hasMeaningfulValue(localVal) ? localVal : remoteVal;
   }
 
   async function kvPushSnapshot(snapshot) {
