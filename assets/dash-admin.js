@@ -1325,16 +1325,51 @@
       log("Order sent to seller", order.number + " -> " + seller.email); save(); toast("Order sent to seller."); renderPanel("sendorder");
     });
     // balance
-    var balanceApply = $("#balance-apply");
-    if (balanceApply) balanceApply.addEventListener("click", function () {
-      var balanceUser = $("#balance-user"); var balanceAmount = $("#balance-amount"); var balanceReason = $("#balance-reason");
-      var email = String(balanceUser ? balanceUser.value : "").toLowerCase(); var amountUsd = Number(balanceAmount && balanceAmount.value);
-      if (!email) return toast("Select a user."); if (!isFinite(amountUsd) || amountUsd === 0) return toast("Enter a non-zero amount.");
+    var balanceForm = $("#balance-form");
+    if (balanceForm) balanceForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var balanceUser = $("#balance-user");
+      var balanceAmount = $("#balance-amount");
+      var balanceReason = $("#balance-note");
+      var email = String(balanceUser ? balanceUser.value : "").trim().toLowerCase();
+      var amountUsd = Number(balanceAmount && balanceAmount.value);
+      if (!email) return toast("Select a user.");
+      if (!isFinite(amountUsd) || amountUsd === 0) return toast("Enter a non-zero amount.");
       var amount = Math.round(amountUsd * 100);
-      var bals = read("dollarama-preview-balances", {}); bals[email] = Number(bals[email] || 0) + amount; write("dollarama-preview-balances", bals);
-      var adjustments = read(ADJUST_KEY, []); adjustments.unshift({ id: Date.now(), email: email, amount: amount, reason: (balanceReason && balanceReason.value.trim()) || "", date: new Date().toISOString(), actor: "Company" }); write(ADJUST_KEY, adjustments);
-      log("Balance adjusted", email + " " + (amountUsd > 0 ? "+" : "") + amountUsd.toFixed(2) + " USD"); save(); toast("Balance updated."); renderPanel("balances");
+      var bals = read("dollarama-preview-balances", {});
+      bals[email] = Number(bals[email] || 0) + amount;
+      write("dollarama-preview-balances", bals);
+      var adjustments = read(ADJUST_KEY, []);
+      var reg = read("dollarama-preview-registered-users", []);
+      var user = Array.isArray(reg) ? reg.find(function (u) { return String(u.email || "").toLowerCase() === email; }) : null;
+      adjustments.unshift({ id: Date.now(), email: email, name: (user && user.name) || email, amount: amount, reason: (balanceReason && balanceReason.value.trim()) || "", note: (balanceReason && balanceReason.value.trim()) || "", date: new Date().toISOString(), actor: "Company", admin: "Company" });
+      write(ADJUST_KEY, adjustments);
+      log("Balance adjusted", email + " " + (amountUsd > 0 ? "+" : "") + amountUsd.toFixed(2) + " USD");
+      save();
+      toast("Balance updated.");
+      renderPanel("balances");
     });
+    $$("#admin-panel [data-adjust-reverse]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var aid = btn.getAttribute("data-adjust-reverse");
+        var adjustments = read(ADJUST_KEY, []);
+        var target = (Array.isArray(adjustments) ? adjustments : []).find(function (a) { return String(a.id) === String(aid); });
+        if (!target) return;
+        if (!confirm("Reverse this balance adjustment?")) return;
+        var email = String(target.email || "").toLowerCase();
+        var amount = -Number(target.amount || 0);
+        if (!email || !isFinite(amount) || amount === 0) return toast("Could not reverse this adjustment.");
+        var bals = read("dollarama-preview-balances", {});
+        bals[email] = Number(bals[email] || 0) + amount;
+        write("dollarama-preview-balances", bals);
+        var reg = read("dollarama-preview-registered-users", []);
+        var user = Array.isArray(reg) ? reg.find(function (u) { return String(u.email || "").toLowerCase() === email; }) : null;
+        adjustments.unshift({ id: Date.now(), email: email, name: (user && user.name) || target.name || email, amount: amount, reason: "Reversal of adjustment #" + target.id, note: "Reversal of adjustment #" + target.id, date: new Date().toISOString(), actor: "Company", admin: "Company", reversedOf: target.id });
+        write(ADJUST_KEY, adjustments);
+        log("Balance adjustment reversed", email); save(); toast("Adjustment reversed."); renderPanel("balances");
+      });
+    });
+
     // crypto
     $$("#admin-panel [data-network-save]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-save"); var nameEl = document.querySelector('[data-network-name="' + CSS.escape(net) + '"]'); var addrEl = document.querySelector('[data-network-address="' + CSS.escape(net) + '"]'); var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []); nets = nets.map(function (n) { return n.id === net ? Object.assign({}, n, { name: (nameEl ? nameEl.value : n.name), address: (addrEl ? addrEl.value : n.address) }) : n; }); write("dollarama-preview-crypto-networks", nets); toast("Network saved."); renderPanel("crypto"); }); });
     $$("#admin-panel [data-network-remove]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-remove"); if (!confirm("Remove this network?")) return; var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).filter(function (n) { return n.id !== net; }); write("dollarama-preview-crypto-networks", nets); toast("Network removed."); renderPanel("crypto"); }); });
