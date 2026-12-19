@@ -857,6 +857,16 @@
   }
 
   function isAdminSession() {
+    // The company dashboard can be opened with the company password alone
+    // (sessionStorage gate) without a signed-in admin account. In that mode the
+    // admin still needs every seller's scoped wallet data (inventory purchases,
+    // catalog, payouts) so its Users & customers funds match the seller dashboard.
+    try {
+      if (document.body && document.body.dataset && document.body.dataset.page === "admin") return true;
+    } catch (e) {}
+    try {
+      if (sessionStorage.getItem("dollarama-admin-gate") === "granted") return true;
+    } catch (e) {}
     try {
       var raw = localStorage.getItem(USER_KEY);
       if (!raw) return false;

@@ -209,7 +209,14 @@
     var existing = state.customers.find(function (user) { return String(user.email).toLowerCase() === email; });
     if (existing) {
       existing.name = account.name || existing.name;
-      existing.uid = existing.uid || account.uid || "";
+      // The shared registry is authoritative for UID and account state; keep a
+      // cached admin state row from showing an old randomly-assigned UID.
+      if (account.uid) existing.uid = account.uid;
+      if (!existing.uid) existing.uid = account.uid || "";
+      if (account.role) existing.role = account.role;
+      if (account.status) existing.status = account.status;
+      if (account.store) existing.store = account.store;
+      if (account.joined) existing.joined = account.joined;
       existing.orders = Math.max(Number(existing.orders) || 0, Number(account.orders) || 0);
       existing.spent = Math.max(Number(existing.spent) || 0, Number(account.spent) || 0);
     } else {
@@ -1964,6 +1971,7 @@
       if (hash === adminGateHash()) {
         try { sessionStorage.setItem(GATE_KEY, "granted"); } catch (storageError) { /* private mode */ }
         renderAdminPage();
+        try { if (window.DRM_BACKEND && window.DRM_BACKEND.pullAll) window.DRM_BACKEND.pullAll().catch(function () {}); } catch (pullError) {}
       } else {
         error.hidden = false;
         error.textContent = "That password is not correct.";
