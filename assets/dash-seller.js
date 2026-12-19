@@ -444,11 +444,16 @@
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       orders.map(function (order) {
         var status = orderStatus(order);
+        var needsApproval = ["pending", "placed", "awaiting_approval", "awaiting_seller_approval"].indexOf(status) !== -1;
+        var actions = needsApproval
+          ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-order-reject="' + esc(order.number) + '">Reject</button>'
+          : '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>';
         return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
           "<td>" + formatDate(order.date) + "</td>" +
           "<td>" + sellerUnits(order) + "</td>" +
-          "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
-          '<td><div class="table-actions"><a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></div></td></tr>';
+          "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +
+          '<td><div class="table-actions">' + actions + '</div></td></tr>';
       }).join("") + "</tbody></table></div>";
   }
 
@@ -1284,6 +1289,53 @@
         renderPanel("withdraw");
       });
     }
+
+    $$("[data-order-approve]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var num = btn.getAttribute("data-order-approve");
+        var all = read("dollarama-preview-all-orders", []);
+        all = Array.isArray(all) ? all.map(function (order) {
+          if (String(order.number) !== String(num)) return order;
+          var next = Object.assign({}, order, { status: "processing", sellerApprovedAt: new Date().toISOString() });
+          next.timeline = Array.isArray(order.timeline) ? order.timeline.slice() : [];
+          next.timeline.push({ status: "processing", message: "Seller approved the order.", date: new Date().toISOString() });
+          return next;
+        }) : all;
+        write("dollarama-preview-all-orders", all);
+        toast("Order approved.");
+        renderPanel("orders");
+      });
+    });
+    $$("[data-order-reject]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var num = btn.getAttribute("data-order-reject");
+        if (!confirm("Reject this order?")) return;
+        var all = read("dollarama-preview-all-orders", []);
+        var target = (Array.isArray(all) ? all : []).find(function (order) { return String(order.number) === String(num); });
+        all = Array.isArray(all) ? all.map(function (order) {
+          if (String(order.number) !== String(num)) return order;
+          var next = Object.assign({}, order, { status: "cancelled", sellerRejectedAt: new Date().toISOString() });
+          next.timeline = Array.isArray(order.timeline) ? order.timeline.slice() : [];
+          next.timeline.push({ status: "cancelled", message: "Seller rejected the order.", date: new Date().toISOString() });
+          return next;
+        }) : all;
+        write("dollarama-preview-all-orders", all);
+        // restore stock for rejected order
+        if (target && Array.isArray(target.items)) {
+          var catalogList = catalog();
+          var changed = false;
+          target.items.forEach(function (it) {
+            var pid = Number(it.productId || it.id);
+            var qty = Math.max(0, Number(it.qty) || 0);
+            var found = catalogList.find(function (p) { return Number(p.id) === pid; });
+            if (found && qty > 0) { found.stock = Math.max(0, Number(found.stock || 0)) + qty; changed = true; }
+          });
+          if (changed) saveCatalog(catalogList);
+        }
+        toast("Order rejected.");
+        renderPanel("orders");
+      });
+    });
 
     $$("[data-analytics-range]").forEach(function (btn) {
       btn.addEventListener("click", function () {

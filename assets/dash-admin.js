@@ -1320,7 +1320,7 @@
         }
       }
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
-      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "processing", adminStatus: "processing", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "processing", message: "Order assigned to seller by company.", date: new Date().toISOString() }] };
+      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
       var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
       log("Order sent to seller", order.number + " -> " + seller.email); save(); toast("Order sent to seller."); renderPanel("sendorder");
     });
