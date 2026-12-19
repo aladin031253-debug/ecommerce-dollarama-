@@ -195,10 +195,7 @@
   }
   function payouts() {
     var stored = read(PAYOUT_KEY, null);
-    var list = stored || (D.isNewAccount() ? [] : [
-      { id: 1, amount: 118000, status: "requested", method: "bank_transfer", date: "2026-12-10", note: "" },
-      { id: 2, amount: 240000, status: "paid", method: "bank_transfer", date: "2026-10-02", note: "Payout #A-2041" }
-    ]);
+    var list = Array.isArray(stored) ? stored : [];
     var email = sellerEmail();
     if (email) {
       read("dollarama-preview-all-payouts", []).forEach(function (payout) {

@@ -526,7 +526,11 @@
         var dep = (Array.isArray(allDeposits) ? allDeposits : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && r.status==="approved"; }).reduce(function (s,r){ return s + (Number(r.amount)||0); }, 0);
         var adj = (Array.isArray(allAdjustments) ? allAdjustments : []).filter(function (r) { return String(r.email||"").toLowerCase()===key; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
         var payoutsAll = Array.isArray(allPayouts) ? allPayouts : [];
-        var reserved = payoutsAll.filter(function (r) { return String(r.email||"").toLowerCase()===key && ["requested","processing","approved","paid"].indexOf(r.status)!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
+        var payoutsScoped = read("dollarama-preview-seller-payouts@@" + key, []);
+        var payoutMap = {};
+        payoutsAll.forEach(function (r) { if (String(r.email||"").toLowerCase()===key) payoutMap[String(r.id)] = r; });
+        (Array.isArray(payoutsScoped) ? payoutsScoped : []).forEach(function (r) { payoutMap[String(r.id)] = Object.assign({}, payoutMap[String(r.id)] || {}, r); });
+        var reserved = Object.keys(payoutMap).map(function(id){ return payoutMap[id]; }).filter(function (r) { return ["requested","processing","approved","paid"].indexOf(String(r.status||"").toLowerCase())!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
         var spent = read("dollarama-preview-seller-spending@@" + key, []).reduce(function (s,r){ return s+Number(r.cost||0); }, 0);
         var deliveredNet = 0;
         var sellerCatalog = read("dollarama-preview-seller-catalog@@" + key, []);
