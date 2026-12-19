@@ -100,14 +100,18 @@
 
   function productById(id) { return PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function allOrders() {
-    var scoped = read("dollarama-preview-orders", []);
     var global = read("dollarama-preview-all-orders", []);
-    var seen = {};
-    return scoped.concat(global).filter(function (order) {
-      if (seen[order.number]) return false;
-      seen[order.number] = true;
-      return true;
-    });
+    return Array.isArray(global) ? global : [];
+  }
+  function orderSellerEmail(order) {
+    return String((order && (order.sellerEmail || order.seller_email)) || "").trim().toLowerCase();
+  }
+  function isAssignedToOther(order) {
+    var assigned = orderSellerEmail(order);
+    return !!assigned && assigned !== sellerEmail();
+  }
+  function matchesMyCatalog(order, ids) {
+    return (order.items || []).some(function (item) { return ids.indexOf(Number(item && item.productId)) !== -1; });
   }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
   function globalStatusOverrides() { return read(GLOBAL_STATUS_KEY, {}); }
@@ -146,50 +150,57 @@
     return [];
   }
   function saveCatalog(list) { write(CATALOG_KEY, list); }
-  function catalogIds() { return catalog().map(function (product) { return product.id; }); }
+  function catalogIds() {
+    return catalog().map(function (product) { return Number(product && product.id); }).filter(function (id) { return isFinite(id); });
+  }
   function isAssignedToMe(order) {
     var email = sellerEmail();
-    return !!email && String(order.sellerEmail || "").toLowerCase() === email;
+    return !!email && orderSellerEmail(order) === email;
+  }
+  function belongsToSeller(order) {
+    if (isAssignedToMe(order)) return true;
+    if (isAssignedToOther(order)) return false;
+    return matchesMyCatalog(order, catalogIds());
+  }
+  function itemPriceCents(item) {
+    var itemPrice = Number(item && item.price);
+    if (item && item.price !== undefined && item.price !== null && item.price !== "" && isFinite(itemPrice) && itemPrice > 0) return itemPrice;
+    var product = productById(item && item.productId);
+    return product ? Number(product.price || 0) : 0;
   }
   function sellerOrders() {
-    var ids = catalogIds();
-    return allOrders().filter(function (order) {
-      if (isAssignedToMe(order)) return true;
-      return (order.items || []).some(function (item) { return ids.indexOf(item.productId) !== -1; });
-    });
+    return allOrders().filter(belongsToSeller);
   }
   function sellerOrderTotal(order) {
+    if (isAssignedToOther(order)) return 0;
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).reduce(function (sum, item) {
-      if (!assigned && ids.indexOf(item.productId) === -1) return sum;
-      var product = productById(item.productId);
-      var itemPrice = Number(item.price);
-      var price = item.price !== undefined && item.price !== null && isFinite(itemPrice) ? itemPrice : (product ? product.price : 0);
-      return sum + price * item.qty;
+      if (!assigned && ids.indexOf(Number(item && item.productId)) === -1) return sum;
+      return sum + itemPriceCents(item) * (Number(item && item.qty) || 0);
     }, 0);
   }
   function sellerUnits(order) {
+    if (isAssignedToOther(order)) return 0;
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).reduce(function (sum, item) {
-      return (assigned || ids.indexOf(item.productId) !== -1) ? sum + item.qty : sum;
+      return (assigned || ids.indexOf(Number(item && item.productId)) !== -1) ? sum + (Number(item && item.qty) || 0) : sum;
     }, 0);
   }
   function sellerItems(order) {
+    if (isAssignedToOther(order)) return [];
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).filter(function (item) {
-      return assigned || ids.indexOf(Number(item.productId)) !== -1 || ids.indexOf(item.productId) !== -1;
+      return assigned || ids.indexOf(Number(item && item.productId)) !== -1;
     }).map(function (item) {
       var product = productById(item.productId);
-      var itemPrice = Number(item.price);
-      var price = item.price !== undefined && item.price !== null && isFinite(itemPrice) ? itemPrice : (product ? Number(product.price || 0) : 0);
       return {
         productId: item.productId,
         name: item.name || (product ? product.name : ("Product #" + item.productId)),
         qty: Number(item.qty || 1),
-        price: price
+        price: itemPriceCents(item)
       };
     });
   }
@@ -387,29 +398,22 @@
     var paid = paidSellerOrders();
     var delivered = paid.filter(function (order) { return orderStatus(order) === "delivered"; });
     var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
-    var deliveredGross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
     var rate = fees();
+    var summary = (typeof D.walletSummary === "function" ? D.walletSummary(sellerEmail()) : null) || {
+      deposits: 0, adjustments: 0, deliveredGross: 0, deliveredNet: 0, commissionEarned: 0,
+      reserved: 0, withdrawn: 0, spent: 0, wallet: 0
+    };
     var net = Math.round(gross * rate.netRate);
-    var deliveredNet = Math.round(deliveredGross * rate.netRate);
-    var commissionEarned = Math.round(deliveredGross * (Number(rate.seller || 0) / 100));
-    var deposits = cryptoDeposits()
-      .reduce(function (sum, deposit) { return sum + Number(deposit.amount || 0); }, 0);
-    var pending = Math.round((gross - deliveredGross) * rate.netRate);
-    var reserved = payouts().filter(function (payout) { return ["requested", "processing", "approved", "paid"].indexOf(payout.status) !== -1; })
-      .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
-    var spent = spending().reduce(function (sum, item) { return sum + Number(item.cost || 0); }, 0);
-    var adjustments = balanceAdjustments().reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
-    var withdrawn = payouts().filter(function (payout) { return payout.status === "paid"; })
-      .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
+    var pending = Math.max(0, Math.round((gross - summary.deliveredGross) * rate.netRate));
     return {
-      gross: gross, net: net, deliveredNet: deliveredNet, deposits: deposits, pending: pending,
-      reserved: reserved, spent: spent, adjustments: adjustments,
-      available: Math.max(0, deliveredNet + deposits + adjustments - reserved - spent),
+      gross: gross, net: net, deliveredNet: summary.deliveredNet, deposits: summary.deposits, pending: pending,
+      reserved: summary.reserved, spent: summary.spent, adjustments: summary.adjustments,
+      available: summary.wallet,
       delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid),
       ordersPlaced: sellerOrders().length, deliveredUnits: unitsSold(delivered),
-      invested: spent, withdrawn: withdrawn,
-      commissionEarned: commissionEarned,
-      investedPlusCommission: spent + commissionEarned + deposits
+      invested: summary.spent, withdrawn: summary.withdrawn,
+      commissionEarned: summary.commissionEarned,
+      investedPlusCommission: summary.spent + summary.commissionEarned + summary.deposits
     };
   }
   function sellerArt(product) {
@@ -479,7 +483,7 @@
       '<div class="field full" data-withdraw-pane="crypto"' + (cryptoOn ? "" : " hidden") + '><label class="label" for="payout-address">Your wallet address</label><input class="input" id="payout-address" autocomplete="off" spellcheck="false" placeholder="Paste your wallet address"></div>' +
       '<div class="field full"><label class="label" for="payout-note">Note <span class="font-normal muted">(optional)</span></label><input class="input" id="payout-note" maxlength="200"></div>' +
       '<div class="full"><button class="btn btn-dark btn-sm" type="submit"' + (disabled ? " disabled" : "") + ">Request withdrawal</button>" +
-      (disabled ? '<p class="small muted" style="margin-top:.3rem">You need $10 available to withdraw.</p>' : "") +
+      (disabled ? '<p class="small muted" style="margin-top:.3rem">Minimum withdrawal is $10 and is limited to your wallet amount.</p>' : "") +
       '<p class="small muted" style="margin-top:.35rem">Withdrawal requests can take up to 24 hours to approve. Bank transfer and PayPal withdrawals can take up to 7 working days to reach you.</p></div></form>';
   }
   function payoutTableHtml(payoutList) {
@@ -499,7 +503,7 @@
       var orders = sellerOrders();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
-        [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
+        [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
@@ -509,7 +513,7 @@
           '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
             '<a class="mini-card mini-card-deposit" href="#earnings" data-seller-deposit><h3>' + icon("wallet", 14) + ' Deposit funds</h3><p>Add money to your wallet for stock and fees.</p></a>' +
             '<a class="mini-card" href="#source"><h3>' + icon("box", 14) + ' Buy inventory</h3><p>Stock your store with wallet funds.</p></a>' +
-            '<a class="mini-card" href="#withdraw"><h3>' + icon("wallet", 14) + ' Withdraw funds</h3><p>' + money(stats.available) + " available to withdraw.</p></a>" +
+            '<a class="mini-card" href="#withdraw"><h3>' + icon("wallet", 14) + ' Withdraw funds</h3><p>Wallet amount ' + money(stats.available) + ".</p></a>" +
             '<a class="mini-card" href="#settings"><h3>' + icon("settings", 14) + ' Polish your store</h3><p>Tagline, description and contacts.</p></a>' +
           "</div></div></div>" +
         notice("Your changes are saved and synced automatically.", "");
@@ -685,14 +689,10 @@
     if (id === "withdraw") {
       var wd = earnings();
       var wdList = payouts();
-      var wdRate = fees();
-      var wdAwaiting = wdList.filter(function (payout) { return payout.status === "requested" || payout.status === "processing"; })
-        .reduce(function (sum, payout) { return sum + payout.amount; }, 0);
       return '<div class="stat-grid">' +
-        [["Available to withdraw", money(wd.available), "wallet"], ["Invested in stock", money(wd.invested), "tag"], ["Pending clearance", money(wd.pending), "clock"], ["Awaiting company", money(wdAwaiting), "refresh"], ["Withdrawn", money(wd.withdrawn), "check-circle"]].map(function (stat) {
+        [["Wallet amount", money(wd.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.35rem">Only delivered sales become available to withdraw. When delivered, the sale amount minus company commission is credited (this covers your product cost plus your commission). Invested is the total you have spent buying inventory.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Withdraw funds</h2><p>Minimum $10 · company approved</p></div>' +
           notice("Withdrawal requests go to the company under Finance → Seller payouts. The status updates here after the company processes it.", "") +
           payoutFormHtml(wd) +
@@ -1258,7 +1258,7 @@
         var amountUsd = Math.round(Number(($("#payout-amount")||{}).value) * 100) / 100;
         var amount = Math.round(amountUsd * 100); // cents
         if (!isFinite(amountUsd) || amountUsd < 10) return toast("Minimum withdrawal is $10.");
-        if (amount > earn.available) return toast("Amount exceeds available balance.");
+        if (amount > earn.available) return toast("Amount exceeds wallet amount.");
         var method = withdrawTab === "crypto" ? "crypto" : String(($("#payout-method")||{}).value || "bank_transfer");
         var network = String(($("#payout-network")||{}).value || "").trim();
         var address = String(($("#payout-address")||{}).value || "").trim();

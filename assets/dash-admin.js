@@ -521,38 +521,8 @@
       // Seller receives gross minus company (admin) commission only.
       var netRate = Math.max(0, (100 - (Number(commission.admin)||0)) / 100);
       function fundsForEmail(email) {
-        var key = String(email || "").toLowerCase();
-        if (!key) return 0;
-        var dep = (Array.isArray(allDeposits) ? allDeposits : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && r.status==="approved"; }).reduce(function (s,r){ return s + (Number(r.amount)||0); }, 0);
-        var adj = (Array.isArray(allAdjustments) ? allAdjustments : []).filter(function (r) { return String(r.email||"").toLowerCase()===key; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
-        var payoutsAll = Array.isArray(allPayouts) ? allPayouts : [];
-        var payoutsScoped = read("dollarama-preview-seller-payouts@@" + key, []);
-        var payoutMap = {};
-        payoutsAll.forEach(function (r) { if (String(r.email||"").toLowerCase()===key) payoutMap[String(r.id)] = r; });
-        (Array.isArray(payoutsScoped) ? payoutsScoped : []).forEach(function (r) { payoutMap[String(r.id)] = Object.assign({}, payoutMap[String(r.id)] || {}, r); });
-        var reserved = Object.keys(payoutMap).map(function(id){ return payoutMap[id]; }).filter(function (r) { return ["requested","processing","approved","paid"].indexOf(String(r.status||"").toLowerCase())!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
-        var spent = read("dollarama-preview-seller-spending@@" + key, []).reduce(function (s,r){ return s+Number(r.cost||0); }, 0);
-        var deliveredNet = 0;
-        var sellerCatalog = read("dollarama-preview-seller-catalog@@" + key, []);
-        var catalogIds = Array.isArray(sellerCatalog) ? sellerCatalog.map(function(p){ return Number(p && p.id); }).filter(function(n){ return isFinite(n); }) : [];
-        (Array.isArray(state.orders) ? state.orders : []).forEach(function (order) {
-          var oEmail = String(order.sellerEmail || order.seller_email || "").toLowerCase();
-          var assigned = oEmail && oEmail === key;
-          var items = Array.isArray(order.items) ? order.items : [];
-          var hasCatalogItem = !assigned && catalogIds.length && items.some(function(it){ return catalogIds.indexOf(Number(it.productId)) !== -1; });
-          if (!assigned && !hasCatalogItem) return;
-          var status = String(order.status || order.adminStatus || "").toLowerCase();
-          if (status !== "delivered") return;
-          var gross = 0;
-          if (assigned) {
-            gross = items.reduce(function (ss,it){ var p=Number(it.price); if(!isFinite(p)) p=0; return ss + (p * (Number(it.qty)||0)); }, 0);
-            if (!gross) gross = Number(order.total || 0);
-          } else {
-            gross = items.reduce(function (ss,it){ if (catalogIds.indexOf(Number(it.productId)) === -1) return ss; var p=Number(it.price); if(!isFinite(p)) p=0; return ss + (p * (Number(it.qty)||0)); }, 0);
-          }
-          deliveredNet += Math.round(gross * netRate);
-        });
-        return Math.max(0, dep + adj + deliveredNet - reserved - spent);
+        if (typeof D.walletSummary === "function") return D.walletSummary(email).wallet;
+        return 0;
       }
       return '<div class="panel"><div class="panel-head"><div><h2>Users &amp; customers</h2><p>' + customers.length + " accounts</p></div>" +
         (D.currentRole() === "admin" && D.currentUser() ? '<button type="button" class="btn btn-outline btn-sm" id="keep-only-me">Keep only my account</button>' : "") + "</div>" +

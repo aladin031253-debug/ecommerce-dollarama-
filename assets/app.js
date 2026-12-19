@@ -94,6 +94,135 @@
     write(COMMISSION_KEY, settings);
     return settings;
   }
+
+  /* Single source of truth for an account's wallet amount (cents).
+     Used by the seller dashboard (overview / funds / withdraw) and by the
+     admin Users & customers table so all three always show the same number.
+     Wallet = approved deposits + delivered sales (net of company commission)
+     + balance adjustments - reserved/paid withdrawals - inventory purchases,
+     applied in chronological order and floored at $0 after each event so a
+     later credit is never swallowed by old negative debt. */
+  function walletSummary(email) {
+    var key = String(email || "").trim().toLowerCase();
+    var commission = commissionSettings();
+    var netRate = Math.max(0, (100 - (Number(commission.admin) || 0)) / 100);
+    var sellerRate = Math.max(0, (Number(commission.seller) || 0) / 100);
+    var result = {
+      email: key, deposits: 0, adjustments: 0, deliveredGross: 0, deliveredNet: 0,
+      commissionEarned: 0, reserved: 0, withdrawn: 0, spent: 0, wallet: 0, raw: 0
+    };
+    if (!key) return result;
+    var orders = read("dollarama-preview-all-orders", []);
+    var catalog = read("dollarama-preview-seller-catalog@@" + key, []);
+    var spending = read("dollarama-preview-seller-spending@@" + key, []);
+    var deposits = read("dollarama-preview-deposit-requests", []);
+    var adjustments = read("dollarama-preview-balance-adjustments", []);
+    var payoutsAll = read("dollarama-preview-all-payouts", []);
+    var payoutsScoped = read("dollarama-preview-seller-payouts@@" + key, []);
+    var catalogIds = {};
+    (Array.isArray(catalog) ? catalog : []).forEach(function (item) {
+      var id = Number(item && item.id);
+      if (isFinite(id)) catalogIds[id] = true;
+    });
+    function productPrice(id) {
+      var pid = Number(id);
+      var found = PRODUCTS.find(function (product) { return Number(product.id) === pid; });
+      return found ? Number(found.price || 0) : 0;
+    }
+    function stampOf(value, fallback) {
+      var time = Date.parse(String(value || ""));
+      if (isFinite(time)) return time;
+      time = Number(fallback);
+      return isFinite(time) ? time : 0;
+    }
+    var events = [];
+    (Array.isArray(orders) ? orders : []).forEach(function (order) {
+      if (!order) return;
+      var assignedEmail = String(order.sellerEmail || order.seller_email || "").trim().toLowerCase();
+      var assigned = assignedEmail === key;
+      if (!assigned && assignedEmail) return; // belongs to another seller
+      var items = Array.isArray(order.items) ? order.items : [];
+      var matching = items.filter(function (item) {
+        return assigned || catalogIds[Number(item && item.productId)] === true;
+      });
+      if (!assigned && !matching.length) return;
+      var status = String(order.status || order.adminStatus || "").toLowerCase();
+      if (status !== "delivered") return;
+      var gross = matching.reduce(function (sum, item) {
+        var qty = Number(item && item.qty) || 0;
+        var price = Number(item && item.price);
+        if (!isFinite(price) || price <= 0) price = productPrice(item && item.productId);
+        return sum + price * qty;
+      }, 0);
+      if (assigned && !gross && isFinite(Number(order.total))) gross = Number(order.total);
+      if (gross <= 0) return;
+      var net = Math.round(gross * netRate);
+      result.deliveredGross += gross;
+      result.deliveredNet += net;
+      events.push({ at: stampOf(order.date, order.id), id: String(order.number || order.id || ""), delta: net });
+    });
+    result.commissionEarned = Math.round(result.deliveredGross * sellerRate);
+    (Array.isArray(deposits) ? deposits : []).forEach(function (item) {
+      if (!item || String(item.email || "").trim().toLowerCase() !== key) return;
+      if (String(item.status || "").toLowerCase() !== "approved") return;
+      var amount = Number(item.amount) || 0;
+      if (!amount) return;
+      result.deposits += amount;
+      events.push({ at: stampOf(item.reviewedAt || item.date, item.id), id: String(item.id || ""), delta: amount });
+    });
+    (Array.isArray(adjustments) ? adjustments : []).forEach(function (item) {
+      if (!item || String(item.email || "").trim().toLowerCase() !== key) return;
+      var amount = Number(item.amount) || 0;
+      if (!amount) return;
+      result.adjustments += amount;
+      events.push({ at: stampOf(item.date, item.id), id: String(item.id || ""), delta: amount });
+    });
+    (Array.isArray(spending) ? spending : []).forEach(function (item) {
+      if (!item) return;
+      var cost = Number(item.cost) || 0;
+      if (!cost) return;
+      result.spent += cost;
+      events.push({ at: stampOf(item.date, item.id), id: String(item.id || ""), delta: -cost });
+    });
+    var payoutMap = {};
+    (Array.isArray(payoutsScoped) ? payoutsScoped : []).forEach(function (item) {
+      if (!item) return;
+      var sid = String(item.id != null ? item.id : "");
+      if (sid) payoutMap[sid] = item;
+    });
+    (Array.isArray(payoutsAll) ? payoutsAll : []).forEach(function (item) {
+      if (!item || String(item.email || "").trim().toLowerCase() !== key) return;
+      var pid = String(item.id != null ? item.id : "");
+      if (!pid) return;
+      var existing = payoutMap[pid];
+      var prevAt = stampOf(existing && (existing.updatedAt || existing.date), existing && existing.id);
+      var nextAt = stampOf(item.updatedAt || item.date, item.id);
+      if (!existing || nextAt >= prevAt || item.updatedAt) payoutMap[pid] = item;
+    });
+    var activePayoutStatuses = { requested: true, processing: true, approved: true, paid: true };
+    Object.keys(payoutMap).forEach(function (pid) {
+      var item = payoutMap[pid];
+      var status = String(item.status || "").toLowerCase();
+      if (!activePayoutStatuses[status]) return;
+      var amount = Number(item.amount) || 0;
+      if (!amount) return;
+      result.reserved += amount;
+      if (status === "paid") result.withdrawn += amount;
+      events.push({ at: stampOf(item.date || item.updatedAt, item.id), id: String(item.id || ""), delta: -amount });
+    });
+    events.sort(function (a, b) {
+      if (a.at !== b.at) return a.at - b.at;
+      return String(a.id).localeCompare(String(b.id));
+    });
+    var balance = 0, raw = 0;
+    events.forEach(function (ev) {
+      raw += ev.delta;
+      balance = Math.max(0, balance + ev.delta);
+    });
+    result.wallet = balance;
+    result.raw = raw;
+    return result;
+  }
   function isNewAccount() {
     if (!user || !user.email) return false;
     var email = String(user.email).toLowerCase();
@@ -2305,6 +2434,8 @@
     discountPercent: discountPercent, productImage: productImage, productCard: productCard,
     toast: toast, read: read, write: write,
     commissionSettings: commissionSettings, saveCommissionSettings: saveCommissionSettings,
+    walletSummary: walletSummary,
+    walletAmount: function (email) { return walletSummary(email).wallet; },
     keys: {
       cart: CART_KEY, wishlist: WISH_KEY, coupon: COUPON_KEY, currency: CURRENCY_KEY,
       country: COUNTRY_KEY, user: USER_KEY, notifications: NOTIF_KEY, viewed: VIEWED_KEY,

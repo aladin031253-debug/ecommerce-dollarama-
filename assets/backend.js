@@ -835,6 +835,61 @@
     }
   }
 
+  function isAdminSession() {
+    try {
+      var raw = localStorage.getItem(USER_KEY);
+      if (!raw) return false;
+      var user = JSON.parse(raw);
+      if (!user || !user.email) return false;
+      var email = String(user.email).trim().toLowerCase();
+      if (String(user.role || "").trim().toLowerCase() === "admin") return true;
+      var overridesRaw = localStorage.getItem("dollarama-preview-role-overrides");
+      var overrides = overridesRaw ? JSON.parse(overridesRaw) : {};
+      return String((overrides && overrides[email]) || "").trim().toLowerCase() === "admin";
+    } catch (e) { return false; }
+  }
+
+  /* Admin needs every seller's scoped catalog, spending and payout rows so its
+     Users & customers wallet amount matches the seller dashboard exactly. */
+  async function pullAllSellerWalletScopes(changed, options) {
+    options = options || {};
+    if (!isAdminSession()) return;
+    var bases = ["dollarama-preview-seller-catalog", "dollarama-preview-seller-spending", "dollarama-preview-seller-payouts"];
+    for (var b = 0; b < bases.length; b++) {
+      var base = bases[b];
+      var spec = TABLES[base];
+      if (!spec || !spec.scoped) continue;
+      try {
+        var res = await rest(spec.table + "?select=scope,id,data,sort&order=scope.asc,created_at.asc");
+        if (res && res.error) throw res.error;
+        var rows = (res && res.data) || [];
+        var byScope = {};
+        rows.forEach(function (row) {
+          var scope = String((row && row.scope) || "").trim().toLowerCase();
+          if (!scope) return;
+          (byScope[scope] = byScope[scope] || []).push(row);
+        });
+        var scopes = Object.keys(byScope);
+        for (var s = 0; s < scopes.length; s++) {
+          var scope = scopes[s];
+          var actualKey = actualKeyFor(base, scope);
+          var remote = valueFromRows(spec, byScope[scope]);
+          if (!remote.hasRemote) continue;
+          var local = readLocal(actualKey);
+          var prevKnown = getKnown(actualKey);
+          var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
+          var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
+          var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null);
+          setKnown(actualKey, remote.known);
+          if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
+          else if (remoteChanged) changed.push(actualKey);
+        }
+      } catch (err) {
+        if (options.logErrors !== false) log("Seller wallet scopes pull failed (" + spec.table + ")", err && err.message ? err.message : err);
+      }
+    }
+  }
+
   async function pullAllTables(options) {
     options = options || {};
     var changed = [];
@@ -859,6 +914,7 @@
       }));
     }
     await pullAllSellerApplicationScopes(changed, options);
+    await pullAllSellerWalletScopes(changed, options);
     return changed;
   }
 
