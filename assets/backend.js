@@ -374,7 +374,8 @@
       var localStamp = itemStamp(item);
       var remoteStamp = itemStamp(remoteItem);
       if (localStamp > remoteStamp) byId[id] = item;
-      else byId[id] = remoteItem;
+      else if (remoteStamp > localStamp) byId[id] = remoteItem;
+      else byId[id] = item; // tie: prefer local (likely just edited)
     });
     return order.map(function (id) { return byId[id]; });
   }

@@ -1371,10 +1371,51 @@
     });
 
     // crypto
-    $$("#admin-panel [data-network-save]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-save"); var nameEl = document.querySelector('[data-network-name="' + CSS.escape(net) + '"]'); var addrEl = document.querySelector('[data-network-address="' + CSS.escape(net) + '"]'); var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []); nets = nets.map(function (n) { return n.id === net ? Object.assign({}, n, { name: (nameEl ? nameEl.value : n.name), address: (addrEl ? addrEl.value : n.address) }) : n; }); write("dollarama-preview-crypto-networks", nets); toast("Network saved."); renderPanel("crypto"); }); });
-    $$("#admin-panel [data-network-remove]").forEach(function (btn) { btn.addEventListener("click", function () { var net = btn.getAttribute("data-network-remove"); if (!confirm("Remove this network?")) return; var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []).filter(function (n) { return n.id !== net; }); write("dollarama-preview-crypto-networks", nets); toast("Network removed."); renderPanel("crypto"); }); });
-    var addNetworkBtn = $("#add-network-btn");
-    if (addNetworkBtn) addNetworkBtn.addEventListener("click", function () { var name = (($("#new-network-name") || {}).value || "").trim(); var address = (($("#new-network-address") || {}).value || "").trim(); if (!name || !address) return toast("Enter network name and address."); var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []); nets.push({ id: "net-" + Date.now(), name: name, address: address }); write("dollarama-preview-crypto-networks", nets); toast("Network added."); renderPanel("crypto"); });
+    $$("#admin-panel [data-network-save]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idx = Number(btn.getAttribute("data-network-save"));
+        var nameEl = document.querySelector('[data-network-name="' + CSS.escape(String(idx)) + '"]');
+        var addrEl = document.querySelector('[data-network-address="' + CSS.escape(String(idx)) + '"]');
+        var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []);
+        if (!Array.isArray(nets) || !nets[idx]) return toast("Network not found.");
+        nets = nets.map(function (n, i) {
+          if (i !== idx) return n;
+          return Object.assign({}, n, {
+            name: nameEl ? nameEl.value.trim() : n.name,
+            address: addrEl ? addrEl.value.trim() : n.address,
+            updatedAt: new Date().toISOString()
+          });
+        });
+        write("dollarama-preview-crypto-networks", nets);
+        toast("Network saved.");
+        renderPanel("crypto");
+      });
+    });
+    $$("#admin-panel [data-network-remove]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idx = Number(btn.getAttribute("data-network-remove"));
+        if (!confirm("Remove this network?")) return;
+        var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []);
+        if (!Array.isArray(nets)) nets = [];
+        nets = nets.filter(function (n, i) { return i !== idx; });
+        write("dollarama-preview-crypto-networks", nets);
+        toast("Network removed.");
+        renderPanel("crypto");
+      });
+    });
+    var networkForm = $("#network-form");
+    if (networkForm) networkForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = (($("#network-new-name") || {}).value || "").trim();
+      var address = (($("#network-new-address") || {}).value || "").trim();
+      if (!name || !address) return toast("Enter network name and address.");
+      var nets = read("dollarama-preview-crypto-networks", window.CRYPTO_NETWORKS || []);
+      if (!Array.isArray(nets)) nets = [];
+      nets.push({ id: "net-" + Date.now(), name: name, address: address });
+      write("dollarama-preview-crypto-networks", nets);
+      toast("Network added.");
+      renderPanel("crypto");
+    });
     // tickets
     $$("#admin-panel [data-ticket]").forEach(function (btn) { btn.addEventListener("click", function () { var tid = Number(btn.getAttribute("data-ticket")); var action = btn.getAttribute("data-ticket-action"); if (action === "close" || action === "closed") { state.tickets = state.tickets.map(function (x) { return Number(x.id) === tid ? Object.assign({}, x, { status: "closed" }) : x; }); write(TICKETS_KEY, read(TICKETS_KEY, []).map(function (x) { return Number(x.id) === tid ? Object.assign({}, x, { status: "closed" }) : x; })); log("Ticket closed", "#" + tid); save(); toast("Ticket closed."); renderPanel(id); } }); });
     // settings
