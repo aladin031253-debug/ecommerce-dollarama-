@@ -1066,21 +1066,71 @@
         log("Seller application " + action, app.store || app.email); save(); toast("Application " + action + "."); renderPanel(id);
       });
     });
-    $$("#admin-panel [data-user-status]").forEach(function (btn) {
+    $$("#admin-panel [data-user-view]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var uid = btn.getAttribute("data-user-status");
+        var uid = btn.getAttribute("data-user-view");
         var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
-        if (!user) return; user.status = user.status === "suspended" ? "active" : "suspended";
-        log("User " + user.status, user.email); save(); renderPanel(id);
+        if (!user) return;
+        var email = String(user.email || "").toLowerCase();
+        var balText = "$0.00";
+        try {
+          var row = btn.closest("tr");
+          if (row) {
+            var cells = row.querySelectorAll("td");
+            if (cells && cells[5]) {
+              var main = cells[5].querySelector(".cell-main");
+              balText = (main ? main.textContent : cells[5].textContent || "").trim() || balText;
+            }
+          }
+        } catch (e) {}
+        var dialog = $("#user-dialog");
+        var body = $("#user-dialog-body");
+        if (!dialog || !body) return;
+        body.innerHTML = '<div class="panel-head"><div><h2>' + esc(user.name || "User") + '</h2><p>' + esc(user.email || "") + '</p></div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="user-dialog-close">Close</button></div>' +
+          '<div class="detail-grid" style="margin-top:.6rem">' +
+            '<div class="detail-item"><span>Role</span><strong>' + esc(user.role || "customer") + '</strong></div>' +
+            '<div class="detail-item"><span>Status</span><strong>' + esc(user.status || "active") + '</strong></div>' +
+            '<div class="detail-item"><span>User ID</span><strong>' + esc(String(user.uid || (D.uidForEmail ? D.uidForEmail(user.email) : "") || "—")) + '</strong></div>' +
+            '<div class="detail-item"><span>Joined</span><strong>' + esc(formatDate(user.joined)) + '</strong></div>' +
+            '<div class="detail-item"><span>Orders</span><strong>' + esc(String(user.orders || 0)) + '</strong></div>' +
+            '<div class="detail-item"><span>Spent</span><strong>' + money(user.spent || 0) + '</strong></div>' +
+            '<div class="detail-item"><span>Wallet amount</span><strong>' + esc(balText) + '</strong></div>' +
+            '<div class="detail-item"><span>Store</span><strong>' + esc(user.store || "—") + '</strong></div>' +
+          '</div>';
+        var close = $("#user-dialog-close");
+        if (close) close.addEventListener("click", function(){ dialog.close(); });
+        try { dialog.showModal(); } catch (err) { dialog.setAttribute("open", "open"); }
       });
     });
-    $$("#admin-panel [data-user-role]").forEach(function (sel) {
-      sel.addEventListener("change", function () {
-        var uid = sel.getAttribute("data-user-role");
+    $$("#admin-panel [data-user-admin]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var uid = btn.getAttribute("data-user-admin");
         var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
-        if (!user) return; user.role = sel.value;
-        var overrides = read("dollarama-preview-role-overrides", {}); overrides[String(user.email||'').toLowerCase()] = sel.value; write("dollarama-preview-role-overrides", overrides);
-        log("User role changed", user.email + " -> " + sel.value); save(); renderPanel(id);
+        if (!user) return;
+        var nextRole = user.role === "admin" ? "customer" : "admin";
+        user.role = nextRole;
+        var email = String(user.email || "").toLowerCase();
+        var reg = read("dollarama-preview-registered-users", []);
+        reg = Array.isArray(reg) ? reg.map(function (u) { return String(u.email||"").toLowerCase()===email ? Object.assign({}, u, { role: nextRole }) : u; }) : reg;
+        write("dollarama-preview-registered-users", reg);
+        var overrides = read("dollarama-preview-role-overrides", {});
+        overrides[email] = nextRole;
+        write("dollarama-preview-role-overrides", overrides);
+        log("User role changed", user.email + " -> " + nextRole); save(); toast(nextRole === "admin" ? "Company access granted." : "Company access removed."); renderPanel(id);
+      });
+    });
+    $$("#admin-panel [data-user]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var uid = btn.getAttribute("data-user");
+        var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
+        if (!user) return;
+        user.status = user.status === "suspended" ? "active" : "suspended";
+        var email = String(user.email || "").toLowerCase();
+        var reg = read("dollarama-preview-registered-users", []);
+        reg = Array.isArray(reg) ? reg.map(function (u) { return String(u.email||"").toLowerCase()===email ? Object.assign({}, u, { status: user.status }) : u; }) : reg;
+        write("dollarama-preview-registered-users", reg);
+        log("User " + user.status, user.email); save(); toast(user.status === "suspended" ? "User suspended." : "User activated."); renderPanel(id);
       });
     });
     $$("#admin-panel [data-user-delete]").forEach(function (btn) {
