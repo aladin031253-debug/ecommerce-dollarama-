@@ -525,17 +525,27 @@
         if (!key) return 0;
         var dep = (Array.isArray(allDeposits) ? allDeposits : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && r.status==="approved"; }).reduce(function (s,r){ return s + (Number(r.amount)||0); }, 0);
         var adj = (Array.isArray(allAdjustments) ? allAdjustments : []).filter(function (r) { return String(r.email||"").toLowerCase()===key; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
-        var reserved = (Array.isArray(allPayouts) ? allPayouts : []).filter(function (r) { return String(r.email||"").toLowerCase()===key && ["requested","processing","approved","paid"].indexOf(r.status)!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
+        var payoutsAll = Array.isArray(allPayouts) ? allPayouts : [];
+        var reserved = payoutsAll.filter(function (r) { return String(r.email||"").toLowerCase()===key && ["requested","processing","approved","paid"].indexOf(r.status)!==-1; }).reduce(function (s,r){ return s+Number(r.amount||0); }, 0);
         var spent = read("dollarama-preview-seller-spending@@" + key, []).reduce(function (s,r){ return s+Number(r.cost||0); }, 0);
         var deliveredNet = 0;
+        var sellerCatalog = read("dollarama-preview-seller-catalog@@" + key, []);
+        var catalogIds = Array.isArray(sellerCatalog) ? sellerCatalog.map(function(p){ return Number(p && p.id); }).filter(function(n){ return isFinite(n); }) : [];
         (Array.isArray(state.orders) ? state.orders : []).forEach(function (order) {
           var oEmail = String(order.sellerEmail || order.seller_email || "").toLowerCase();
-          if (oEmail !== key) return;
-          var status = String(order.status || "").toLowerCase();
+          var assigned = oEmail && oEmail === key;
+          var items = Array.isArray(order.items) ? order.items : [];
+          var hasCatalogItem = !assigned && catalogIds.length && items.some(function(it){ return catalogIds.indexOf(Number(it.productId)) !== -1; });
+          if (!assigned && !hasCatalogItem) return;
+          var status = String(order.status || order.adminStatus || "").toLowerCase();
           if (status !== "delivered") return;
           var gross = 0;
-          if (Array.isArray(order.items)) gross = order.items.reduce(function (ss,it){ var p=Number(it.price); if(!isFinite(p)) p=0; return ss + (p * (Number(it.qty)||0)); }, 0);
-          if (!gross) gross = Number(order.total || 0);
+          if (assigned) {
+            gross = items.reduce(function (ss,it){ var p=Number(it.price); if(!isFinite(p)) p=0; return ss + (p * (Number(it.qty)||0)); }, 0);
+            if (!gross) gross = Number(order.total || 0);
+          } else {
+            gross = items.reduce(function (ss,it){ if (catalogIds.indexOf(Number(it.productId)) === -1) return ss; var p=Number(it.price); if(!isFinite(p)) p=0; return ss + (p * (Number(it.qty)||0)); }, 0);
+          }
           deliveredNet += Math.round(gross * netRate);
         });
         return Math.max(0, dep + adj + deliveredNet - reserved - spent);
@@ -566,7 +576,7 @@
             "<td>" + badge(user.role === "admin" ? "company" : user.role, user.role === "seller" ? "badge-green" : user.role === "admin" ? "badge-dark" : "badge-yellow") +
               (user.store ? '<span class="cell-sub">' + esc(user.store) + "</span>" : user.sellerPending ? '<span class="cell-sub">Applying: ' + esc(user.sellerPending) + "</span>" : "") + "</td>" +
             "<td>" + user.orders + "</td><td>" + money(user.spent) + "</td>" +
-            '<td><span class="cell-main">' + money(bal) + '</span><span class="cell-sub">available</span></td>' +
+            '<td><span class="cell-main">' + money(bal) + '</span><span class="cell-sub">wallet</span></td>' +
             "<td>" + badge(user.status, user.status === "active" ? "badge-green" : "badge-yellow") + "</td>" +
             "<td>" + formatDate(user.joined) + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-user-view="' + user.id + '">View</button>' +

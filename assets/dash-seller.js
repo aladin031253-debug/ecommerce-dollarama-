@@ -497,7 +497,7 @@
       var orders = sellerOrders();
       var low = catalog().filter(function (product) { return product.stock <= 10; });
       return '<div class="stat-grid">' +
-        [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Available earnings", money(stats.investedPlusCommission), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
+        [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"], ["Invested in stock", money(stats.invested), "tag"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
@@ -617,10 +617,9 @@
       ledger.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
       return '<div class="stat-grid">' +
-        [["Available now (withdrawable)", money(earn.available), "wallet"], ["Commission earned (delivered)", money(earn.commissionEarned), "chart"], ["Invested + commission + deposits", money(earn.investedPlusCommission), "tag"], ["Crypto deposits", money(earn.deposits), "wallet"], ["Pending clearance", money(earn.pending), "clock"], ["Company adjustments", money(earn.adjustments), "wallet"]].map(function (stat) {
+        [["Wallet amount", money(earn.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin-top:.4rem">' + money(earn.reserved) + " is reserved for requested or completed payouts. Company commission is " + earnRate.admin + "%. When an order is delivered, you receive the sale amount minus company commission (your product cost is recovered plus your " + earnRate.seller + "% seller commission).</p>" +
 
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Crypto deposits</h2><span class="badge badge-green">Company approved</span></div>' +
           (networks.length ? '<div class="form-grid" style="margin-top:.6rem">' +
