@@ -675,13 +675,17 @@
   }
 
   /* ── notifications ───────────────────────────────── */
-  function getNotifications() { return notifications.slice(); }
+  function getNotifications() {
+    var fresh = read(NOTIF_KEY, []);
+    if (Array.isArray(fresh)) notifications = fresh;
+    return notifications.slice();
+  }
   function setNotifications(next) {
     notifications = next;
     write(NOTIF_KEY, next);
     updateBadges();
   }
-  function unreadNotifications() { return notifications.filter(function (item) { return !item.read; }).length; }
+  function unreadNotifications() { return getNotifications().filter(function (item) { return !item.read; }).length; }
 
   /* ── header / footer ─────────────────────────────── */
   function updateBadges() {

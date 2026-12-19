@@ -1322,6 +1322,25 @@
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
       var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
       var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
+      // Always notify the seller in their own notifications feed.
+      try {
+        var sellerNotifyKey = "dollarama-preview-notifications@@" + String(seller.email || "").toLowerCase();
+        var sellerNotes = read(sellerNotifyKey, []);
+        if (!Array.isArray(sellerNotes)) sellerNotes = [];
+        var notifyId = Number(order.id) + 1;
+        sellerNotes = sellerNotes.filter(function (n) { return n && Number(n.id) !== notifyId; });
+        sellerNotes.unshift({
+          id: notifyId,
+          type: "order",
+          title: "New order received",
+          body: "Order " + order.number + " for " + qty + " × " + (product.name || "item") + " was sent to your store. Approve or reject it from your Seller dashboard.",
+          date: new Date().toISOString(),
+          read: false,
+          order: order.number,
+          href: "seller-dashboard.html#orders"
+        });
+        write(sellerNotifyKey, sellerNotes);
+      } catch (notifyErr) {}
       log("Order sent to seller", order.number + " -> " + seller.email); save(); toast("Order sent to seller."); renderPanel("sendorder");
     });
     // balance
