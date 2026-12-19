@@ -799,11 +799,11 @@
         "</div>" +
       "</div></header>" +
       '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
-        '<a href="index.html">' + icon("home", 19) + "<span>Home</span></a>" +
-        '<a href="shop.html">' + icon("search", 19) + "<span>Shop</span></a>" +
-        '<a href="shop.html?wishlist=1">' + icon("heart", 19) + "<span>Wishlist</span></a>" +
-        '<a href="cart.html">' + icon("bag", 19) + '<span class="tab-badge" data-cart-badge hidden>0</span><span>Cart</span></a>' +
-        '<a href="account.html">' + icon("user", 19) + "<span>Account</span></a>" +
+        '<a href="index.html"' + (page === "home" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("home", 19) + "<span>Home</span></a>" +
+        '<a href="shop.html"' + (page === "shop" || page === "categories" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("search", 19) + "<span>Shop</span></a>" +
+        '<a href="shop.html?wishlist=1"' + (page === "wishlist" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("heart", 19) + "<span>Wishlist</span></a>" +
+        '<a href="cart.html"' + (page === "cart" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("bag", 19) + '<span class="tab-badge" data-cart-badge hidden>0</span><span>Cart</span></a>' +
+        '<a href="account.html"' + (page === "account" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("user", 19) + "<span>Account</span></a>" +
       "</nav>";
 
     if (page !== "admin") document.body.classList.add("has-tabbar");
@@ -1073,12 +1073,19 @@
   }
 
   /* ── home ───────────────────────────────────────── */
-  function renderHome() {
-    var heroSellerApply = $("#hero-seller-apply");
-    var heroSellerDash = $("#hero-seller-dashboard");
+  function syncHomeSellerButtons() {
+    var apply = $("#hero-seller-apply");
+    var dash = $("#hero-seller-dashboard");
+    if (!apply && !dash) return;
     var r = currentRole();
-    if (heroSellerDash) heroSellerDash.hidden = !(r === "seller" || r === "admin");
-    if (heroSellerApply) heroSellerApply.hidden = (r === "seller" || r === "admin");
+    var signedIn = !!currentUser();
+    var isSeller = r === "seller" || r === "admin";
+    if (dash) dash.hidden = !isSeller;
+    if (apply) apply.hidden = !signedIn || isSeller;
+  }
+
+  function renderHome() {
+    syncHomeSellerButtons();
     var categories = $("#home-categories");
     if (categories) {
       categories.innerHTML = CATEGORIES.map(function (category) {
@@ -2084,17 +2091,11 @@
     // New chat messages arrive from Supabase via the backend's realtime pull.
     window.addEventListener("drm:sync", function (event) {
       var changed = event && event.detail && event.detail.changed;
-      if (document.body.dataset.page === "home") {
-        var r = currentRole();
-        var a = document.getElementById("hero-seller-apply");
-        var d = document.getElementById("hero-seller-dashboard");
-        if (d) d.hidden = !(r === "seller" || r === "admin");
-        if (a) a.hidden = (r === "seller" || r === "admin");
-      }
+      if (document.body.dataset.page === "home") syncHomeSellerButtons();
       if (changed && changed.indexOf(LIVE_CHAT_KEY) === -1) return;
       renderChat();
     });
-    window.addEventListener("drm:sync-ready", function () { renderChat(); if (document.body.dataset.page === "home") { var r=currentRole(); var a=document.getElementById("hero-seller-apply"); var d=document.getElementById("hero-seller-dashboard"); if(d) d.hidden=!(r==="seller"||r==="admin"); if(a) a.hidden=(r==="seller"||r==="admin"); } });
+    window.addEventListener("drm:sync-ready", function () { renderChat(); syncHomeSellerButtons(); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) renderChat(); });
     // Safety net: poll faster while chat is open, slower when closed.
     chatTimer = setInterval(function () {
@@ -2247,12 +2248,6 @@
     enforceSessionStatus();
     window.addEventListener("drm:sync", function () { enforceSessionStatus(); });
     window.addEventListener("storage", function (e) { if (!e || e.key === "dollarama-preview-registered-users") enforceSessionStatus(); });
-    var homeSellerCta = document.getElementById("home-seller-cta");
-    if (homeSellerCta) {
-      var cu = currentUser();
-      var role = currentRole();
-      homeSellerCta.style.display = (cu && role !== "seller" && role !== "admin") ? "" : "none";
-    }
     var bootPage = document.body.dataset.page;
     if (bootPage !== "admin" && bootPage !== "seller-dashboard") mountLiveChat();
 
