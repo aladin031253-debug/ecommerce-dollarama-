@@ -642,6 +642,8 @@
     if (policy) return { ok: false, error: policy };
     await refreshAccountsFromRemote();
     if (accountFor(email)) return { ok: false, error: "An account with that email already exists. Sign in instead." };
+    // A deliberate new registration re-creates an account that an admin removed.
+    try { if (window.DRM_BACKEND && window.DRM_BACKEND.clearTombstones) await window.DRM_BACKEND.clearTombstones(REGISTRY_KEY, [email]); } catch (e) {}
     var passwordHash = await hashPassword(password);
     var registry = read(REGISTRY_KEY, []);
     if (!Array.isArray(registry)) registry = [];

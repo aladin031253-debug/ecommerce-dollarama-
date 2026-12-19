@@ -545,6 +545,128 @@
     saveKnown(actualKey, known[actualKey]);
   }
 
+  /* ── Deletion tombstones ────────────────────────────────────────────────
+     Deleted rows are remembered in kv_store (__drm_tombstones__*) so a stale
+     tab/device that still has the old row cached can never upload it back and
+     every device filters it out on pull. */
+  var TOMBSTONE_PREFIX = "__drm_tombstones__";
+  var TOMBSTONE_LOCAL_KEY = "drm-sync-tombstones";
+  var tombstones = {}; // table -> scope -> id -> deletedAt
+  var tombstonesLoaded = false;
+
+  function tombKeyFor(table, scope, id) {
+    return TOMBSTONE_PREFIX + String(table) + "::" + encodeURIComponent(String(scope || "")) + "::" + encodeURIComponent(String(id));
+  }
+  function tombGet(table, scope, id) {
+    var byScope = tombstones[table];
+    if (!byScope) return "";
+    var byId = byScope[String(scope || "")];
+    if (!byId) return "";
+    return byId[String(id)] || "";
+  }
+  function tombSet(table, scope, id, when) {
+    if (!table || id === undefined || id === null || id === "") return;
+    var s = String(scope || "");
+    var k = String(id);
+    if (!tombstones[table]) tombstones[table] = {};
+    if (!tombstones[table][s]) tombstones[table][s] = {};
+    if (!tombstones[table][s][k]) tombstones[table][s][k] = String(when || new Date().toISOString());
+  }
+  function saveLocalTombstones() {
+    try { localStorage.setItem(TOMBSTONE_LOCAL_KEY, JSON.stringify(tombstones)); } catch (e) {}
+  }
+  try {
+    var savedTombstones = JSON.parse(localStorage.getItem(TOMBSTONE_LOCAL_KEY) || "{}");
+    if (savedTombstones && typeof savedTombstones === "object") {
+      Object.keys(savedTombstones).forEach(function (table) {
+        var byScope = savedTombstones[table];
+        if (!byScope || typeof byScope !== "object") return;
+        Object.keys(byScope).forEach(function (scope) {
+          var byId = byScope[scope];
+          if (!byId || typeof byId !== "object") return;
+          Object.keys(byId).forEach(function (id) { tombSet(table, scope, id, byId[id]); });
+        });
+      });
+    }
+  } catch (e) {}
+  async function loadTombstones(force) {
+    if (!enabled) return tombstones;
+    if (tombstonesLoaded && !force) return tombstones;
+    try {
+      var res = await rest("kv_store?select=key,value&key=like." + encodeURIComponent(TOMBSTONE_PREFIX + "*"));
+      if (res && res.error) throw res.error;
+      ((res && res.data) || []).forEach(function (row) {
+        var v = row && row.value;
+        if (!v || typeof v !== "object" || !v.table || v.id === undefined || v.id === null) return;
+        tombSet(String(v.table), v.scope === undefined || v.scope === null ? "" : String(v.scope), String(v.id), v.deletedAt);
+      });
+      tombstonesLoaded = true;
+      saveLocalTombstones();
+    } catch (e) { /* keep whatever tombstones we already know */ }
+    return tombstones;
+  }
+  async function recordTombstones(table, scope, ids, force) {
+    var when = new Date().toISOString();
+    var list = [];
+    (Array.isArray(ids) ? ids : [ids]).forEach(function (id) {
+      if (id === undefined || id === null || id === "") return;
+      var key = String(id);
+      if ((force || !tombGet(table, scope, key)) && list.indexOf(key) === -1) list.push(key);
+      tombSet(table, scope, key, when);
+    });
+    saveLocalTombstones();
+    if (!list.length) return;
+    var rows = list.map(function (id) {
+      return {
+        key: tombKeyFor(table, scope, id),
+        value: { table: String(table), scope: String(scope || ""), id: String(id), deletedAt: when },
+        updated_at: when
+      };
+    });
+    try {
+      for (var i = 0; i < rows.length; i += 50) {
+        var res = await rest("kv_store?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows.slice(i, i + 50) });
+        if (res && res.error) throw res.error;
+      }
+    } catch (e) { log("Tombstone save failed (" + table + ")", e && e.message ? e.message : e); }
+  }
+  function stripTombstoned(spec, value, table, scope) {
+    var out = { changed: false, removed: false, value: value };
+    if (spec.kind === "array" && Array.isArray(value)) {
+      var arr = value.filter(function (item) { return !tombGet(table, scope, idForValue(spec, item)); });
+      if (arr.length !== value.length) { out.changed = true; out.value = arr; }
+      return out;
+    }
+    if (spec.kind === "map" && value && typeof value === "object" && !Array.isArray(value)) {
+      var changed = false;
+      var obj = {};
+      Object.keys(value).forEach(function (k) {
+        if (tombGet(table, scope, k)) { changed = true; return; }
+        obj[k] = value[k];
+      });
+      if (changed) { out.changed = true; out.value = obj; }
+      return out;
+    }
+    if (spec.kind === "doc" && tombGet(table, scope, spec.id || "current")) {
+      out.changed = true;
+      out.removed = true;
+      out.value = undefined;
+    }
+    return out;
+  }
+  function cleanLocalTombstonedKey(actualKey, spec, scope) {
+    var local = readLocal(actualKey);
+    if (!local.exists) return { local: local, changed: false };
+    var stripped = stripTombstoned(spec, local.value, spec.table, scope);
+    if (!stripped.changed) return { local: local, changed: false };
+    if (stripped.removed) {
+      try { localStorage.removeItem(actualKey); } catch (e) {}
+      return { local: { exists: false, value: undefined }, changed: true };
+    }
+    writeLocal(actualKey, stripped.value);
+    return { local: { exists: true, value: stripped.value }, changed: true };
+  }
+
   /* ── One-time migration of the old kv_store blob into the section tables ──
      A marker row in kv_store records that migration happened, so it runs once
      and never re-imports stale data into an emptied table. Each device that
@@ -622,6 +744,7 @@
     var upserts = [];
     var deletes = [];
     rows.forEach(function (row, index) {
+      if (tombGet(spec.table, p.scope, row.id)) return;
       var sortVal = spec.kind === "array" ? index : 0;
       var sig = rowSig(row.data, sortVal);
       next[row.id] = sig;
@@ -666,10 +789,12 @@
       if (delRes && delRes.error) throw delRes.error;
     }
     setKnown(actualKey, next);
+    if (spec.kind === "array" && deletes.length) await recordTombstones(spec.table, p.scope, deletes);
   }
 
   async function flushOnceTables(keys, snapshot) {
     var failed = [];
+    try { await loadTombstones(true); } catch (e) {}
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       try {
@@ -764,19 +889,26 @@
       if (options.logErrors !== false) log("Pull failed for " + spec.table + " (" + scope + ")", err && err.message ? err.message : err);
       return changed;
     }
+    // Rows deleted on any device stay deleted even if a stale client re-uploaded them.
+    rows = (rows || []).filter(function (row) { return !tombGet(spec.table, scope, String(row.id)); });
     var remote = valueFromRows(spec, rows);
-    var local = readLocal(actualKey);
+    var localClean = cleanLocalTombstonedKey(actualKey, spec, scope);
+    var local = localClean.local;
+    var localTombChanged = localClean.changed;
 
     if (!remote.hasRemote) {
       // Remote slice is empty. Be conservative: never wipe existing local data
       // just because a pull returned no rows (transient empty/error-like response,
       // scope mismatch, or publication/RLS hiccup). Keep local and known state so
-      // messages/requests don't "reset to zero" on other devices.
+      // messages/requests don't "reset to zero" on other devices. Tombstoned
+      // entries were already removed above.
       if (local.exists && hasMeaningfulValue(local.value)) {
+        if (localTombChanged) changed.push(actualKey);
         return changed;
       }
       // Nothing local and nothing remote: keep known state aligned.
       setKnown(actualKey, remote.known || {});
+      if (localTombChanged) changed.push(actualKey);
       return changed;
     }
 
@@ -808,6 +940,7 @@
         });
         // update known so we don't loop
         localDeletes.forEach(function (rid) { delete remote.known[rid]; });
+        if (spec.kind === "array") await recordTombstones(spec.table, scope, localDeletes);
       }
     }
 
@@ -818,7 +951,7 @@
     var unioned = unionValue(spec, remoteValue, localValue, local.exists || prevKnown !== null, prevKnown);
     setKnown(actualKey, remote.known);
     if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
-    else if (remoteChanged) changed.push(actualKey);
+    else if (remoteChanged || localTombChanged) changed.push(actualKey);
     return changed;
   }
 
@@ -832,24 +965,39 @@
     try {
       var res = await rest(spec.table + "?select=scope,id,data,sort&order=created_at.asc");
       if (res && res.error) throw res.error;
-      var rows = (res && res.data) || [];
+      var rows = ((res && res.data) || []).filter(function (row) {
+        return !tombGet(spec.table, String((row && row.scope) || ""), String((row && row.id) || ""));
+      });
       var byScope = {};
       rows.forEach(function (row) {
         var scope = String((row && row.scope) || "");
         (byScope[scope] = byScope[scope] || []).push(row);
       });
-      Object.keys(byScope).forEach(function (scope) {
+      var allScopes = {};
+      Object.keys(byScope).forEach(function (scope) { allScopes[scope] = true; });
+      // Include local mirrors so a tombstoned/deleted application is removed from
+      // this device even when its remote row no longer exists.
+      listLocalKeys().forEach(function (k) {
+        var p = parseKey(k);
+        if (p && p.base === base) allScopes[p.scope || ""] = true;
+      });
+      Object.keys(allScopes).forEach(function (scope) {
         var actualKey = actualKeyFor(base, scope);
-        var remote = valueFromRows(spec, byScope[scope]);
-        if (!remote.hasRemote) return;
-        var local = readLocal(actualKey);
+        var localClean = cleanLocalTombstonedKey(actualKey, spec, scope);
+        var local = localClean.local;
+        var localTombChanged = localClean.changed;
+        var remote = valueFromRows(spec, byScope[scope] || []);
+        if (!remote.hasRemote) {
+          if (localTombChanged) changed.push(actualKey);
+          return;
+        }
         var prevKnown = getKnown(actualKey);
         var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
         var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
         var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
         setKnown(actualKey, remote.known);
         if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
-        else if (remoteChanged) changed.push(actualKey);
+        else if (remoteChanged || localTombChanged) changed.push(actualKey);
       });
     } catch (err) {
       if (options.logErrors !== false) log("Seller applications pull failed", err && err.message ? err.message : err);
@@ -893,7 +1041,9 @@
       try {
         var res = await rest(spec.table + "?select=scope,id,data,sort&order=scope.asc,created_at.asc");
         if (res && res.error) throw res.error;
-        var rows = (res && res.data) || [];
+        var rows = ((res && res.data) || []).filter(function (row) {
+          return !tombGet(spec.table, String((row && row.scope) || "").trim().toLowerCase(), String((row && row.id) || ""));
+        });
         var byScope = {};
         rows.forEach(function (row) {
           var scope = String((row && row.scope) || "").trim().toLowerCase();
@@ -924,6 +1074,7 @@
   async function pullAllTables(options) {
     options = options || {};
     var changed = [];
+    try { await loadTombstones(true); } catch (e) {}
     var bases = Object.keys(TABLES);
     var tasks = [];
     bases.forEach(function (base) {
@@ -971,6 +1122,7 @@
     var scope = String(email || "").trim().toLowerCase();
     if (!scope || mode !== "tables" || !enabled) return [];
     var changed = [];
+    try { await loadTombstones(true); } catch (e) {}
     var bases = Object.keys(TABLES).filter(function (base) { return TABLES[base].scoped; });
     for (var i = 0; i < bases.length; i += 10) {
       await Promise.all(bases.slice(i, i + 10).map(function (base) {
@@ -1308,6 +1460,7 @@
     if (!enabled) return { ok: false, changed: [] };
     var m = await detectMode();
     if (m !== "tables") return kvPullKeys(keys);
+    try { await loadTombstones(true); } catch (e) {}
     var changed = [];
     var list = Array.isArray(keys) ? keys.map(function (k) { return String(k); }) : listLocalKeys();
     for (var i = 0; i < list.length; i++) {
@@ -1330,6 +1483,80 @@
     return { ok: true, changed: changed };
   }
 
+  /* Permanently delete rows from a section and remember them as tombstones so
+     stale tabs/devices can never re-upload them. Works for arrays and docs. */
+  async function tombstoneDelete(actualKey, ids) {
+    var p = parseKey(actualKey);
+    if (!p) return { ok: false };
+    var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(function (id) { return id !== "" && id !== "undefined" && id !== "null"; });
+    if (!list.length) return { ok: true, ids: [] };
+    var when = new Date().toISOString();
+    // Record in memory immediately (before any await) so a concurrent pull in
+    // this tab already hides the deleted rows before the network round-trip.
+    list.forEach(function (id) { tombSet(p.table, p.scope, id, when); });
+    saveLocalTombstones();
+    // Update local cache first (synchronous) for instant UI consistency.
+    var local = readLocal(actualKey);
+    if (local.exists) {
+      if (p.spec.kind === "array" && Array.isArray(local.value)) {
+        var nextArr = local.value.filter(function (item) { return list.indexOf(String(idForValue(p.spec, item))) === -1; });
+        if (nextArr.length !== local.value.length) setLocalIfChanged(actualKey, nextArr);
+      } else if (p.spec.kind === "map" && local.value && typeof local.value === "object" && !Array.isArray(local.value)) {
+        var nextMap = {};
+        var mapChanged = false;
+        Object.keys(local.value).forEach(function (k) {
+          if (list.indexOf(String(k)) !== -1) { mapChanged = true; return; }
+          nextMap[k] = local.value[k];
+        });
+        if (mapChanged) setLocalIfChanged(actualKey, nextMap);
+      } else if (p.spec.kind === "doc" && list.indexOf(String(p.spec.id || "current")) !== -1) {
+        try { localStorage.removeItem(actualKey); } catch (e) {}
+      }
+    }
+    var prevKnown = getKnown(actualKey);
+    var nextKnown = {};
+    Object.keys(prevKnown).forEach(function (id) {
+      if (list.indexOf(String(id)) === -1) nextKnown[id] = prevKnown[id];
+    });
+    setKnown(actualKey, nextKnown);
+    await init();
+    try {
+      var m = await detectMode();
+      if (m === "tables") {
+        await loadTombstones(true);
+        await recordTombstones(p.table, p.scope, list, true);
+        var inList = list.map(function (id) { return encodeURIComponent(id); }).join(",");
+        var delRes = await rest(p.table + "?scope=eq." + encodeURIComponent(p.scope) + "&id=in.(" + inList + ")", { method: "DELETE", prefer: "return=minimal" });
+        if (delRes && delRes.error) throw delRes.error;
+        return { ok: true, ids: list };
+      }
+    } catch (e) {
+      log("Remote delete failed (" + p.table + ")", e && e.message ? e.message : e);
+    }
+    return { ok: true, ids: list };
+  }
+
+  async function clearTombstones(actualKey, ids) {
+    await init();
+    var p = parseKey(actualKey);
+    if (!p) return { ok: false };
+    var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(Boolean);
+    if (!list.length) return { ok: true };
+    list.forEach(function (id) {
+      var byScope = tombstones[p.table];
+      if (byScope && byScope[p.scope]) delete byScope[p.scope][id];
+    });
+    saveLocalTombstones();
+    try {
+      var m = await detectMode();
+      if (m === "tables") {
+        var inKeys = list.map(function (id) { return encodeURIComponent(tombKeyFor(p.table, p.scope, id)); }).join(",");
+        await rest("kv_store?key=in.(" + inKeys + ")", { method: "DELETE", prefer: "return=minimal" });
+      }
+    } catch (e) {}
+    return { ok: true };
+  }
+
   window.DRM_BACKEND = {
     init: init,
     isEnabled: isEnabled,
@@ -1340,6 +1567,8 @@
     startAutoSync: startAutoSync,
     getClient: getClient,
     getMode: getMode,
+    tombstoneDelete: tombstoneDelete,
+    clearTombstones: clearTombstones,
     // exports for tests / debugging
     _tables: TABLES,
     _localOnly: LOCAL_ONLY,

@@ -1119,23 +1119,60 @@
       });
     });
     $$("#admin-panel [data-user-delete]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
+      btn.addEventListener("click", async function () {
         var uid = btn.getAttribute("data-user-delete");
         var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
         if (!user || !confirm("Delete this user record?")) return;
-        var email = String(user.email || "").toLowerCase();
-        state.customers = state.customers.filter(function (u) { return String(u.id) !== String(uid); });
+        var email = String(user.email || "").trim().toLowerCase();
+        var session = read(D.keys.user, null);
+        var isSelf = !!(session && String(session.email || "").trim().toLowerCase() === email);
+        // Drop every local source that could re-create this account on the next
+        // refresh: the cached state, registry, seller-application mirrors and
+        // (when signed in as this account) the session.
+        state.customers = state.customers.filter(function (u) {
+          return String(u.id) !== String(uid) && String(u.email || "").trim().toLowerCase() !== email;
+        });
+        state.applications = (state.applications || []).filter(function (app) {
+          return String(app.email || "").trim().toLowerCase() !== email;
+        });
+        if (isSelf) { try { if (D.signOut) D.signOut(); } catch (e) {} }
         var reg = read("dollarama-preview-registered-users", []).filter(function (u) {
-          return String(u.id) !== String(uid) && String(u.email || "").toLowerCase() !== email;
+          return String(u.id) !== String(uid) && String(u.email || "").trim().toLowerCase() !== email;
         });
         write("dollarama-preview-registered-users", reg);
+        var appKeys = [];
         if (email) {
           var overrides = read("dollarama-preview-role-overrides", {});
           if (overrides[email]) { delete overrides[email]; write("dollarama-preview-role-overrides", overrides); }
           var bals = read("dollarama-preview-balances", {});
           if (Object.prototype.hasOwnProperty.call(bals, email)) { delete bals[email]; write("dollarama-preview-balances", bals); }
+          try {
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i);
+              if (!k || k.indexOf(APPLICATION_KEY) !== 0) continue;
+              if (k === APPLICATION_KEY + "@@" + email) { appKeys.push(k); continue; }
+              try {
+                var appVal = JSON.parse(localStorage.getItem(k));
+                if (appVal && String(appVal.email || "").trim().toLowerCase() === email) appKeys.push(k);
+              } catch (e) {}
+            }
+          } catch (e) {}
         }
+        var backend = window.DRM_BACKEND;
+        if (email && backend && typeof backend.tombstoneDelete === "function") {
+          var jobs = [];
+          try { jobs.push(backend.tombstoneDelete("dollarama-preview-registered-users", [email])); } catch (e) {}
+          appKeys.forEach(function (appKey) {
+            try { jobs.push(backend.tombstoneDelete(appKey, ["current"])); } catch (e) {}
+          });
+          try { await Promise.all(jobs); } catch (e) {}
+        }
+        // Never leave a stale seller-application mirror behind, even without the backend helper.
+        appKeys.forEach(function (appKey) { try { localStorage.removeItem(appKey); } catch (e) {} });
         log("User deleted", user.email); save(); renderPanel(id);
+        if (backend && typeof backend.pullAll === "function") {
+          try { backend.pullAll().catch(function () {}); } catch (e) {}
+        }
       });
     });
     $$("#admin-panel [data-order-save]").forEach(function (btn) {
@@ -1556,13 +1593,25 @@
         renderPanel("livechat");
       });
 
+      var tombstoneChatIds = function (ids) {
+        if (!ids || !ids.length) return;
+        try {
+          if (window.DRM_BACKEND && typeof window.DRM_BACKEND.tombstoneDelete === "function") {
+            window.DRM_BACKEND.tombstoneDelete(LIVE_CHAT_KEY, ids).catch(function () {});
+          }
+        } catch (e) {}
+      };
+
       var deleteThreadBtn = $("#admin-chat-delete-thread");
       if (deleteThreadBtn) deleteThreadBtn.addEventListener("click", function () {
         var thread = deleteThreadBtn.getAttribute("data-delete-thread");
         if (!thread) return;
         if (!confirm("Delete this entire conversation?")) return;
-        var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
+        var before = read(LIVE_CHAT_KEY, []);
+        var deletedIds = before.filter(function (message) { return message.thread === thread; }).map(function (message) { return String(message.id); });
+        var all = before.filter(function (message) { return message.thread !== thread; });
         write(LIVE_CHAT_KEY, all);
+        tombstoneChatIds(deletedIds);
         if (activeChatThread === thread) { activeChatThread = null; chatMobileShowThread = false; }
         toast("Conversation deleted.");
         renderPanel("livechat");
@@ -1575,8 +1624,11 @@
           var idMsg = btn.getAttribute("data-delete-chat-msg");
           if (!idMsg) return;
           if (!confirm("Delete this message?")) return;
-          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return String(message.id) !== String(idMsg); });
+          var before = read(LIVE_CHAT_KEY, []);
+          var deletedIds = before.filter(function (message) { return String(message.id) === String(idMsg); }).map(function (message) { return String(message.id); });
+          var all = before.filter(function (message) { return String(message.id) !== String(idMsg); });
           write(LIVE_CHAT_KEY, all);
+          tombstoneChatIds(deletedIds);
           toast("Message deleted.");
           renderPanel("livechat");
         });
@@ -1603,8 +1655,11 @@
           var thread = btn.getAttribute("data-delete-thread-list");
           if (!thread) return;
           if (!confirm("Delete this entire conversation?")) return;
-          var all = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.thread !== thread; });
+          var before = read(LIVE_CHAT_KEY, []);
+          var deletedIds = before.filter(function (message) { return message.thread === thread; }).map(function (message) { return String(message.id); });
+          var all = before.filter(function (message) { return message.thread !== thread; });
           write(LIVE_CHAT_KEY, all);
+          tombstoneChatIds(deletedIds);
           if (activeChatThread === thread) { activeChatThread = null; chatMobileShowThread = false; }
           toast("Conversation deleted.");
           renderPanel("livechat");
