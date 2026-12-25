@@ -642,18 +642,80 @@
   var TITLES = {};
   GROUPS.forEach(function (group) { group.items.forEach(function (item) { TITLES[item[0]] = item[1]; }); });
 
-  function sidebar(active) {
-    var pending = state.applications.filter(function (application) { return application.status === "pending"; }).length;
+  function adminCounts() {
+    var pendingApps = state.applications.filter(function (application) { return application.status === "pending"; }).length;
     var openTickets = state.tickets.filter(function (ticket) { return ticket.status === "open" || ticket.status === "pending"; }).length;
     var openReports = state.reports.filter(function (report) { return report.status === "open"; }).length;
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     var pendingPayouts = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
+    var pendingLoans = read("dollarama-preview-loan-requests", []).filter(function (loan) { return loan.status === "pending"; }).length;
+    var pendingRefunds = (state.refunds || []).filter(function (refund) { return refund.status === "requested"; }).length;
+    var newOrders = (state.orders || []).filter(function (order) {
+      var st = adminOrderStatus(order);
+      return st === "placed" || st === "pending";
+    }).length;
+    var awaitingDelivery = (state.orders || []).filter(function (order) {
+      var st = adminOrderStatus(order);
+      return st !== "delivered" && st !== "cancelled" && st !== "refunded";
+    }).length;
+    return {
+      sellers: pendingApps,
+      support: openTickets,
+      reports: openReports,
+      livechat: chatUnread,
+      deposits: pendingDeposits,
+      payouts: pendingPayouts,
+      loans: pendingLoans,
+      refunds: pendingRefunds,
+      orders: newOrders,
+      deliverall: awaitingDelivery
+    };
+  }
+
+  function refreshAdminBadges() {
+    var counts = adminCounts();
+    $$("#admin-content [data-admin-panel]").forEach(function (link) {
+      var id = link.getAttribute("data-admin-panel");
+      var count = counts[id] || 0;
+      var badge = link.querySelector(".badge");
+      if (count) {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "badge badge-yellow";
+          badge.style.marginLeft = "auto";
+          link.appendChild(badge);
+        }
+        badge.textContent = String(count);
+      } else if (badge) {
+        badge.remove();
+      }
+    });
+    $$("#admin-content [data-admin-bottom]").forEach(function (link) {
+      var id = link.getAttribute("data-admin-bottom");
+      var count = counts[id] || 0;
+      var iconWrap = link.querySelector(".admin-bottom-nav-icon");
+      var badge = link.querySelector(".admin-bottom-nav-badge");
+      if (count) {
+        if (!badge && iconWrap) {
+          badge = document.createElement("span");
+          badge.className = "admin-bottom-nav-badge";
+          iconWrap.appendChild(badge);
+        }
+        if (badge) badge.textContent = String(count);
+      } else if (badge) {
+        badge.remove();
+      }
+    });
+  }
+
+  function sidebar(active) {
+    var counts = adminCounts();
     return '<aside class="dash-side" aria-label="Company">' +
       (function(){ var u=D.currentUser?D.currentUser():null; var nm=(u&&u.name)?u.name:"Admin"; var init=String(nm).trim().split(/\s+/).map(function(p){return p[0];}).slice(0,2).join("").toUpperCase()||"A"; return '<div class="dash-side-user" style="background:var(--charcoal);border-radius:.7rem;padding:.6rem"><span class="avatar" style="background:var(--yellow);color:var(--charcoal)">'+esc(init)+'</span><div><p style="color:var(--cream)">'+esc(nm)+'</p><span style="color:rgba(255,253,245,.6)">Admin</span></div></div>'; })() +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
-          var count = item[0] === "sellers" ? pending : item[0] === "support" ? openTickets : item[0] === "reports" ? openReports : item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : item[0] === "payouts" ? pendingPayouts : 0;
+          var count = counts[item[0]] || 0;
           return '<a href="#' + item[0] + '" data-admin-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] +
             (count ? '<span class="badge badge-yellow" style="margin-left:auto">' + count + "</span>" : "") + "</a>";
         }).join("") + "</div>";
@@ -2172,19 +2234,17 @@
   }
 
   function adminBottomNav(active) {
+    var counts = adminCounts();
     var items = [
       ["overview", "Dashboard", "home"],
-      ["customers", "Users", "users"],
+      ["orders", "Orders", "package"],
       ["sellers", "Sellers", "store"],
-      ["sendorder", "Send order", "send"],
+      ["payouts", "Payouts", "wallet"],
       ["deposits", "Deposits", "wallet"],
       ["livechat", "Service", "message"]
     ];
-    var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
-    var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
-    var pendingApps = state.applications.filter(function (a) { return a.status === "pending"; }).length;
     return '<nav class="admin-bottom-nav" aria-label="Admin quick navigation">' + items.map(function (item) {
-      var count = item[0] === "livechat" ? chatUnread : item[0] === "deposits" ? pendingDeposits : item[0] === "sellers" ? pendingApps : 0;
+      var count = counts[item[0]] || 0;
       return '<a class="admin-bottom-nav-item' + (item[0] === active ? ' active' : '') + '" href="#' + item[0] + '" data-admin-bottom="' + item[0] + '">' +
         '<span class="admin-bottom-nav-icon">' + icon(item[2], 16) + (count ? '<span class="admin-bottom-nav-badge">' + count + '</span>' : '') + '</span>' +
         '<span class="admin-bottom-nav-label">' + esc(item[1]) + '</span>' +
@@ -2239,6 +2299,7 @@
       }
       hydrateState();
       var id = (location.hash || "#overview").slice(1); if (!TITLES[id]) id = "overview"; renderPanel(id);
+      refreshAdminBadges();
       if (restoreFocusId) {
         var again = document.getElementById(restoreFocusId);
         if (again && again.closest && again.closest("#admin-panel")) {
@@ -2273,7 +2334,12 @@
       $$(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {
         a.classList.toggle("active", a.getAttribute("data-admin-bottom") === next);
       });
+      $$("#admin-content [data-admin-panel]").forEach(function (a) {
+        if (a.getAttribute("data-admin-panel") === next) a.setAttribute("aria-current", "page");
+        else a.removeAttribute("aria-current");
+      });
       renderPanel(next);
+      refreshAdminBadges();
     });
   }
 
