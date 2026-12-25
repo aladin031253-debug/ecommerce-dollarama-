@@ -2283,14 +2283,17 @@
       var active = document.activeElement;
       var mount = $("#admin-panel");
       var restoreFocusId = "", restoreSelStart = null, restoreSelEnd = null, restoreValue = null;
+      var skipPanelRender = false;
       if (mount && active && mount.contains(active)) {
         var tag = (active.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select") {
           var activeValue = String(active.value === undefined ? "" : active.value);
           var isChatReply = active.id === "admin-chat-input";
-          if (activeValue !== "" && !isChatReply) return;
-          // Empty field or chat reply: re-render but keep caret/value.
-          if (active.id) {
+          if (activeValue !== "" && !isChatReply) {
+            // Don't disrupt typing, but still keep request/message badges live.
+            skipPanelRender = true;
+          } else if (active.id) {
+            // Empty field or chat reply: re-render but keep caret/value.
             restoreFocusId = active.id;
             restoreValue = activeValue;
             try { restoreSelStart = active.selectionStart; restoreSelEnd = active.selectionEnd; } catch (e) {}
@@ -2298,9 +2301,10 @@
         }
       }
       hydrateState();
-      var id = (location.hash || "#overview").slice(1); if (!TITLES[id]) id = "overview"; renderPanel(id);
+      var id = (location.hash || "#overview").slice(1); if (!TITLES[id]) id = "overview";
+      if (!skipPanelRender) renderPanel(id);
       refreshAdminBadges();
-      if (restoreFocusId) {
+      if (restoreFocusId && !skipPanelRender) {
         var again = document.getElementById(restoreFocusId);
         if (again && again.closest && again.closest("#admin-panel")) {
           try {
@@ -2326,6 +2330,9 @@
     // devices), so refreshing here never fights the admin's own clicks.
     window.addEventListener("drm:sync", function () { queueAdminRefresh(); });
     window.addEventListener("drm:sync-ready", function () { liveAdminRefresh(); });
+    // Keep request/message badges live even if a sync event is missed.
+    setInterval(function () { if ($("#admin-panel")) { hydrateState(); refreshAdminBadges(); } }, 5000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && $("#admin-panel")) { hydrateState(); refreshAdminBadges(); } });
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
