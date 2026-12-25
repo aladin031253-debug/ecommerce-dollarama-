@@ -298,7 +298,10 @@ create table if not exists public.coin_prices (
   primary key (scope, id)
 );
 
--- Marketplace commission settings (dollarama-preview-commissions)
+-- Marketplace commission settings (dollarama-preview-commissions, id 'current')
+-- and shared company dashboard config: settings, audit log, coupons,
+-- categories, reports, product overrides, company password hash
+-- (dollarama-preview-company-config, id 'company-config')
 create table if not exists public.commissions (
   scope text not null default '',
   id text not null,

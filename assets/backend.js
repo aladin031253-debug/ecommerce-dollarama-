@@ -67,6 +67,10 @@
     "dollarama-preview-crypto-networks": { table: "crypto_networks", kind: "array", ids: ["id", "name"] },
     "dollarama-preview-coin-prices": { table: "coin_prices", kind: "doc", id: "current" },
     "dollarama-preview-commissions": { table: "commissions", kind: "doc", id: "current" },
+    /* Company-wide dashboard settings, audit log, coupons, categories, reports,
+       product overrides and the company gate password hash. Stored as a second
+       document in the commissions table so every admin device shares it. */
+    "dollarama-preview-company-config": { table: "commissions", kind: "doc", id: "company-config" },
     "dollarama-preview-newsletter": { table: "newsletter_subscribers", kind: "array", ids: ["email", "id"] },
     "dollarama-preview-order-status-global": { table: "order_status_global", kind: "map" },
     /* Customer / per-account sections (key stored as <base>@@<email>) */

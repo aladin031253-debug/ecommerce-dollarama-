@@ -17,6 +17,7 @@
   var GATE_KEY = "dollarama-admin-gate";
   var GATE_HASH = "c821582b2be1c841675b1ef71f6ff1e093f14278a7d5e28da51aae217789fcc3";
   var PASSWORD_KEY = "dollarama-admin-password-hash";
+  var COMPANY_KEY = "dollarama-preview-company-config";
   var LIVE_CHAT_KEY = "dollarama-preview-live-chat";
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var activeChatThread = null;
@@ -46,9 +47,199 @@
 
   function productById(id) { return D.PRODUCTS.find(function (product) { return product.id === Number(id); }); }
   function validPasswordHash(value) { return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value.trim()); }
+  function readCompanyConfig() {
+    var config = read(COMPANY_KEY, null);
+    return (config && typeof config === "object" && !Array.isArray(config)) ? config : null;
+  }
   function adminGateHash() {
+    var config = readCompanyConfig();
+    // A shared config with a password is authoritative; otherwise fall back to
+    // a custom password that only existed on this device, then the default.
+    if (config && config.password && validPasswordHash(config.password.hash)) return config.password.hash.trim().toLowerCase();
     var stored = read(PASSWORD_KEY, "");
     return validPasswordHash(stored) ? stored.trim().toLowerCase() : GATE_HASH;
+  }
+  function configFieldsFromState(source) {
+    source = source || {};
+    var settings = (source.settings && typeof source.settings === "object" && !Array.isArray(source.settings)) ? source.settings : {};
+    return {
+      settings: settings,
+      logs: Array.isArray(source.logs) ? source.logs : [],
+      coupons: Array.isArray(source.coupons) ? source.coupons : [],
+      categories: Array.isArray(source.categories) ? source.categories : [],
+      reports: Array.isArray(source.reports) ? source.reports : [],
+      products: Array.isArray(source.products) ? source.products.map(function (product) {
+        return { id: product.id, status: product.status || "active", featured: !!product.featured };
+      }) : [],
+      banners: Array.isArray(source.banners) ? source.banners : [],
+      faqs: Array.isArray(source.faqs) ? source.faqs : []
+    };
+  }
+  function legacyCompanyTimestamp(persisted) {
+    var best = 0;
+    function consider(value) {
+      if (!value) return;
+      var parsed = Date.parse(String(value));
+      if (isFinite(parsed) && parsed > best) best = parsed;
+    }
+    if (persisted && typeof persisted === "object") {
+      if (persisted.settings) consider(persisted.settings.updatedAt);
+      (Array.isArray(persisted.logs) ? persisted.logs : []).forEach(function (entry) {
+        if (entry) { consider(entry.date); consider(entry.updatedAt); }
+      });
+      ["coupons", "categories", "reports", "products", "banners", "faqs"].forEach(function (field) {
+        (Array.isArray(persisted[field]) ? persisted[field] : []).forEach(function (item) {
+          if (item) { consider(item.updatedAt); consider(item.reviewedAt); }
+        });
+      });
+    }
+    return best ? new Date(best).toISOString() : new Date(0).toISOString();
+  }
+  function applyCompanyConfigToState() {
+    var config = readCompanyConfig();
+    if (!config) return;
+    if (config.settings && typeof config.settings === "object" && !Array.isArray(config.settings)) {
+      state.settings = Object.assign({}, state.settings || {}, config.settings);
+    }
+    if (Array.isArray(config.logs)) state.logs = config.logs;
+    if (Array.isArray(config.coupons) && config.coupons.length) state.coupons = config.coupons;
+    if (Array.isArray(config.categories) && config.categories.length) state.categories = config.categories;
+    if (Array.isArray(config.reports)) state.reports = config.reports;
+    if (Array.isArray(config.products) && config.products.length) {
+      state.products = config.products.map(function (product) { return Object.assign({}, product); });
+    }
+    if (Array.isArray(config.banners) && config.banners.length) state.banners = config.banners;
+    if (Array.isArray(config.faqs) && config.faqs.length) state.faqs = config.faqs;
+    if (config.password && validPasswordHash(config.password.hash)) {
+      var hash = config.password.hash.trim().toLowerCase();
+      if (read(PASSWORD_KEY, "") !== hash) {
+        try { localStorage.setItem(PASSWORD_KEY, JSON.stringify(hash)); } catch (e) {}
+      }
+    }
+  }
+  function writeCompanyConfigFromState(extra) {
+    var current = readCompanyConfig() || {};
+    var next = Object.assign({}, current, extra || {});
+    var fields = configFieldsFromState(state);
+    next.version = 1;
+    next.settings = fields.settings;
+    next.logs = fields.logs;
+    next.coupons = fields.coupons;
+    next.categories = fields.categories;
+    next.reports = fields.reports;
+    next.products = fields.products;
+    next.banners = fields.banners;
+    next.faqs = fields.faqs;
+    next.updatedAt = new Date().toISOString();
+    write(COMPANY_KEY, next);
+    return next;
+  }
+  /* One-time upgrade: move admin settings / audit log / coupon + category
+     state / product overrides / company password that only existed on this
+     device into the shared config. The upload waits for a pull + timestamp
+     merge first so an older local copy can never overwrite a newer remote doc. */
+  function scheduleMigratedCompanyUpload(raw) {
+    var finished = false;
+    var busy = false;
+    var timer = null;
+    var delay = 1500;
+    function stop() {
+      finished = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      window.removeEventListener("drm:sync-ready", attempt);
+      window.removeEventListener("online", onOnline);
+    }
+    function localStillMatches() {
+      try { return localStorage.getItem(COMPANY_KEY) === raw; } catch (e) { return false; }
+    }
+    function retry() {
+      if (finished) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () { timer = null; attempt(); }, delay);
+      delay = Math.min(15000, Math.round(delay * 1.6));
+    }
+    function onOnline() { delay = 1500; attempt(); }
+    function attempt() {
+      if (finished || busy) return;
+      if (!localStillMatches()) { stop(); return; }
+      if (!(window.DRM_BACKEND && window.DRM_BACKEND.pullKeys && window.DRM_BACKEND.queuePush)) { retry(); return; }
+      busy = true;
+      window.DRM_BACKEND.pullKeys([COMPANY_KEY]).then(function (result) {
+        busy = false;
+        if (finished) return;
+        if (!result || !result.ok) { retry(); return; }
+        if (localStillMatches()) {
+          try { window.DRM_BACKEND.queuePush(COMPANY_KEY, JSON.parse(raw)); } catch (e) {}
+        }
+        stop();
+      }, function () { busy = false; retry(); });
+    }
+    window.addEventListener("drm:sync-ready", attempt);
+    window.addEventListener("online", onOnline);
+    timer = setTimeout(function () { timer = null; attempt(); }, 1200);
+  }
+  function migrateLegacyCompanyConfig(persisted) {
+    var legacyPassword = "";
+    try { legacyPassword = read(PASSWORD_KEY, ""); } catch (e) {}
+    var legacyHash = validPasswordHash(legacyPassword) ? legacyPassword.trim().toLowerCase() : "";
+    var hasLegacyPassword = !!legacyHash && legacyHash !== GATE_HASH;
+    if (!persisted && !hasLegacyPassword) return;
+    var defaults = seedState();
+    var source = (persisted && persisted.version === 2) ? persisted : defaults;
+    var snapshot = configFieldsFromState(source);
+    var differs = JSON.stringify(snapshot) !== JSON.stringify(configFieldsFromState(defaults));
+    if (!differs && !hasLegacyPassword) return;
+    var stamp = legacyCompanyTimestamp(persisted);
+    var stampMs = Date.parse(stamp) || 0;
+    var existing = readCompanyConfig();
+    if (existing) {
+      // The shared config already exists. Only fold in legacy local data when
+      // it was changed after the shared config was last updated (so a stale
+      // device cannot roll it back), and fill in a company password when the
+      // shared config does not have one yet.
+      var existingHasPassword = !!(existing.password && validPasswordHash(existing.password.hash));
+      var existingStampMs = Date.parse(String(existing.updatedAt || "")) || 0;
+      var next = Object.assign({}, existing);
+      var adopt = false;
+      if (hasLegacyPassword && !existingHasPassword) {
+        next.password = { hash: legacyHash, updatedAt: new Date().toISOString() };
+        adopt = true;
+      }
+      if (differs && persisted && persisted.version === 2 && stampMs > existingStampMs) {
+        Object.assign(next, snapshot);
+        if (existingHasPassword) next.password = existing.password;
+        adopt = true;
+      }
+      if (!adopt) return;
+      // Ensure the merged local doc carries the newest timestamp so the pull
+      // merge keeps it and uploads it to Supabase.
+      next.updatedAt = new Date(Math.max(Date.now(), existingStampMs + 1, (differs && persisted && persisted.version === 2 && stampMs > existingStampMs) ? stampMs : 0)).toISOString();
+      var nextRaw = JSON.stringify(next);
+      try { localStorage.setItem(COMPANY_KEY, nextRaw); } catch (e) { return; }
+      scheduleMigratedCompanyUpload(nextRaw);
+      return;
+    }
+    var doc = Object.assign({ version: 1, updatedAt: stamp }, snapshot);
+    if (hasLegacyPassword) doc.password = { hash: legacyHash, updatedAt: stamp };
+    var raw = JSON.stringify(doc);
+    try { localStorage.setItem(COMPANY_KEY, raw); } catch (e) { return; }
+    scheduleMigratedCompanyUpload(raw);
+  }
+  function pullCompanyConfigQuick(maxMs) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(value) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(value);
+      }
+      var timer = setTimeout(function () { finish(false); }, maxMs || 2500);
+      try {
+        if (!(window.DRM_BACKEND && window.DRM_BACKEND.pullKeys)) { finish(false); return; }
+        window.DRM_BACKEND.pullKeys([COMPANY_KEY]).then(function (result) { finish(!!(result && result.ok)); }, function () { finish(false); });
+      } catch (e) { finish(false); }
+    });
   }
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
@@ -136,8 +327,11 @@
   function hydrateState() {
   if (!state || state.version !== 2) {
     var persistedState = read(STATE_KEY, null);
-    state = (persistedState && persistedState.version === 2) ? persistedState : seedState();
+    var persistedLegacy = (persistedState && persistedState.version === 2) ? persistedState : null;
+    state = persistedLegacy || seedState();
+    migrateLegacyCompanyConfig(persistedLegacy);
   }
+  applyCompanyConfigToState();
   var __beforeHydrate = JSON.stringify(state);
   // Live data synced since the admin state was last opened.
   var initialStatusOverrides = read(GLOBAL_STATUS_KEY, {});
@@ -296,7 +490,10 @@
   if (JSON.stringify(state) !== __beforeHydrate) write(STATE_KEY, state);
   }
   hydrateState();
-  function save() { write(STATE_KEY, state); }
+  function save(extra) {
+    write(STATE_KEY, state);
+    writeCompanyConfigFromState(extra);
+  }
   function log(action, entity) {
     state.logs.unshift({ action: action, entity: entity || "marketplace", actor: "Admin", date: new Date().toISOString() });
     state.logs = state.logs.slice(0, 60);
@@ -998,7 +1195,7 @@
           '<div class="field"><label class="label" for="setting-site-name">Store name</label><input class="input" id="setting-site-name" maxlength="80" value="' + esc(settings.site_name || "DOLLARAMA") + '"></div>' +
           '<div class="field"><label class="label" for="setting-support-email">Support email</label><input class="input" id="setting-support-email" type="email" maxlength="120" placeholder="support@yourstore.com" value="' + esc(settings.support_email || "") + '"></div>' +
           '<div class="field full"><label class="label" for="setting-tagline">Tagline</label><input class="input" id="setting-tagline" maxlength="160" value="' + esc(settings.tagline || "") + '"></div>' +
-          '<div class="full"><button class="btn btn-dark btn-sm" type="button" id="save-settings">Save settings</button> <span class="small muted">Saved in the company dashboard state on this device.</span></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="button" id="save-settings">Save settings</button> <span class="small muted">Synced to every company device.</span></div>' +
         '</div>' +
       '</div>' +
       '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Company commission</h2><p>Applied to every delivered order across all devices.</p></div><span class="badge badge-yellow">' + feeNow.admin + '% company</span></div>' +
@@ -1008,12 +1205,12 @@
         '</div>' +
         '<p class="small muted" style="margin-top:.55rem">Sellers keep ' + feeNow.net + '% of each delivered order. Seller commission (' + feeNow.seller + '%) and resale discount (' + feeNow.resaleDiscount + '%) are managed in <a class="link-inline" href="#deliverall" data-admin-panel="deliverall">Deliver all &amp; fees</a>.</p>' +
       '</div>' +
-      '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Change company password</h2><p>Unlocks this company dashboard on this browser.</p></div></div>' +
+      '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Change company password</h2><p>Unlocks the company dashboard on every device.</p></div></div>' +
         '<div class="form-grid">' +
           '<div class="field"><label class="label" for="admin-current-password">Current password</label><input class="input" id="admin-current-password" type="password" autocomplete="current-password"></div>' +
           '<div class="field"><label class="label" for="admin-new-password">New password</label><input class="input" id="admin-new-password" type="password" autocomplete="new-password"></div>' +
           '<div class="field"><label class="label" for="admin-confirm-password">Confirm new password</label><input class="input" id="admin-confirm-password" type="password" autocomplete="new-password"></div>' +
-          '<div class="full"><button class="btn btn-dark btn-sm" type="button" id="change-admin-password">Change password</button> <span class="small muted">At least 6 characters. Stored only in this browser.</span></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="button" id="change-admin-password">Change password</button> <span class="small muted">At least 6 characters. Synced to every company device.</span></div>' +
         '</div>' +
       '</div>';
     }
@@ -1583,7 +1780,27 @@
     $$("#admin-panel [data-faq]").forEach(function (btn) { btn.addEventListener("click", function () { var fid = btn.getAttribute("data-faq"); state.faqs = state.faqs.map(function (f) { return String(f.id) === String(fid) ? Object.assign({}, f, { active: !f.active }) : f; }); save(); renderPanel(id); }); });
     // password
     var changePasswordBtn = $("#change-admin-password");
-    if (changePasswordBtn) changePasswordBtn.addEventListener("click", async function () { var cur = $("#admin-current-password"); var next = $("#admin-new-password"); var conf = $("#admin-confirm-password"); if (!cur || !next || !conf) return; if (!next.value || next.value.length < 6) return toast("Password must be at least 6 characters."); if (next.value !== conf.value) return toast("Passwords do not match."); var curHash = await sha256Hex(cur.value); if (curHash !== adminGateHash()) return toast("Current password is incorrect."); var newHash = await sha256Hex(next.value); write(PASSWORD_KEY, newHash); log("Password changed", "admin"); toast("Password updated."); cur.value = next.value = conf.value = ""; });
+    if (changePasswordBtn) changePasswordBtn.addEventListener("click", async function () {
+      var cur = $("#admin-current-password");
+      var next = $("#admin-new-password");
+      var conf = $("#admin-confirm-password");
+      if (!cur || !next || !conf) return;
+      if (!next.value || next.value.length < 6) return toast("Password must be at least 6 characters.");
+      if (next.value !== conf.value) return toast("Passwords do not match.");
+      // Pick up a password changed on another company device first.
+      if (typeof navigator === "undefined" || navigator.onLine !== false) {
+        try { await pullCompanyConfigQuick(2500); } catch (e) {}
+      }
+      var curHash = await sha256Hex(cur.value);
+      if (curHash !== adminGateHash()) return toast("Current password is incorrect.");
+      var newHash = await sha256Hex(next.value);
+      var changedAt = new Date().toISOString();
+      write(PASSWORD_KEY, newHash);
+      log("Password changed", "admin");
+      save({ password: { hash: newHash, updatedAt: changedAt } });
+      toast("Password updated.");
+      cur.value = next.value = conf.value = "";
+    });
 
     $$("#admin-panel [data-loan-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1978,6 +2195,9 @@
   function renderAdminPage() {
     var mount = $("#admin-content");
     if (!mount) return;
+    // Pick up the shared company config that was pulled while the gate screen
+    // was showing (or while this page was loading).
+    hydrateState();
     var id = (location.hash || "#overview").slice(1);
     if (!TITLES[id]) id = "overview";
     mount.innerHTML =
@@ -2141,6 +2361,12 @@
         error.hidden = false;
         error.textContent = "This browser can't check the password here. Open the site over HTTPS or localhost.";
         return;
+      }
+      // The company password is shared through Supabase, so fetch the latest
+      // config before checking (e.g. on a brand-new device or after another
+      // admin changed the password). Falls back to the cached hash offline.
+      if (typeof navigator === "undefined" || navigator.onLine !== false) {
+        try { await pullCompanyConfigQuick(2500); } catch (e) {}
       }
       if (hash === adminGateHash()) {
         try { sessionStorage.setItem(GATE_KEY, "granted"); } catch (storageError) { /* private mode */ }
