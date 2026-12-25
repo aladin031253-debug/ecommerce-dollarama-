@@ -405,19 +405,35 @@
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       if (window.supabase && window.supabase.createClient) return resolve();
+      // Drop any previously failed loader tag so a later retry can actually
+      // re-request the script (an errored script tag never fires load again).
       var existing = document.querySelector('script[data-drm-supabase="1"]');
-      if (existing) {
-        existing.addEventListener("load", function () { resolve(); }, { once: true });
-        existing.addEventListener("error", function () { reject(new Error("Supabase script failed")); }, { once: true });
-        return;
-      }
+      if (existing) { try { existing.remove(); } catch (e) {} }
       var s = document.createElement("script");
       s.src = src;
       s.async = true;
       s.defer = true;
       s.setAttribute("data-drm-supabase", "1");
-      s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error("Supabase script failed")); };
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        try { s.remove(); } catch (e) {}
+        reject(new Error("Supabase script timed out"));
+      }, 10000);
+      s.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      s.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { s.remove(); } catch (e) {}
+        reject(new Error("Supabase script failed"));
+      };
       document.head.appendChild(s);
     });
   }
@@ -426,6 +442,27 @@
   function isEnabled() { return !!enabled; }
   function getMode() { return mode; }
 
+  var backendRestricted = false;
+  var lastRestrictedLogAt = 0;
+  function noteBackendRestricted(message, status) {
+    var was = backendRestricted;
+    backendRestricted = true;
+    var now = Date.now();
+    if (now - lastRestrictedLogAt > 60000) {
+      lastRestrictedLogAt = now;
+      log("Supabase project is restricted (HTTP " + status + "): " + message);
+      log("Data cannot sync between devices until the Supabase project owner restores the project (plan/spend cap/egress quota). Local data is kept and will sync automatically once restored.");
+    }
+    if (!was) {
+      try { window.dispatchEvent(new CustomEvent("drm:backend-status", { detail: { restricted: true, status: status || 0, message: message || "" } })); } catch (e) {}
+    }
+  }
+  function clearBackendRestricted() {
+    if (!backendRestricted) return;
+    backendRestricted = false;
+    lastRestrictedLogAt = 0;
+    try { window.dispatchEvent(new CustomEvent("drm:backend-status", { detail: { restricted: false, status: 200, message: "" } })); } catch (e) {}
+  }
   async function rest(path, options) {
     options = options || {};
     var base = String(url || "").replace(/\/+$/, "");
@@ -439,24 +476,75 @@
     if (options.headers) {
       Object.keys(options.headers).forEach(function (k) { headers[k] = options.headers[k]; });
     }
-    var res = await fetch(base + "/rest/v1/" + path, {
-      method: options.method || "GET",
-      headers: headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined
-    });
+    // Never let a stalled connection hang bootstrap/pull/flush forever while
+    // offline or on a flaky network: time out and let the normal retry logic run.
+    var isWrite = options.method && options.method !== "GET";
+    var timeoutMs = Number(options.timeoutMs) || (isWrite ? 30000 : 15000);
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, timeoutMs) : null;
+    var res;
+    try {
+      res = await fetch(base + "/rest/v1/" + path, {
+        method: options.method || "GET",
+        headers: headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      if (err && (err.name === "AbortError" || /aborted|timeout/i.test(String(err.message || "")))) {
+        return { data: null, error: { message: "Request timed out", code: "TIMEOUT", status: 0, details: null } };
+      }
+      throw err;
+    }
+    if (timer) clearTimeout(timer);
     var data = null;
     if (res.status !== 204 && res.status !== 205) {
       try { data = await res.json(); } catch (e) { data = null; }
     }
     if (!res.ok) {
       var msg = (data && (data.message || data.error || data.msg)) || ("HTTP " + res.status);
+      if (res.status === 402 || /exceed_egress_quota|restricted due to/i.test(String(msg))) noteBackendRestricted(msg, res.status);
       return { data: null, error: { message: msg, code: data && data.code, status: res.status, details: data && data.details } };
     }
+    clearBackendRestricted();
     return { data: data, error: null, status: res.status };
   }
 
+  var SUPABASE_SCRIPT = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
+  var clientLoadAttemptAt = 0;
+  function initClientFromWindow() {
+    if (!enabled) return null;
+    if (window.supabase && window.supabase.createClient) {
+      if (!client) {
+        client = window.supabase.createClient(url, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+        log("Supabase connected (REST + realtime client).");
+        // If the client became available after bootstrap already finished,
+        // start the realtime subscription now instead of waiting for a reload.
+        if (started && bootstrapDone) subscribe();
+      }
+      return client;
+    }
+    client = null;
+    log("Supabase JS client unavailable; using REST sync only.");
+    return null;
+  }
   async function init() {
-    if (ready) return ready;
+    if (ready) {
+      // If the CDN script failed to load while offline, retry it later once
+      // connectivity is back (REST sync works regardless). Throttle retries so
+      // a queued push does not re-request the CDN every couple of seconds.
+      if (!client && enabled && navigator.onLine !== false && Date.now() - clientLoadAttemptAt > 30000) {
+        clientLoadAttemptAt = Date.now();
+        try {
+          await loadScript(SUPABASE_SCRIPT);
+          initClientFromWindow();
+        } catch (e) {}
+      }
+      return ready;
+    }
     ready = (async function () {
       if (!enabled) {
         log("Supabase config missing. Using localStorage only.");
@@ -465,21 +553,14 @@
       // Data sync uses direct REST (works even when supabase-js CDN is blocked).
       // The JS client is optional and only used for realtime subscriptions.
       try {
-        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js");
-        if (window.supabase && window.supabase.createClient) {
-          client = window.supabase.createClient(url, anonKey, {
-            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-          });
-          log("Supabase connected (REST + realtime client).");
-        } else {
-          client = null;
-          log("Supabase JS client unavailable; using REST sync only.");
-        }
+        clientLoadAttemptAt = Date.now();
+        await loadScript(SUPABASE_SCRIPT);
+        return initClientFromWindow();
       } catch (err) {
         client = null;
         log("Supabase JS client unavailable; using REST sync only.", err);
       }
-      return client;
+      return null;
     })().catch(function (err) {
       client = null;
       log("Init warning (REST sync still available).", err);
@@ -495,10 +576,23 @@
     try {
       var res = await rest("app_users?select=id&limit=1");
       if (!res || !res.error) { mode = "tables"; log("Section tables active."); return mode; }
-      log("Section tables not found (" + (res.error.code || res.error.message || "missing") + "). Using kv_store fallback.");
-    } catch (e) {}
-    mode = "kv";
-    return mode;
+      var err = res.error;
+      var missingTable = err.status === 404 || err.code === "42P01" || err.code === "PGRST205" || /does not exist|could not find the table/i.test(String(err.message || ""));
+      if (missingTable) {
+        log("Section tables not found (" + (err.code || err.message || "missing") + "). Using kv_store fallback.");
+        mode = "kv";
+        return mode;
+      }
+      // Network failures, quota/spend-cap restrictions and temporary 5xx
+      // responses must NOT switch us to the legacy kv_store path; otherwise a
+      // device that opens while offline/restricted would never sync the section
+      // tables again after reconnecting. Keep mode unknown and retry later.
+      log("Backend temporarily unavailable (" + (err.status || err.message || "error") + "). Will retry.");
+      return "unknown";
+    } catch (e) {
+      log("Backend unreachable. Will retry.");
+      return "unknown";
+    }
   }
 
   /* ── 5. Table mode: state + push ──────────────────────────────────────── */
@@ -516,9 +610,15 @@
   var pollTimer = null;
   var pollIntervalMs = 2500;
   var started = false;
+  var bootstrapDone = false;
+  var bootstrapBusy = null;
+  var bootstrapRetryTimer = null;
+  var bootstrapRetryDelay = 1000;
+  var lastReconcileAt = 0;
   var pullTimers = {};
   var lastPullFinishedAt = 0;
   var META_PREFIX = "drm-sync-meta::"; // persisted "known remote" ids/hashes per key
+  var RECONCILE_MS = 15 * 60 * 1000; // full re-check for out-of-band deletes
 
   function loadKnown(actualKey) {
     try {
@@ -545,6 +645,32 @@
     saveKnown(actualKey, known[actualKey]);
   }
 
+  /* Per-slice incremental-pull cursors (max updated_at seen). Stored locally
+     only, so reloads/page changes fetch just rows changed since the last sync
+     instead of re-downloading every table on every poll. */
+  var CURSOR_PREFIX = "drm-sync-cursor::";
+  function loadStoredCursor(cursorKey) {
+    try { return localStorage.getItem(CURSOR_PREFIX + cursorKey) || ""; } catch (e) { return ""; }
+  }
+  function saveStoredCursor(cursorKey, value) {
+    try {
+      if (value) localStorage.setItem(CURSOR_PREFIX + cursorKey, String(value));
+      else localStorage.removeItem(CURSOR_PREFIX + cursorKey);
+    } catch (e) {}
+  }
+  function recordMaxCursor(cursorKey, rows) {
+    if (!rows || !rows.length) return;
+    var max = "";
+    for (var i = 0; i < rows.length; i++) {
+      var t = rows[i] && rows[i].updated_at ? String(rows[i].updated_at) : "";
+      if (t && t > max) max = t;
+    }
+    if (max) {
+      var prev = loadStoredCursor(cursorKey);
+      if (!prev || max > prev) saveStoredCursor(cursorKey, max);
+    }
+  }
+
   /* ── Deletion tombstones ────────────────────────────────────────────────
      Deleted rows are remembered in kv_store (__drm_tombstones__*) so a stale
      tab/device that still has the old row cached can never upload it back and
@@ -553,6 +679,8 @@
   var TOMBSTONE_LOCAL_KEY = "drm-sync-tombstones";
   var tombstones = {}; // table -> scope -> id -> deletedAt
   var tombstonesLoaded = false;
+  var tombstonesFetchedAt = 0;
+  var TOMBSTONE_REFRESH_MS = 5 * 60 * 1000;
 
   function tombKeyFor(table, scope, id) {
     return TOMBSTONE_PREFIX + String(table) + "::" + encodeURIComponent(String(scope || "")) + "::" + encodeURIComponent(String(id));
@@ -591,21 +719,33 @@
   } catch (e) {}
   async function loadTombstones(force) {
     if (!enabled) return tombstones;
-    if (tombstonesLoaded && !force) return tombstones;
+    if (tombstonesLoaded && !force && Date.now() - tombstonesFetchedAt < TOMBSTONE_REFRESH_MS) return tombstones;
     try {
       var res = await rest("kv_store?select=key,value&key=like." + encodeURIComponent(TOMBSTONE_PREFIX + "*"));
       if (res && res.error) throw res.error;
+      // Tombstones are permanent (except explicit clearTombstones), so local
+      // entries are kept and remote entries merged in. Skip entries that have
+      // an offline-queued clear (e.g. re-registration after an admin delete).
+      var pendingClears = {};
+      readPendingTombstoneOps().forEach(function (op) {
+        if (op && op.op === "clear") (op.ids || []).forEach(function (id) {
+          pendingClears[String(op.table) + "::" + String(op.scope || "") + "::" + String(id)] = true;
+        });
+      });
       ((res && res.data) || []).forEach(function (row) {
         var v = row && row.value;
         if (!v || typeof v !== "object" || !v.table || v.id === undefined || v.id === null) return;
-        tombSet(String(v.table), v.scope === undefined || v.scope === null ? "" : String(v.scope), String(v.id), v.deletedAt);
+        var scope = v.scope === undefined || v.scope === null ? "" : String(v.scope);
+        if (pendingClears[String(v.table) + "::" + scope + "::" + String(v.id)]) return;
+        tombSet(String(v.table), scope, String(v.id), v.deletedAt);
       });
       tombstonesLoaded = true;
+      tombstonesFetchedAt = Date.now();
       saveLocalTombstones();
     } catch (e) { /* keep whatever tombstones we already know */ }
     return tombstones;
   }
-  async function recordTombstones(table, scope, ids, force) {
+  async function recordTombstones(table, scope, ids, force, strict) {
     var when = new Date().toISOString();
     var list = [];
     (Array.isArray(ids) ? ids : [ids]).forEach(function (id) {
@@ -628,7 +768,69 @@
         var res = await rest("kv_store?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows.slice(i, i + 50) });
         if (res && res.error) throw res.error;
       }
-    } catch (e) { log("Tombstone save failed (" + table + ")", e && e.message ? e.message : e); }
+    } catch (e) {
+      log("Tombstone save failed (" + table + ")", e && e.message ? e.message : e);
+      if (strict) throw e;
+    }
+  }
+
+  /* Offline-durable tombstone operations. Deletes/clears attempted while the
+     backend is unreachable are retried before any queued push so a stale
+     remote row or tombstone can never undo the action once we reconnect. */
+  var TOMBSTONE_PENDING_KEY = "drm-sync-tombstone-pending";
+  function readPendingTombstoneOps() {
+    try {
+      var list = JSON.parse(localStorage.getItem(TOMBSTONE_PENDING_KEY) || "[]");
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function writePendingTombstoneOps(list) {
+    try {
+      if (!list.length) localStorage.removeItem(TOMBSTONE_PENDING_KEY);
+      else localStorage.setItem(TOMBSTONE_PENDING_KEY, JSON.stringify(list));
+    } catch (e) {}
+  }
+  function queuePendingTombstoneOp(op) {
+    if (!op || !op.table || !Array.isArray(op.ids) || !op.ids.length) return;
+    var list = readPendingTombstoneOps();
+    var sig = JSON.stringify([op.op, op.table, String(op.scope || ""), op.ids.map(String).sort()]);
+    var exists = list.some(function (x) {
+      return JSON.stringify([x.op, x.table, String(x.scope || ""), (x.ids || []).map(String).sort()]) === sig;
+    });
+    if (!exists) {
+      list.push({ op: op.op, table: op.table, scope: String(op.scope || ""), ids: op.ids.map(String) });
+      writePendingTombstoneOps(list);
+    }
+  }
+  var tombstoneFlushBusy = null;
+  function flushPendingTombstoneOps() {
+    if (tombstoneFlushBusy) return tombstoneFlushBusy;
+    tombstoneFlushBusy = (async function () {
+      var list = readPendingTombstoneOps();
+      if (!list.length) return;
+      var m = await detectMode();
+      if (m !== "tables") return;
+      var remaining = [];
+      for (var i = 0; i < list.length; i++) {
+        var op = list[i];
+        try {
+          var inList = op.ids.map(function (id) { return encodeURIComponent(id); }).join(",");
+          if (op.op === "delete") {
+            await recordTombstones(op.table, op.scope, op.ids, true, true);
+            var delRes = await rest(op.table + "?scope=eq." + encodeURIComponent(op.scope) + "&id=in.(" + inList + ")", { method: "DELETE", prefer: "return=minimal" });
+            if (delRes && delRes.error) throw delRes.error;
+          } else if (op.op === "clear") {
+            var inKeys = op.ids.map(function (id) { return encodeURIComponent(tombKeyFor(op.table, op.scope, id)); }).join(",");
+            var clrRes = await rest("kv_store?key=in.(" + inKeys + ")", { method: "DELETE", prefer: "return=minimal" });
+            if (clrRes && clrRes.error) throw clrRes.error;
+          }
+        } catch (e) {
+          remaining.push(op);
+        }
+      }
+      writePendingTombstoneOps(remaining);
+    })().catch(function () {}).then(function () { tombstoneFlushBusy = null; });
+    return tombstoneFlushBusy;
   }
   function stripTombstoned(spec, value, table, scope) {
     var out = { changed: false, removed: false, value: value };
@@ -794,11 +996,18 @@
 
   async function flushOnceTables(keys, snapshot) {
     var failed = [];
-    try { await loadTombstones(true); } catch (e) {}
+    try { await flushPendingTombstoneOps(); } catch (eT) {}
+    try { await loadTombstones(false); } catch (e) {}
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       try {
-        await pushKey(k, snapshot[k], false);
+        // Use the latest local value for this slice: a pull may have merged
+        // newer remote rows (e.g. an admin reply) into localStorage after this
+        // offline edit was queued. Pushing the older snapshot would treat those
+        // newer rows as "missing" and delete/tombstone them.
+        var latest = readLocal(k);
+        var valueToPush = latest.exists ? latest.value : snapshot[k];
+        await pushKey(k, valueToPush, false);
       } catch (err) {
         failed.push(k);
         log("Push failed for " + k, err && err.message ? err.message : err);
@@ -830,8 +1039,12 @@
       var failed = [];
       if (m === "tables") {
         failed = await flushOnceTables(keys, snapshot);
-      } else {
+      } else if (m === "kv") {
         try { await kvPushSnapshot(snapshot); } catch (err) { failed = keys.slice(); log("kv push failed", err); }
+      } else {
+        // Backend offline / temporarily restricted: keep the local edit queued
+        // and retry; do not misroute section rows into the legacy kv_store.
+        failed = keys.slice();
       }
       if (failed.length) {
         failed.forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(pending, k)) pending[k] = snapshot[k]; });
@@ -847,9 +1060,10 @@
   }
 
   /* ── 6. Table mode: pull + realtime ───────────────────────────────────── */
-  async function fetchRows(spec, scope) {
-    var path = spec.table + "?select=id,data,sort&scope=eq." + encodeURIComponent(scope);
+  async function fetchRows(spec, scope, since) {
+    var path = spec.table + "?select=id,data,sort,updated_at&scope=eq." + encodeURIComponent(scope);
     if (spec.kind === "doc") path += "&id=eq." + encodeURIComponent(spec.id || "current");
+    if (since) path += "&updated_at=gt." + encodeURIComponent(since);
     if (spec.kind === "array") path += "&order=sort.asc,created_at.asc,id.asc";
     var res = await rest(path);
     if (res && res.error) throw res.error;
@@ -889,6 +1103,9 @@
       if (options.logErrors !== false) log("Pull failed for " + spec.table + " (" + scope + ")", err && err.message ? err.message : err);
       return changed;
     }
+    // Full slice pull: remember how fresh this slice is so later polls can ask
+    // only for rows changed after this point.
+    recordMaxCursor(actualKey, rows);
     // Rows deleted on any device stay deleted even if a stale client re-uploaded them.
     rows = (rows || []).filter(function (row) { return !tombGet(spec.table, scope, String(row.id)); });
     var remote = valueFromRows(spec, rows);
@@ -955,6 +1172,88 @@
     return changed;
   }
 
+  /* Merge only the rows that changed since the last cursor into the local
+     cache. Keeps unchanged rows in place, inserts new rows at their sort
+     position and updates known signatures without re-downloading the slice. */
+  function applyDeltaRows(spec, localValue, rows) {
+    if (spec.kind === "doc") {
+      var docRow = rows[0];
+      if (!docRow) return localValue;
+      return docRow.data === undefined ? null : docRow.data;
+    }
+    if (spec.kind === "map") {
+      var obj = (localValue && typeof localValue === "object" && !Array.isArray(localValue)) ? Object.assign({}, localValue) : {};
+      rows.forEach(function (row) { obj[String(row.id)] = row.data; });
+      return obj;
+    }
+    var arr = Array.isArray(localValue) ? localValue.slice() : [];
+    rows.forEach(function (row) {
+      var id = String(row.id);
+      var at = -1;
+      for (var i = 0; i < arr.length; i++) {
+        if (String(idForValue(spec, arr[i])) === id) { at = i; break; }
+      }
+      if (at !== -1) arr.splice(at, 1);
+      var pos = Number(row.sort);
+      if (!isFinite(pos) || pos < 0) pos = arr.length;
+      pos = Math.max(0, Math.min(arr.length, Math.round(pos)));
+      arr.splice(pos, 0, row.data);
+    });
+    return arr;
+  }
+
+  function applyDeltaRowsToKey(actualKey, spec, scope, rows) {
+    if (Object.prototype.hasOwnProperty.call(pending, actualKey)) return false;
+    var local = readLocal(actualKey);
+    var nextValue = applyDeltaRows(spec, local.value, rows);
+    var changed = setLocalIfChanged(actualKey, nextValue);
+    var nextKnown = Object.assign({}, getKnown(actualKey));
+    rows.forEach(function (row) {
+      nextKnown[String(row.id)] = rowSig(row.data, row.sort);
+    });
+    setKnown(actualKey, nextKnown);
+    return changed;
+  }
+
+  async function pullScopeDelta(base, scope, spec, options) {
+    options = options || {};
+    var actualKey = actualKeyFor(base, scope);
+    var cursorKey = actualKey;
+    var changed = [];
+    // Tombstoned rows disappear locally even if this delta has no other data.
+    var localClean = cleanLocalTombstonedKey(actualKey, spec, scope);
+    if (localClean.changed) changed.push(actualKey);
+    var since = loadStoredCursor(cursorKey);
+    if (!since) {
+      var full = await pullScope(base, scope, spec, options);
+      full.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
+      return changed;
+    }
+    // If this device has no cached copy for the slice, do a full pull instead
+    // of applying a partial delta to an empty local value.
+    if (!localClean.local.exists) {
+      var full2 = await pullScope(base, scope, spec, options);
+      full2.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
+      return changed;
+    }
+    var rows;
+    try { rows = await fetchRows(spec, scope, since); }
+    catch (err) {
+      if (options.logErrors !== false) log("Incremental pull failed for " + spec.table + " (" + scope + ")", err && err.message ? err.message : err);
+      return changed;
+    }
+    // A local edit for this exact slice started while the request was in flight:
+    // leave the cursor and local value alone so the queued push wins and the
+    // next delta re-checks the server.
+    if (Object.prototype.hasOwnProperty.call(pending, actualKey)) return changed;
+    if (!rows.length) return changed;
+    var filtered = rows.filter(function (row) { return !tombGet(spec.table, scope, String(row.id)); });
+    if (!filtered.length) { recordMaxCursor(cursorKey, rows); return changed; }
+    if (applyDeltaRowsToKey(actualKey, spec, scope, filtered) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+    recordMaxCursor(cursorKey, rows);
+    return changed;
+  }
+
   // Seller applications are stored as one doc per scope (email). Admin needs to
   // see every scope, not just scopes already present in localStorage.
   async function pullAllSellerApplicationScopes(changed, options) {
@@ -962,10 +1261,35 @@
     var base = "dollarama-preview-seller-application";
     var spec = TABLES[base];
     if (!spec) return;
+    var cursorKey = "table::" + spec.table;
+    var since = options.delta && !options.reconcile ? loadStoredCursor(cursorKey) : "";
+    if (since) {
+      try {
+        var resD = await rest(spec.table + "?select=scope,id,data,sort,updated_at&updated_at=gt." + encodeURIComponent(since) + "&order=scope.asc,created_at.asc");
+        if (resD && resD.error) throw resD.error;
+        var rowsD = (resD && resD.data) || [];
+        recordMaxCursor(cursorKey, rowsD);
+        var byScopeD = {};
+        rowsD.forEach(function (row) {
+          if (tombGet(spec.table, String((row && row.scope) || ""), String((row && row.id) || ""))) return;
+          var scope = String((row && row.scope) || "");
+          (byScopeD[scope] = byScopeD[scope] || []).push(row);
+        });
+        Object.keys(byScopeD).forEach(function (scope) {
+          var actualKey = actualKeyFor(base, scope);
+          if (applyDeltaRowsToKey(actualKey, spec, scope, byScopeD[scope]) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+        });
+      } catch (errD) {
+        if (options.logErrors !== false) log("Seller applications incremental pull failed", errD && errD.message ? errD.message : errD);
+      }
+      return;
+    }
     try {
-      var res = await rest(spec.table + "?select=scope,id,data,sort&order=created_at.asc");
+      var res = await rest(spec.table + "?select=scope,id,data,sort,updated_at&order=created_at.asc");
       if (res && res.error) throw res.error;
-      var rows = ((res && res.data) || []).filter(function (row) {
+      var rawRows = (res && res.data) || [];
+      recordMaxCursor(cursorKey, rawRows);
+      var rows = rawRows.filter(function (row) {
         return !tombGet(spec.table, String((row && row.scope) || ""), String((row && row.id) || ""));
       });
       var byScope = {};
@@ -1038,10 +1362,43 @@
       var base = bases[b];
       var spec = TABLES[base];
       if (!spec || !spec.scoped) continue;
+      var cursorKey = "table::" + spec.table;
+      var since = options.delta && !options.reconcile ? loadStoredCursor(cursorKey) : "";
+      // Remove rows locally that have since been tombstoned.
+      listLocalKeys().forEach(function (k) {
+        var p = parseKey(k);
+        if (!p || p.base !== base) return;
+        var clean = cleanLocalTombstonedKey(k, spec, p.scope);
+        if (clean.changed && changed.indexOf(k) === -1) changed.push(k);
+      });
+      if (since) {
+        try {
+          var resD = await rest(spec.table + "?select=scope,id,data,sort,updated_at&updated_at=gt." + encodeURIComponent(since) + "&order=scope.asc,created_at.asc");
+          if (resD && resD.error) throw resD.error;
+          var rowsD = (resD && resD.data) || [];
+          recordMaxCursor(cursorKey, rowsD);
+          var byScopeD = {};
+          rowsD.forEach(function (row) {
+            var scope = String((row && row.scope) || "").trim().toLowerCase();
+            if (!scope) return;
+            if (tombGet(spec.table, scope, String((row && row.id) || ""))) return;
+            (byScopeD[scope] = byScopeD[scope] || []).push(row);
+          });
+          Object.keys(byScopeD).forEach(function (scope) {
+            var actualKey = actualKeyFor(base, scope);
+            if (applyDeltaRowsToKey(actualKey, spec, scope, byScopeD[scope]) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+          });
+        } catch (errD) {
+          if (options.logErrors !== false) log("Seller wallet scopes incremental pull failed (" + spec.table + ")", errD && errD.message ? errD.message : errD);
+        }
+        continue;
+      }
       try {
-        var res = await rest(spec.table + "?select=scope,id,data,sort&order=scope.asc,created_at.asc");
+        var res = await rest(spec.table + "?select=scope,id,data,sort,updated_at&order=scope.asc,created_at.asc");
         if (res && res.error) throw res.error;
-        var rows = ((res && res.data) || []).filter(function (row) {
+        var rawRows = (res && res.data) || [];
+        recordMaxCursor(cursorKey, rawRows);
+        var rows = rawRows.filter(function (row) {
           return !tombGet(spec.table, String((row && row.scope) || "").trim().toLowerCase(), String((row && row.id) || ""));
         });
         var byScope = {};
@@ -1074,7 +1431,8 @@
   async function pullAllTables(options) {
     options = options || {};
     var changed = [];
-    try { await loadTombstones(true); } catch (e) {}
+    try { await loadTombstones(!!options.reconcile); } catch (e) {}
+    var incremental = !!options.delta && !options.reconcile;
     var bases = Object.keys(TABLES);
     var tasks = [];
     bases.forEach(function (base) {
@@ -1086,7 +1444,8 @@
     var batchSize = 10;
     for (var i = 0; i < tasks.length; i += batchSize) {
       await Promise.all(tasks.slice(i, i + batchSize).map(function (task) {
-        return pullScope(task.base, task.scope, task.spec, {}).then(function (list) {
+        var pull = incremental ? pullScopeDelta(task.base, task.scope, task.spec, {}) : pullScope(task.base, task.scope, task.spec, {});
+        return pull.then(function (list) {
           if (!list.length) return;
           list.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
           // Optional progressive callback: lets the UI show each section as soon
@@ -1153,29 +1512,126 @@
     if (pullTimers[actualKey]) return;
     pullTimers[actualKey] = setTimeout(function () {
       delete pullTimers[actualKey];
-      pullKey(actualKey);
+      var p = parseKey(actualKey);
+      if (p) pullKeyDelta(actualKey, p).then(function (list) { if (list && list.length) notify(list); });
     }, 35);
+  }
+
+  async function pullKeyDelta(actualKey, p) {
+    p = p || parseKey(actualKey);
+    if (!p || mode !== "tables" || !enabled) return [];
+    return pullScopeDelta(p.base, p.scope, p.spec, {}).catch(function () { return []; });
+  }
+
+  /* Apply a single realtime row directly to the local cache: instant updates
+     with no extra REST round-trip (and no egress). Polling/full reconciliation
+     remains the safety net for anything the socket misses. */
+  function applyRealtimeUpsert(actualKey, spec, scope, row) {
+    if (!row || row.id === undefined || row.id === null) return false;
+    // A newer local edit is queued for push: do not let an older remote echo
+    // briefly overwrite it; our push will emit the newer realtime row.
+    if (Object.prototype.hasOwnProperty.call(pending, actualKey)) return false;
+    var id = String(row.id);
+    if (tombGet(spec.table, scope, id)) return false;
+    var local = readLocal(actualKey);
+    var value = local.value;
+    if (spec.kind === "doc") {
+      if (id !== String(spec.id || "current")) return false;
+      value = row.data === undefined ? null : row.data;
+    } else if (spec.kind === "map") {
+      var obj = (value && typeof value === "object" && !Array.isArray(value)) ? Object.assign({}, value) : {};
+      obj[id] = row.data;
+      value = obj;
+    } else {
+      var arr = Array.isArray(value) ? value.slice() : [];
+      var at = -1;
+      for (var i = 0; i < arr.length; i++) {
+        if (String(idForValue(spec, arr[i])) === id) { at = i; break; }
+      }
+      if (at !== -1) arr.splice(at, 1);
+      var pos = Number(row.sort);
+      if (!isFinite(pos) || pos < 0) pos = arr.length;
+      pos = Math.max(0, Math.min(arr.length, Math.round(pos)));
+      arr.splice(pos, 0, row.data);
+      value = arr;
+    }
+    var changed = setLocalIfChanged(actualKey, value);
+    var nextKnown = Object.assign({}, getKnown(actualKey));
+    nextKnown[id] = rowSig(row.data, row.sort);
+    setKnown(actualKey, nextKnown);
+    return changed;
+  }
+
+  function removeRealtimeRow(actualKey, spec, scope, id) {
+    if (id === undefined || id === null) return false;
+    id = String(id);
+    var when = new Date().toISOString();
+    // Remember the remote delete locally so no pending/stale write resurrects it.
+    tombSet(spec.table, scope, id, when);
+    saveLocalTombstones();
+    var local = readLocal(actualKey);
+    if (!local.exists) {
+      var k0 = Object.assign({}, getKnown(actualKey));
+      delete k0[id];
+      setKnown(actualKey, k0);
+      return false;
+    }
+    var changed = false;
+    if (spec.kind === "doc") {
+      if (id === String(spec.id || "current")) {
+        try { localStorage.removeItem(actualKey); } catch (e) {}
+        changed = true;
+      }
+    } else if (spec.kind === "map") {
+      if (local.value && typeof local.value === "object" && !Array.isArray(local.value) && Object.prototype.hasOwnProperty.call(local.value, id)) {
+        var obj = Object.assign({}, local.value);
+        delete obj[id];
+        writeLocal(actualKey, obj);
+        changed = true;
+      }
+    } else if (Array.isArray(local.value)) {
+      var arr = local.value.filter(function (item) { return String(idForValue(spec, item)) !== id; });
+      if (arr.length !== local.value.length) { writeLocal(actualKey, arr); changed = true; }
+    }
+    var nextKnown = Object.assign({}, getKnown(actualKey));
+    delete nextKnown[id];
+    setKnown(actualKey, nextKnown);
+    return changed;
   }
 
   function handleRealtime(table, payload) {
     lastRealtimeAt = Date.now();
-    var row = (payload && (payload.new || payload.old)) || {};
+    var eventType = String((payload && payload.eventType) || "UPDATE").toUpperCase();
+    var row = eventType === "DELETE"
+      ? ((payload && payload.old) || (payload && payload.new) || {})
+      : ((payload && payload.new) || (payload && payload.old) || {});
     var scope = row && row.scope !== undefined && row.scope !== null ? String(row.scope) : "";
     var bases = TABLE_BASES[table] || [];
+    var changed = [];
     bases.forEach(function (base) {
       var spec = TABLES[base];
+      if (!spec) return;
+      var targets = [];
       if (spec.scoped) {
         if (!scope) return;
-        var userScope = currentUserScope();
-        var localScopes = scopesFor(base, spec, false);
-        if (scope === userScope || localScopes.indexOf(scope) !== -1) scheduleKeyPull(actualKeyFor(base, scope));
+        // Admin needs live seller wallet/catalog changes for every scope; other
+        // pages only accept events for the signed-in user or already-cached scopes.
+        if (isAdminSession() || scope === currentUserScope() || scopesFor(base, spec, false).indexOf(scope) !== -1) {
+          targets.push(actualKeyFor(base, scope));
+        }
       } else {
-        scheduleKeyPull(base);
-        // Some global docs (e.g. seller applications) are also written per-email
-        // scope so each seller device can read its own row. Pull those scoped rows too.
-        if (scope) scheduleKeyPull(actualKeyFor(base, scope));
+        // Global sections normally use scope ''; seller applications also have
+        // one mirror doc per email scope.
+        targets.push(scope ? actualKeyFor(base, scope) : base);
       }
+      targets.forEach(function (actualKey) {
+        var didChange = false;
+        if (eventType === "DELETE") didChange = removeRealtimeRow(actualKey, spec, scope, row && row.id);
+        else didChange = applyRealtimeUpsert(actualKey, spec, scope, row);
+        if (didChange && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+      });
     });
+    if (changed.length) notify(changed);
   }
 
   function subscribe() {
@@ -1210,10 +1666,21 @@
     }, 120);
   }
 
-  async function pollTables() {
+  async function pollTables(opts) {
+    opts = opts || {};
     if (mode !== "tables" || !enabled) return [];
     if (Object.keys(pending).length || flushBusy) return [];
-    var changed = await pullAllTables({});
+    var now = Date.now();
+    var reconcile = !!opts.reconcile || (now - lastReconcileAt > RECONCILE_MS);
+    var changed;
+    if (reconcile) {
+      lastReconcileAt = now;
+      changed = await pullAllTables({ reconcile: true });
+    } else {
+      // Incremental delta: only rows with updated_at newer than our cursor.
+      // Much smaller than re-downloading every table every couple of seconds.
+      changed = await pullAllTables({ delta: true });
+    }
     lastPullFinishedAt = Date.now();
     if (changed.length) notify(changed);
     // Local edits are pushed through the pending queue (D.write -> queuePush).
@@ -1223,18 +1690,55 @@
     return changed;
   }
 
+  function nextPollDelay() {
+    // When the project is over quota/restricted, poll less aggressively so we
+    // do not burn requests; the moment it recovers normal polling resumes.
+    if (backendRestricted) return Math.max(pollIntervalMs, 15000);
+    if (mode === "tables" && realtimeOk) return Math.max(pollIntervalMs, 30000);
+    if (mode === "tables") return Math.max(pollIntervalMs, 5000);
+    return Math.max(pollIntervalMs, 5000);
+  }
+
   function schedulePoll(delay) {
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = setTimeout(pollTick, delay);
   }
   async function pollTick() {
     try {
-      if (!document.hidden && !Object.keys(pending).length && !flushBusy && mode === "tables") {
+      if (!bootstrapDone && started) {
+        kickBootstrap();
+      } else if (!document.hidden && !Object.keys(pending).length && !flushBusy && mode === "tables") {
+        await flushPendingTombstoneOps().catch(function () {});
         await pollTables();
       }
     } catch (e) {}
-    // Keep polling fast so chat/orders update quickly even if realtime misses.
-    schedulePoll(Math.min(pollIntervalMs, 2000));
+    // Realtime delivers updates instantly; polling is the fallback/safety net.
+    schedulePoll(nextPollDelay());
+  }
+
+  function kickBootstrap() {
+    if (bootstrapDone || bootstrapBusy || !started || !enabled) return bootstrapBusy || Promise.resolve(bootstrapDone);
+    if (bootstrapRetryTimer) { clearTimeout(bootstrapRetryTimer); bootstrapRetryTimer = null; }
+    bootstrapBusy = runBootstrap().then(function (ok) {
+      bootstrapBusy = null;
+      if (ok === true) {
+        bootstrapDone = true;
+        bootstrapRetryDelay = 1000;
+        lastReconcileAt = Date.now();
+        schedulePoll(nextPollDelay());
+        return true;
+      }
+      bootstrapRetryTimer = setTimeout(function () { bootstrapRetryTimer = null; kickBootstrap(); }, bootstrapRetryDelay);
+      bootstrapRetryDelay = Math.min(15000, bootstrapRetryDelay * 2);
+      return false;
+    }).catch(function (err) {
+      bootstrapBusy = null;
+      log("Bootstrap error", err && err.message ? err.message : err);
+      bootstrapRetryTimer = setTimeout(function () { bootstrapRetryTimer = null; kickBootstrap(); }, bootstrapRetryDelay);
+      bootstrapRetryDelay = Math.min(15000, bootstrapRetryDelay * 2);
+      return false;
+    });
+    return bootstrapBusy;
   }
 
   /* ── 7. Legacy kv_store fallback (used until the new tables are installed) ── */
@@ -1398,28 +1902,31 @@
   }
 
   /* ── 8. Public API ────────────────────────────────────────────────────── */
-  async function startAutoSync(options) {
-    await init();
-    if (!enabled) return false;
-    var opts = options || {};
-    if (started) return true;
-    started = true;
-    onChangeCb = typeof opts.onChange === "function" ? opts.onChange : null;
-    pollIntervalMs = Math.max(800, Number(opts.intervalMs || 2500));
-    var m = await detectMode();
+  var startOptions = { keys: null, intervalMs: 3000 };
+  var kvBootstrapped = false;
 
-    if (m !== "tables") {
-      // ── legacy single-table mode ──
-      if (Object.keys(pending).length) {
-        var snapshot = {};
-        Object.keys(pending).forEach(function (k) { snapshot[k] = pending[k]; delete pending[k]; });
-        try { await kvPushSnapshot(snapshot); } catch (e) {}
+  async function runBootstrap() {
+    await init();
+    if (!enabled) return true;
+    var m = await detectMode();
+    if (m === "unknown") return false;
+
+    if (m === "kv") {
+      // Legacy single-table mode (only when the section tables truly do not exist).
+      if (!kvBootstrapped) {
+        kvBootstrapped = true;
+        if (Object.keys(pending).length) {
+          var snapshot = {};
+          Object.keys(pending).forEach(function (k) { snapshot[k] = pending[k]; delete pending[k]; });
+          try { await kvPushSnapshot(snapshot); } catch (e) {}
+        }
+        await kvStart(startOptions.keys, startOptions.intervalMs);
       }
-      await kvStart(Array.isArray(opts.keys) ? opts.keys : null, Number(opts.intervalMs || 3000));
       return true;
     }
 
-    // ── section-table mode ──
+    // Section-table mode.
+    try { await flushPendingTombstoneOps(); } catch (e0) {}
     // First run after the SQL is installed: bring the old kv_store blob into
     // the new section tables (one-time, recorded by a marker row in kv_store).
     var migrating = await legacyMigrationPending();
@@ -1427,31 +1934,72 @@
 
     // Pull remote sections; onSlice notifies as each slice lands so pages can
     // render live data progressively instead of waiting for every table.
+    // Use incremental pulls whenever this device already has a cache + cursor
+    // (pullScopeDelta falls back to a full pull for new slices), which avoids
+    // re-downloading every table (including large chat/application payloads)
+    // on each page load.
+    try { await loadTombstones(true); } catch (eT) {}
     var initialChanged = await pullAllTables({
+      delta: true,
       onSlice: function (list) { notify(list); }
     });
     if (initialChanged.length) notify(initialChanged);
 
-    // Upload local-only data (and anything adopted from kv_store above).
+    // Upload local-only/offline-edited data (and anything adopted above).
+    try { await flushPendingTombstoneOps(); } catch (e1) {}
     await pushLocalKeys();
     if (migrating) await markLegacyMigrated();
 
-    var secondChanged = await pullAllTables({});
+    var secondChanged = await pullAllTables({ delta: true });
     if (secondChanged.length) notify(secondChanged);
 
     if (pendingUserRefresh) { var em = pendingUserEmail; pendingUserRefresh = false; try { await pullUserScoped(em, true); } catch (e) {} }
 
     subscribe();
+    return true;
+  }
+
+  async function startAutoSync(options) {
+    await init();
+    if (!enabled) return false;
+    var opts = options || {};
+    if (started) return true;
+    started = true;
+    onChangeCb = typeof opts.onChange === "function" ? opts.onChange : null;
+    pollIntervalMs = Math.max(800, Number(opts.intervalMs || 5000));
+    startOptions = {
+      keys: Array.isArray(opts.keys) ? opts.keys : null,
+      intervalMs: Math.max(800, Number(opts.intervalMs || 3000))
+    };
+
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) schedulePoll(120);
+      if (document.hidden) return;
+      if (!bootstrapDone) kickBootstrap();
+      else { scheduleFlush(120); schedulePoll(120); }
     });
     window.addEventListener("focus", function () {
-      if (!document.hidden) schedulePoll(120);
+      if (document.hidden) return;
+      if (!bootstrapDone) kickBootstrap();
+      else { scheduleFlush(120); schedulePoll(120); }
     });
     window.addEventListener("online", function () {
-      schedulePoll(120);
+      if (!bootstrapDone) {
+        kickBootstrap().then(function () { scheduleFlush(60); schedulePoll(80); });
+        return;
+      }
+      // Re-check tombstones made while offline, then catch up incrementally and
+      // flush any edits/messages queued while the connection was down.
+      loadTombstones(true).catch(function () {}).then(function () {
+        scheduleFlush(60);
+        schedulePoll(80);
+      });
     });
-    schedulePoll(600);
+
+    // Always resolve so the page can render cached local data immediately even
+    // when the backend is temporarily offline/restricted; kickBootstrap keeps
+    // retrying in the background and syncs as soon as it is reachable.
+    await kickBootstrap();
+    schedulePoll(nextPollDelay());
     return true;
   }
 
@@ -1459,14 +2007,17 @@
     await init();
     if (!enabled) return { ok: false, changed: [] };
     var m = await detectMode();
-    if (m !== "tables") return kvPullKeys(keys);
-    try { await loadTombstones(true); } catch (e) {}
+    if (m === "unknown") return { ok: false, changed: [] };
+    if (m === "kv") return kvPullKeys(keys);
+    try { await loadTombstones(false); } catch (e) {}
     var changed = [];
     var list = Array.isArray(keys) ? keys.map(function (k) { return String(k); }) : listLocalKeys();
     for (var i = 0; i < list.length; i++) {
       var p = parseKey(list[i]);
       if (!p) continue;
-      var res = await pullScope(p.base, p.scope, p.spec, {});
+      // Incremental pull when we already have a cursor + cache (the frequent
+      // live-chat poll uses this); falls back to a full slice pull otherwise.
+      var res = await pullScopeDelta(p.base, p.scope, p.spec, {});
       res.forEach(function (k) { if (changed.indexOf(k) === -1) changed.push(k); });
     }
     if (changed.length) notify(changed);
@@ -1477,8 +2028,10 @@
     await init();
     if (!enabled) return { ok: false, changed: [] };
     var m = await detectMode();
-    if (m !== "tables") return kvPullKeys(null);
-    var changed = await pullAllTables({});
+    if (m === "unknown") return { ok: false, changed: [] };
+    if (m === "kv") return kvPullKeys(null);
+    var changed = await pullAllTables({ reconcile: true });
+    lastReconcileAt = Date.now();
     if (changed.length) notify(changed);
     return { ok: true, changed: changed };
   }
@@ -1519,19 +2072,10 @@
       if (list.indexOf(String(id)) === -1) nextKnown[id] = prevKnown[id];
     });
     setKnown(actualKey, nextKnown);
+    queuePendingTombstoneOp({ op: "delete", table: p.table, scope: p.scope, ids: list });
     await init();
-    try {
-      var m = await detectMode();
-      if (m === "tables") {
-        await loadTombstones(true);
-        await recordTombstones(p.table, p.scope, list, true);
-        var inList = list.map(function (id) { return encodeURIComponent(id); }).join(",");
-        var delRes = await rest(p.table + "?scope=eq." + encodeURIComponent(p.scope) + "&id=in.(" + inList + ")", { method: "DELETE", prefer: "return=minimal" });
-        if (delRes && delRes.error) throw delRes.error;
-        return { ok: true, ids: list };
-      }
-    } catch (e) {
-      log("Remote delete failed (" + p.table + ")", e && e.message ? e.message : e);
+    try { await flushPendingTombstoneOps(); } catch (e) {
+      log("Remote delete queued (" + p.table + ")", e && e.message ? e.message : e);
     }
     return { ok: true, ids: list };
   }
@@ -1547,13 +2091,8 @@
       if (byScope && byScope[p.scope]) delete byScope[p.scope][id];
     });
     saveLocalTombstones();
-    try {
-      var m = await detectMode();
-      if (m === "tables") {
-        var inKeys = list.map(function (id) { return encodeURIComponent(tombKeyFor(p.table, p.scope, id)); }).join(",");
-        await rest("kv_store?key=in.(" + inKeys + ")", { method: "DELETE", prefer: "return=minimal" });
-      }
-    } catch (e) {}
+    queuePendingTombstoneOp({ op: "clear", table: p.table, scope: p.scope, ids: list });
+    try { await flushPendingTombstoneOps(); } catch (e) {}
     return { ok: true };
   }
 
@@ -1567,6 +2106,7 @@
     startAutoSync: startAutoSync,
     getClient: getClient,
     getMode: getMode,
+    getStatus: function () { return { restricted: !!backendRestricted, mode: mode }; },
     tombstoneDelete: tombstoneDelete,
     clearTombstones: clearTombstones,
     // exports for tests / debugging

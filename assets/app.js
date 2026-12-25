@@ -654,6 +654,9 @@
     };
     registry.push(account);
     write(REGISTRY_KEY, registry);
+    // Try to upload the new account before the page redirects; if the backend
+    // is temporarily unreachable the queued push is retried automatically.
+    try { if (window.DRM_BACKEND && window.DRM_BACKEND.flushPush) await window.DRM_BACKEND.flushPush(); } catch (ePush) {}
     return { ok: true, account: account };
   }
   async function setAccountPassword(email, password) {
@@ -800,6 +803,9 @@
         localStorage.removeItem(key);
         // forget the sync snapshot too so a wiped account starts clean
         localStorage.removeItem("drm-sync-meta::" + key);
+        localStorage.removeItem("drm-sync-cursor::" + key);
+      } else if (key.indexOf("drm-sync-cursor::dollarama-preview-") === 0 && key.slice(-suffix.length) === suffix) {
+        localStorage.removeItem(key);
       }
     });
     user = null;
@@ -2246,7 +2252,7 @@
         }
       } catch (e) {}
       renderChat();
-    }, 1500);
+    }, 2500);
     setInterval(function () {
       if (document.hidden) return;
       try {
@@ -2255,7 +2261,7 @@
         }
       } catch (e) {}
       renderChat();
-    }, 3000);
+    }, 5000);
   }
 
   /* ── dashboard sidebars → mobile hamburger drawer ── */
@@ -2466,11 +2472,82 @@
   };
   window.DRM.renderWishlist = renderWishlist;
 
+  // Service worker: lets pages (especially the admin dashboard) reopen and
+  // show cached data even when the browser is offline. Network-first for
+  // navigations, cache-first for versioned same-origin assets.
+  function registerOfflineShell() {
+    try {
+      if (!("serviceWorker" in navigator)) return;
+      if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+      window.addEventListener("load", function () {
+        var hadController = !!navigator.serviceWorker.controller;
+        var lastReload = 0;
+        try { lastReload = Number(sessionStorage.getItem("drm-sw-reload-at") || 0); } catch (e) {}
+        // When a newly deployed service worker takes over, reload once so the
+        // fresh JS/CSS in the new versioned cache are used immediately. Guard
+        // against reload loops with a timestamp stored in sessionStorage.
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (!hadController) return;
+          if (Date.now() - lastReload < 15000) return;
+          try { sessionStorage.setItem("drm-sw-reload-at", String(Date.now())); } catch (e2) {}
+          window.location.reload();
+        });
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+          try { if (reg && reg.update) reg.update(); } catch (e3) {}
+        }).catch(function () {});
+      });
+    } catch (e) {}
+  }
+  registerOfflineShell();
+
+  // Visible notice if the Supabase project is restricted (e.g. egress quota /
+  // spend cap). Without it, pages look "offline" because nothing syncs.
+  function initBackendStatusBanner() {
+    var banner = null;
+    function renderRestricted(show, detail) {
+      if (!show) {
+        if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+        banner = null;
+        return;
+      }
+      if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "drm-backend-status-banner";
+        banner.setAttribute("role", "alert");
+        banner.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:1rem;z-index:100000;max-width:min(34rem,calc(100vw - 1.5rem));background:#b42318;color:#fff;padding:.7rem .9rem;border-radius:.75rem;box-shadow:0 10px 28px rgba(0,0,0,.25);font:600 .8rem/1.4 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;gap:.6rem;align-items:flex-start";
+        var text = document.createElement("span");
+        text.style.cssText = "flex:1;min-width:0";
+        text.textContent = "Sync is paused: the database project is temporarily restricted (quota/spend cap). New requests and messages cannot reach other devices until the project owner restores it. Your local data is safe and will sync automatically once it is back.";
+        var closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.setAttribute("aria-label", "Dismiss sync notice");
+        closeBtn.textContent = "Dismiss";
+        closeBtn.style.cssText = "background:rgba(255,255,255,.18);border:0;color:#fff;font:inherit;padding:.25rem .5rem;border-radius:.45rem;cursor:pointer;flex:0 0 auto";
+        closeBtn.addEventListener("click", function () { renderRestricted(false); });
+        banner.appendChild(text);
+        banner.appendChild(closeBtn);
+        (document.body || document.documentElement).appendChild(banner);
+      }
+    }
+    window.addEventListener("drm:backend-status", function (event) {
+      var detail = event && event.detail;
+      renderRestricted(!!(detail && detail.restricted), detail);
+    });
+    try {
+      var st = window.DRM_BACKEND && window.DRM_BACKEND.getStatus ? window.DRM_BACKEND.getStatus() : null;
+      if (st && st.restricted) renderRestricted(true, st);
+    } catch (e) {}
+    try {
+      (document.body || document.documentElement).setAttribute("data-backend-status", "ready");
+    } catch (e2) {}
+  }
+  initBackendStatusBanner();
+
   // Supabase backend sync (localStorage cache + remote kv_store)
   function startBackendSync() {
     if (!(window.DRM_BACKEND && window.DRM_BACKEND.startAutoSync)) return;
     window.DRM_BACKEND.startAutoSync({
-      intervalMs: 2000,
+      intervalMs: 5000,
       onChange: function (changedKeys) {
         try {
           (changedKeys || []).forEach(function (key) {

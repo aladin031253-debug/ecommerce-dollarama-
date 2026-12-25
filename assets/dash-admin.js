@@ -902,8 +902,8 @@
           ? '<div class="admin-chat-layout' + (chatMobileShowThread ? ' mobile-show-thread' : '') + '"><div class="thread-list">' + threadList.map(function (entry) {
               return '<div class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '" role="button" tabindex="0">' +
                 '<button type="button" class="thread-more-btn" data-thread-menu="' + esc(entry.thread) + '" aria-label="Chat options" title="Options" style="background:none;border:0;color:inherit;cursor:pointer;padding:.15rem .35rem;font-size:1.1rem;line-height:1;flex:0 0 auto">⋯</button>' +
-                '<span class="seller-avatar" style="--hue:45;width:2rem;height:2rem;font-size:.8rem">' + esc(String(entry.name || "G").slice(0, 1).toUpperCase()) + "</span>" +
-                '<span style="min-width:0;flex:1"><strong>' + esc(entry.name || "Guest") + '</strong><span>' + esc(entry.email || entry.thread) + "</span></span>" +
+                '<span class="seller-avatar thread-avatar" style="--hue:45;width:2rem;height:2rem" aria-hidden="true">' + esc((Array.from(String(entry.name || entry.email || entry.thread || "G").trim())[0] || "G").toUpperCase()) + "</span>" +
+                '<span class="thread-meta" style="min-width:0;flex:1"><strong>' + esc(entry.name || "Guest") + '</strong><span>' + esc(entry.email || entry.thread) + "</span></span>" +
                 (entry.unread ? '<span class="badge badge-yellow">' + entry.unread + "</span>" : "") +
                 '<div class="thread-menu" data-thread-menu-panel="' + esc(entry.thread) + '" hidden style="position:absolute;left:.5rem;top:2.2rem;background:#fff;border:1px solid #e5ddd0;border-radius:.55rem;box-shadow:0 8px 20px rgba(0,0,0,.08);z-index:5;min-width:8rem"><button type="button" class="thread-menu-delete" data-delete-thread-list="' + esc(entry.thread) + '" style="display:block;width:100%;text-align:left;background:none;border:0;padding:.55rem .75rem;cursor:pointer;font:inherit;color:#b42318">Delete chat</button></div>' +
                 "</div>";
@@ -965,6 +965,68 @@
               '</div></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="empty-mini">No loan requests yet.</div>') +
         '</div>';
+    }
+
+    if (id === "support") {
+      var rawTickets = read(TICKETS_KEY, []).filter(function (t) { return t && typeof t === "object"; });
+      rawTickets.sort(function (a, b) { return new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime(); });
+      var openTicketCount = rawTickets.filter(function (t) { return t.status === "open" || t.status === "pending"; }).length;
+      return '<div class="panel"><div class="panel-head"><div><h2>Support tickets</h2><p>Requests submitted from the Support page.</p></div><span class="badge badge-yellow">' + openTicketCount + ' open</span></div>' +
+        (rawTickets.length
+          ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Ticket</th><th>Customer</th><th>Topic</th><th>Message</th><th>Opened</th><th>Status</th><th>Action</th></tr></thead><tbody>' + rawTickets.map(function (ticket) {
+              var status = String(ticket.status || "open").toLowerCase();
+              var isOpen = status === "open" || status === "pending";
+              var attachment = ticket.attachment ? '<span class="cell-sub">Attachment: ' + esc(ticket.attachment) + '</span>' : "";
+              var orderRef = ticket.order ? '<span class="cell-sub">Order ' + esc(ticket.order) + '</span>' : "";
+              return '<tr><td><span class="cell-main">' + esc(ticket.number || ("#" + ticket.id)) + '</span></td>' +
+                '<td><span class="cell-main">' + esc(ticket.name || "Customer") + '</span><span class="cell-sub">' + esc(ticket.email || "") + '</span></td>' +
+                '<td>' + esc(ticket.topic || "General") + orderRef + '</td>' +
+                '<td style="max-width:22rem"><span class="cell-main">' + esc(ticket.subject || "Support request") + '</span><span class="cell-sub" style="white-space:pre-line;overflow-wrap:anywhere">' + esc(ticket.message || "") + '</span>' + attachment + '</td>' +
+                '<td>' + formatDateTime(ticket.date) + '</td>' +
+                '<td>' + badge(status, isOpen ? "badge-yellow" : "badge-green") + '</td>' +
+                '<td><div class="table-actions"><button class="btn ' + (isOpen ? "btn-dark" : "btn-outline") + ' btn-sm" data-ticket="' + esc(String(ticket.id)) + '" data-ticket-action="' + (isOpen ? "closed" : "open") + '">' + (isOpen ? "Close ticket" : "Reopen") + '</button></div></td></tr>';
+            }).join("") + '</tbody></table></div>'
+          : '<div class="empty-mini">No support tickets yet. Requests submitted from the Support page appear here.</div>') +
+      '</div>';
+    }
+
+    if (id === "settings") {
+      var settings = state.settings || (state.settings = {});
+      var feeNow = feeSummary();
+      return '<div class="panel"><div class="panel-head"><div><h2>Store settings</h2><p>Store details used across the marketplace and support replies.</p></div></div>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label class="label" for="setting-site-name">Store name</label><input class="input" id="setting-site-name" maxlength="80" value="' + esc(settings.site_name || "DOLLARAMA") + '"></div>' +
+          '<div class="field"><label class="label" for="setting-support-email">Support email</label><input class="input" id="setting-support-email" type="email" maxlength="120" placeholder="support@yourstore.com" value="' + esc(settings.support_email || "") + '"></div>' +
+          '<div class="field full"><label class="label" for="setting-tagline">Tagline</label><input class="input" id="setting-tagline" maxlength="160" value="' + esc(settings.tagline || "") + '"></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="button" id="save-settings">Save settings</button> <span class="small muted">Saved in the company dashboard state on this device.</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Company commission</h2><p>Applied to every delivered order across all devices.</p></div><span class="badge badge-yellow">' + feeNow.admin + '% company</span></div>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label class="label" for="setting-commission">Company commission (%)</label><input class="input" id="setting-commission" inputmode="decimal" value="' + feeNow.admin + '"></div>' +
+          '<div class="field" style="justify-content:flex-end"><button class="btn btn-outline btn-sm" type="button" id="save-setting-commission">Save commission</button></div>' +
+        '</div>' +
+        '<p class="small muted" style="margin-top:.55rem">Sellers keep ' + feeNow.net + '% of each delivered order. Seller commission (' + feeNow.seller + '%) and resale discount (' + feeNow.resaleDiscount + '%) are managed in <a class="link-inline" href="#deliverall" data-admin-panel="deliverall">Deliver all &amp; fees</a>.</p>' +
+      '</div>' +
+      '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Change company password</h2><p>Unlocks this company dashboard on this browser.</p></div></div>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label class="label" for="admin-current-password">Current password</label><input class="input" id="admin-current-password" type="password" autocomplete="current-password"></div>' +
+          '<div class="field"><label class="label" for="admin-new-password">New password</label><input class="input" id="admin-new-password" type="password" autocomplete="new-password"></div>' +
+          '<div class="field"><label class="label" for="admin-confirm-password">Confirm new password</label><input class="input" id="admin-confirm-password" type="password" autocomplete="new-password"></div>' +
+          '<div class="full"><button class="btn btn-dark btn-sm" type="button" id="change-admin-password">Change password</button> <span class="small muted">At least 6 characters. Stored only in this browser.</span></div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    if (id === "audit") {
+      var logs = Array.isArray(state.logs) ? state.logs : [];
+      return '<div class="panel"><div class="panel-head"><div><h2>Audit logs</h2><p>Recent company dashboard actions.</p></div><span class="badge">' + logs.length + ' entries</span></div>' +
+        (logs.length
+          ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Action</th><th>Details</th><th>By</th></tr></thead><tbody>' + logs.map(function (entry) {
+              return '<tr><td>' + formatDateTime(entry.date) + '</td><td><span class="cell-main">' + esc(entry.action || "Action") + '</span></td><td>' + esc(entry.entity || "") + '</td><td>' + esc(entry.actor || "Admin") + '</td></tr>';
+            }).join("") + '</tbody></table></div>'
+          : '<div class="empty-mini">No audit log entries yet.</div>') +
+      '</div>';
     }
 
     return '<div class="panel"><div class="empty-mini">This section is not available.</div></div>';
@@ -1455,10 +1517,67 @@
       renderPanel("crypto");
     });
     // tickets
-    $$("#admin-panel [data-ticket]").forEach(function (btn) { btn.addEventListener("click", function () { var tid = Number(btn.getAttribute("data-ticket")); var action = btn.getAttribute("data-ticket-action"); if (action === "close" || action === "closed") { state.tickets = state.tickets.map(function (x) { return Number(x.id) === tid ? Object.assign({}, x, { status: "closed" }) : x; }); write(TICKETS_KEY, read(TICKETS_KEY, []).map(function (x) { return Number(x.id) === tid ? Object.assign({}, x, { status: "closed" }) : x; })); log("Ticket closed", "#" + tid); save(); toast("Ticket closed."); renderPanel(id); } }); });
+    $$("#admin-panel [data-ticket]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var ticketId = btn.getAttribute("data-ticket");
+        var decision = btn.getAttribute("data-ticket-action") || "closed";
+        var nextStatus = decision === "closed" || decision === "close" ? "closed" : "open";
+        var changed = false;
+        var updated = read(TICKETS_KEY, []).map(function (ticket) {
+          if (!ticket || String(ticket.id) !== String(ticketId)) return ticket;
+          changed = true;
+          return Object.assign({}, ticket, { status: nextStatus, updatedAt: new Date().toISOString() });
+        });
+        if (!changed) return toast("Ticket not found.");
+        write(TICKETS_KEY, updated);
+        state.tickets = state.tickets.map(function (t) { return String(t.id) === String(ticketId) ? Object.assign({}, t, { status: nextStatus }) : t; });
+        log(nextStatus === "closed" ? "Ticket closed" : "Ticket reopened", "#" + ticketId);
+        save(); toast(nextStatus === "closed" ? "Ticket closed." : "Ticket reopened."); renderPanel(id);
+      });
+    });
     // settings
     var saveSettings = $("#save-settings");
-    if (saveSettings) saveSettings.addEventListener("click", function () { var siteName = $("#setting-site-name"); var supportEmail = $("#setting-support-email"); var commission = $("#setting-commission"); if (siteName) state.settings.site_name = siteName.value; if (supportEmail) state.settings.support_email = supportEmail.value; if (commission) state.settings.commission = Number(commission.value) || 0; log("Settings updated", "settings"); save(); toast("Settings saved."); });
+    if (saveSettings) saveSettings.addEventListener("click", function () {
+      if (!state.settings) state.settings = {};
+      var siteName = $("#setting-site-name");
+      var supportEmail = $("#setting-support-email");
+      var tagline = $("#setting-tagline");
+      if (siteName) state.settings.site_name = siteName.value.trim() || "DOLLARAMA";
+      if (supportEmail) state.settings.support_email = supportEmail.value.trim();
+      if (tagline) state.settings.tagline = tagline.value.trim();
+      state.settings.updatedAt = new Date().toISOString();
+      log("Settings updated", "settings"); save(); toast("Settings saved."); renderPanel("settings");
+    });
+    var saveSettingCommission = $("#save-setting-commission");
+    if (saveSettingCommission) saveSettingCommission.addEventListener("click", function () {
+      var commissionInput = $("#setting-commission");
+      if (!commissionInput) return;
+      var pct = Number(commissionInput.value);
+      if (!isFinite(pct) || pct < 0 || pct > 60) return toast("Enter a company commission between 0 and 60%.");
+      var currentFee = feeSummary();
+      if (currentFee.seller + pct > 95) return toast("Seller commission + company commission cannot exceed 95%.");
+      var savedCommission = D.saveCommissionSettings ? D.saveCommissionSettings({ seller: currentFee.seller, admin: pct, resaleDiscount: currentFee.resaleDiscount }) : null;
+      if (!savedCommission) return toast("Could not save the company commission.");
+      if (!state.settings) state.settings = {};
+      state.settings.commission = savedCommission.admin;
+      log("Company commission updated", savedCommission.admin + "%"); save();
+      toast("Company commission updated to " + savedCommission.admin + "%."); renderPanel("settings");
+    });
+    var commissionForm = $("#commission-form");
+    if (commissionForm) commissionForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var sellerPct = Number(($("#commission-seller") || {}).value);
+      var adminPct = Number(($("#commission-admin") || {}).value);
+      var resalePct = Number(($("#commission-resale") || {}).value);
+      if (!isFinite(sellerPct) || !isFinite(adminPct) || !isFinite(resalePct)) return toast("Enter valid commission percentages.");
+      if (sellerPct < 0 || sellerPct > 60 || adminPct < 0 || adminPct > 60) return toast("Seller and company commission must be between 0 and 60%.");
+      if (sellerPct + adminPct > 95) return toast("Seller commission + company commission cannot exceed 95%.");
+      if (resalePct < 0 || resalePct > 90) return toast("Seller resale discount must be between 0 and 90%.");
+      var saved = D.saveCommissionSettings ? D.saveCommissionSettings({ seller: sellerPct, admin: adminPct, resaleDiscount: resalePct }) : null;
+      if (!saved) return toast("Could not save commission settings.");
+      log("Commission settings updated", "seller " + saved.seller + "%, company " + saved.admin + "%, resale " + saved.resaleDiscount + "%");
+      save(); toast("Commission settings saved."); renderPanel(id);
+    });
     // banners/faq
     $$("#admin-panel [data-banner]").forEach(function (btn) { btn.addEventListener("click", function () { var bid = Number(btn.getAttribute("data-banner")); state.banners = state.banners.map(function (b) { return Number(b.id) === bid ? Object.assign({}, b, { active: !b.active }) : b; }); save(); renderPanel(id); }); });
     $$("#admin-panel [data-faq]").forEach(function (btn) { btn.addEventListener("click", function () { var fid = btn.getAttribute("data-faq"); state.faqs = state.faqs.map(function (f) { return String(f.id) === String(fid) ? Object.assign({}, f, { active: !f.active }) : f; }); save(); renderPanel(id); }); });
