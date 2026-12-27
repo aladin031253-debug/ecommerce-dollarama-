@@ -598,7 +598,9 @@
                 '<td>' + money(product.price) + '</td><td>' + money(cost) + '</td><td>' + (owned ? owned.stock : 0) + '</td>' +
                 '<td><div style="display:flex;gap:.35rem;flex-wrap:wrap">' +
                   '<button type="button" class="btn btn-outline btn-sm" data-add-store="' + product.id + '"' + (inStore ? ' disabled' : '') + '>' + (inStore ? 'In store' : 'Add to store') + '</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? ' disabled' : '') + '>' + (wallet < cost ? 'Need funds' : 'Buy 1') + '</button>' +
+                  (wallet < cost
+                    ? '<button type="button" class="btn btn-outline btn-sm" data-need-funds="1">Need funds</button>'
+                    : '<button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '">Buy 1</button>') +
                 '</div></td></tr>';
             }).join('') + '</tbody></table></div></div>';
         }).join('') + '</div>';
@@ -1321,7 +1323,7 @@
       });
     }
 
-    $("[data-order-approve]").forEach(function (btn) {
+    $$("[data-order-approve]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var num = btn.getAttribute("data-order-approve");
         var all = read("dollarama-preview-all-orders", []);
@@ -1416,7 +1418,14 @@
     var invCat = document.getElementById("seller-inv-cat");
     if (invCat) invCat.addEventListener("change", function () { window.__sellerInvCat = invCat.value || "all"; renderPanel("source"); });
 
-    $("[data-add-store]").forEach(function (btn) {
+    $$("[data-need-funds]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        toast("Not enough wallet balance. Add funds first.");
+        location.hash = "#earnings";
+      });
+    });
+
+    $$("[data-add-store]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var pid = Number(btn.getAttribute("data-add-store"));
         var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
@@ -1441,7 +1450,7 @@
       });
     });
 
-    $("[data-buy-stock]").forEach(function (btn) {
+    $$("[data-buy-stock]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var pid = Number(btn.getAttribute("data-buy-stock"));
         var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });

@@ -443,15 +443,38 @@
   }
 
   /* ── shared product helpers ─────────────────────── */
-  function productImage(product, index) {
+    function productImage(product, index) {
     var photos = window.PRODUCT_PHOTOS || {};
-    if ((!index || index === 1) && photos[product.id]) return photos[product.id];
+    var idx = index || 1;
+    if ((!index || idx === 1) && product && photos[product.id]) return photos[product.id];
     var art = window.PRODUCT_ART || {};
-    var key = product.id + "-" + (index || 1);
+    var key = (product && product.id ? product.id : 0) + "-" + idx;
     if (art[key]) return art[key];
-    return "assets/products/" + key + ".svg";
+    // fallback: generate branded SVG so every product always has a visible image/logo
+    var name = (product && (product.name || product.brand)) || "Product";
+    var brand = (product && product.brand) || "DOLLARAMA";
+    var emoji = (product && product.emoji) || "🛍️";
+    var hue = Number(product && product.hue);
+    if (!isFinite(hue)) hue = 120;
+    var bg1 = "hsl(" + hue + " 55% 96%)";
+    var bg2 = "hsl(" + ((hue + 35) % 360) + " 45% 88%)";
+    var accent = "hsl(" + hue + " 45% 42%)";
+    var safeName = String(name).slice(0, 28).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    var safeBrand = String(brand).slice(0, 24).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    var safeEmoji = String(emoji).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="' + safeName + '">'
+      + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + bg1 + '"/><stop offset="1" stop-color="' + bg2 + '"/></linearGradient></defs>'
+      + '<rect width="600" height="600" fill="url(#g)"/>'
+      + '<circle cx="300" cy="270" r="150" fill="rgba(255,255,255,.72)"/>'
+      + '<circle cx="470" cy="130" r="70" fill="rgba(0,125,71,.08)"/>'
+      + '<circle cx="120" cy="500" r="90" fill="rgba(0,125,71,.06)"/>'
+      + '<text x="300" y="315" text-anchor="middle" font-size="170" font-family="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif">' + safeEmoji + '</text>'
+      + '<text x="300" y="500" text-anchor="middle" font-size="28" font-weight="700" fill="#1f2937" font-family="Arial, Helvetica, sans-serif">' + safeName + '</text>'
+      + '<text x="300" y="545" text-anchor="middle" font-size="20" fill="' + accent + '" font-family="Arial, Helvetica, sans-serif">' + safeBrand + '</text>'
+      + '</svg>';
+    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
   }
-  function stars(rating) {
+function stars(rating) {
     var full = Math.round(rating);
     return "★★★★★".slice(0, full) + "☆☆☆☆☆".slice(0, 5 - full);
   }
