@@ -95,10 +95,22 @@
   /* ══════════════════════════════════════════════════
      Account dashboard
      ══════════════════════════════════════════════════ */
+  function sellerAppApproved() {
+    try {
+      var app = D.read("dollarama-preview-seller-application", null);
+      return !!(app && String(app.status || "").toLowerCase() === "approved");
+    } catch (e) { return false; }
+  }
   function accountGroups() {
     var role = (D.currentUser() && D.currentUser().role) || "customer";
     var shopping = [["overview", "Account overview", "home"]];
-    if (role !== "seller" && role !== "admin") shopping.push(["become-seller", "Become a seller", "store", "seller-apply.html"]);
+    if (role === "seller" || role === "admin") {
+      shopping.push(["seller-dashboard-link", "Seller dashboard", "store", "seller-dashboard.html"]);
+    } else if (sellerAppApproved()) {
+      shopping.push(["seller-dashboard-link", "Seller dashboard", "store", "seller-dashboard.html"]);
+    } else {
+      shopping.push(["become-seller", "Become a seller", "store", "seller-apply.html"]);
+    }
     return [
       { title: "Shopping", items: shopping },
       { title: "Saved details", items: [
@@ -155,11 +167,14 @@
       var wishCount = (D.PRODUCTS || []).filter(function (p) { return D.wishlistHas(p.id); }).length;
       var orderedCount = orders.reduce(function (s, o) { return s + ((o.items || []).reduce(function (n, it) { return n + (Number(it.qty) || 0); }, 0)); }, 0);
       var role = (D.currentUser() && D.currentUser().role) || "customer";
+      var approvedSeller = (role === "seller" || role === "admin" || sellerAppApproved());
       return '<div class="stat-grid">' +
           [["Products in your cart", cartCount, "bag"], ["Products in your wishlist", wishCount, "heart"], ["Products you ordered", orderedCount, "package"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + '</p></div>';
           }).join("") + "</div>" +
-        ((role !== "seller" && role !== "admin") ? '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Become a seller</h2><p>Open your own store on DOLLARAMA.</p></div><a class="btn btn-primary btn-sm" href="seller-apply.html">Apply now</a></div>' : "") +
+        (approvedSeller
+          ? '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Seller dashboard</h2><p>Manage your store, products, and orders.</p></div><a class="btn btn-primary btn-sm" href="seller-dashboard.html">Open seller dashboard</a></div>'
+          : '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Become a seller</h2><p>Open your own store on DOLLARAMA.</p></div><a class="btn btn-primary btn-sm" href="seller-apply.html">Apply now</a></div>') +
         '<div class="mini-grid" style="margin-top:.7rem">' +
           [["Profile", "#profile", "user"], ["Notifications", "#notifications", "bell"], ["Account settings", "#settings", "settings"], ["Change password", "#security", "lock"]].map(function (link) {
             return '<a class="mini-card" href="' + link[1] + '"><h3>' + icon(link[2], 14) + " " + link[0] + "</h3><p>Manage your " + link[0].toLowerCase() + ".</p></a>";

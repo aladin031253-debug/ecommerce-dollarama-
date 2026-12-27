@@ -859,10 +859,20 @@
     });
   }
 
+  function sellerApplicationApproved() {
+    try {
+      var app = read("dollarama-preview-seller-application", null);
+      return !!(app && String(app.status || "").toLowerCase() === "approved");
+    } catch (e) { return false; }
+  }
   function accountLinksForRole(role) {
+    var approvedSeller = sellerApplicationApproved();
+    var sellerLink = (role === "seller" || role === "admin")
+      ? null
+      : (approvedSeller ? ["Seller dashboard", "seller-dashboard.html"] : ["Become a seller", "seller-apply.html"]);
     var links = [
       ["My profile", "account.html"],
-      (role !== "seller" && role !== "admin" ? ["Become a seller", "seller-apply.html"] : null),
+      sellerLink,
       ["Shopping cart", "cart.html"],
       ["Notifications", "notifications.html"],
       ["Customer support", "support.html"],
@@ -1075,7 +1085,7 @@
             '<li><a href="our-story.html">Our story</a></li>' +
             '<li><a href="careers.html">Careers</a></li>' +
             '<li><a href="press.html">Press &amp; media</a></li>' +
-            (role === "seller" || role === "admin" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : role === "customer" ? '<li><a href="seller-apply.html">Become a seller</a></li>' : "") +
+            (role === "seller" || role === "admin" || sellerApplicationApproved() ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : role === "customer" ? '<li><a href="seller-apply.html">Become a seller</a></li>' : "") +
           "</ul></div>" +
           '<div class="footer-col"><h3>Customer service</h3><ul>' +
             '<li><a href="support.html">Contact us</a></li>' +
