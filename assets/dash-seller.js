@@ -593,9 +593,13 @@
             items.map(function (product) {
               var owned = catalog().find(function (item) { return item.id === product.id; });
               var cost = resaleCost(product.price);
+              var inStore = !!owned;
               return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + '</span></span></div></td>' +
                 '<td>' + money(product.price) + '</td><td>' + money(cost) + '</td><td>' + (owned ? owned.stock : 0) + '</td>' +
-                '<td><button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? ' disabled' : '') + '>' + (wallet < cost ? 'Need funds' : 'Buy 1') + '</button></td></tr>';
+                '<td><div style="display:flex;gap:.35rem;flex-wrap:wrap">' +
+                  '<button type="button" class="btn btn-outline btn-sm" data-add-store="' + product.id + '"' + (inStore ? ' disabled' : '') + '>' + (inStore ? 'In store' : 'Add to store') + '</button>' +
+                  '<button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? ' disabled' : '') + '>' + (wallet < cost ? 'Need funds' : 'Buy 1') + '</button>' +
+                '</div></td></tr>';
             }).join('') + '</tbody></table></div></div>';
         }).join('') + '</div>';
     }
@@ -1317,10 +1321,32 @@
       });
     }
 
-    $$("[data-order-approve]").forEach(function (btn) {
+    $("[data-order-approve]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var num = btn.getAttribute("data-order-approve");
         var all = read("dollarama-preview-all-orders", []);
+        var target = (Array.isArray(all) ? all : []).find(function (order) { return String(order.number) === String(num); });
+        if (target && Array.isArray(target.items)) {
+          var cat = catalog();
+          var missing = [];
+          target.items.forEach(function (it) {
+            var pid = Number(it.productId || it.id);
+            var qty = Math.max(1, Number(it.qty) || 1);
+            var found = cat.find(function (p) { return Number(p.id) === pid; });
+            var have = found ? Number(found.stock || 0) : 0;
+            if (have < qty) {
+              var prod = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
+              missing.push((prod ? prod.name : ("Product #" + pid)) + " (need " + qty + ", in stock " + have + ")");
+            }
+          });
+          if (missing.length) {
+            toast("Buy stock before approving: " + missing.slice(0,2).join("; ") + (missing.length > 2 ? "..." : ""));
+            if (confirm("Some ordered items are not in stock. Buy inventory now before approving?\n\n" + missing.join("\n"))) {
+              location.hash = "#source";
+            }
+            return;
+          }
+        }
         all = Array.isArray(all) ? all.map(function (order) {
           if (String(order.number) !== String(num)) return order;
           var now = new Date().toISOString();
@@ -1330,6 +1356,19 @@
           return next;
         }) : all;
         write("dollarama-preview-all-orders", all);
+        // deduct stock for approved items
+        if (target && Array.isArray(target.items)) {
+          var cat2 = catalog();
+          var changed2 = false;
+          var stockNow2 = new Date().toISOString();
+          target.items.forEach(function (it) {
+            var pid = Number(it.productId || it.id);
+            var qty = Math.max(1, Number(it.qty) || 1);
+            var found = cat2.find(function (p) { return Number(p.id) === pid; });
+            if (found) { found.stock = Math.max(0, Number(found.stock || 0) - qty); found.updatedAt = stockNow2; changed2 = true; }
+          });
+          if (changed2) saveCatalog(cat2);
+        }
         toast("Order approved.");
         renderPanel("orders");
       });
@@ -1376,6 +1415,31 @@
 
     var invCat = document.getElementById("seller-inv-cat");
     if (invCat) invCat.addEventListener("change", function () { window.__sellerInvCat = invCat.value || "all"; renderPanel("source"); });
+
+    $("[data-add-store]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pid = Number(btn.getAttribute("data-add-store"));
+        var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
+        if (!product) return toast("Product not found.");
+        var list = catalog();
+        var existing = list.find(function (p) { return Number(p.id) === pid; });
+        if (existing) { toast(product.name + " is already in your store."); return; }
+        list.push({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          stock: 0,
+          category: product.category,
+          image: (product.images && product.images[0]) || "",
+          description: product.description || "",
+          active: true,
+          updatedAt: new Date().toISOString()
+        });
+        saveCatalog(list);
+        toast(product.name + " added to your store. Buy stock when you receive an order.");
+        renderPanel("source");
+      });
+    });
 
     $("[data-buy-stock]").forEach(function (btn) {
       btn.addEventListener("click", function () {
