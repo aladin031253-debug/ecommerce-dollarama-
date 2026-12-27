@@ -544,8 +544,7 @@
           [["Orders received", received.length, "package"], ["In progress", inProgress, "clock"], ["Delivered", deliveredCount, "check-circle"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
-        ordersTable(received) + "</div>" +
-        notice("The company can send you orders for any item. Order status is updated by the company. When an order is marked delivered, the sale amount minus company commission is credited to your available balance (this covers your product cost plus your commission).", "");
+        ordersTable(received) + "</div>";
     }
 
     if (id === "products") {
@@ -1559,7 +1558,7 @@
     mount.innerHTML =
       '<div class="dash-layout">' + sidebar(id) +
         '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · seller commission " + headerRate.seller + "% · company commission " + headerRate.admin + "% · payouts after delivery</p></div>" +
-          '<div class="pill-row"><a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">' + icon("store", 13) + ' Storefront</a><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
+          '<div class="pill-row"><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
