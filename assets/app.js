@@ -922,7 +922,8 @@
         "</a>" +
         (signedIn ? '<div class="header-actions">' +
           (role === "admin" ? '<a class="btn btn-primary btn-sm admin-link" href="admin.html">' + icon("shield", 13) + " Company</a>" : "") +
-          '<details class="menu-pop account-pop"><summary class="icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
+          '<a class="icon-btn" href="notifications.html" aria-label="Notifications">' + icon("bell") + '<span class="icon-badge" data-notif-badge hidden>0</span></a>' +
+          '<details class="menu-pop account-pop"><summary class="icon-btn account-icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
             '<div class="menu-panel account-panel">' +
               '<div class="menu-user">' +
                 '<p class="menu-name">Hi, ' + escapeHtml(String(user.name).split(" ")[0]) + '</p><p class="menu-email">' + escapeHtml(user.email) + "</p>" +
@@ -932,9 +933,6 @@
               }).join("") + "</ul>" +
               '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" +
             "</div></details>" +
-          '<a class="icon-btn" href="shop.html?wishlist=1" aria-label="Wishlist">' + icon("heart") + '<span class="icon-badge" data-wish-badge hidden>0</span></a>' +
-          '<a class="icon-btn" href="notifications.html" aria-label="Notifications">' + icon("bell") + '<span class="icon-badge" data-notif-badge hidden>0</span></a>' +
-          '<a class="icon-btn" href="cart.html" aria-label="Shopping cart">' + icon("bag") + '<span class="icon-badge" data-cart-badge hidden>0</span></a>' +
         "</div>" : '<a class="header-login" href="login.html">Login</a>') +
       "</div></header>" +
       (signedIn ? '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
