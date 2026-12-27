@@ -443,6 +443,16 @@
       '</aside>';
   }
 
+  function maskEmail(value) {
+    var email = String(value || "").trim().toLowerCase();
+    if (!email || email.indexOf("@") === -1) return "";
+    var parts = email.split("@");
+    var local = parts[0] || "";
+    var domain = parts.slice(1).join("@") || "";
+    if (local.length <= 2) return local.charAt(0) + "***@" + domain;
+    return local.slice(0, 2) + "***@" + domain;
+  }
+
   function ordersTable(orders) {
     if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
@@ -453,7 +463,9 @@
           ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-order-reject="' + esc(order.number) + '">Reject</button>'
           : '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>';
-        return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(order.customer ? order.customer.name : "Customer") + "</span></td>" +
+        var customerName = (order.customer && order.customer.name) || order.customerName || "Customer";
+        var customerEmail = maskEmail((order.customer && order.customer.email) || order.customerEmail || "");
+        return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(customerName) + (customerEmail ? " · " + esc(customerEmail) : "") + "</span></td>" +
           "<td>" + formatDate(order.date) + "</td>" +
           "<td>" + sellerUnits(order) + "</td>" +
           "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +

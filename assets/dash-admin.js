@@ -934,6 +934,7 @@
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-qty">Quantity</label><input class="input" id="assign-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>' +
           '<div class="field"><label class="label" for="assign-customer">Customer name <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer" maxlength="80" placeholder="Marketplace order"></div>' +
+          '<div class="field"><label class="label" for="assign-customer-email">Customer email <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer-email" type="email" maxlength="120" placeholder="customer@gmail.com"></div>' +
           '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
           '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
         "</form>" +
@@ -1659,7 +1660,8 @@
       });
       if (debited) write(catalogKey, sellerCatalog);
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
-      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order" }, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
+      var customerEmail = String(($("#assign-customer-email") && $("#assign-customer-email").value || "")).trim().toLowerCase();
+      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order", email: customerEmail }, customerEmail: customerEmail, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
       var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
       // Always notify the seller in their own notifications feed.
       try {
