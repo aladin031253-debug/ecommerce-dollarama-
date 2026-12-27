@@ -947,7 +947,2823 @@ window.TESTIMONIALS = [
     description: "Adjustable ergonomic chair with lumbar support for home office.",
     colors: ["Black","Gray"], sizes: []
   }
-];
+,
+  {
+    id: 333, name: "Hiking Poles", brand: "TrailForge",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 66, stock: 37,
+    emoji: "🛍️", hue: 118, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Hiking Poles - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 334, name: "Water Bottle Insulated", brand: "TrailForge",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 73, stock: 50,
+    emoji: "🛍️", hue: 155, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Water Bottle Insulated - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 335, name: "Sunglasses UV Protection", brand: "TrailForge",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 80, stock: 63,
+    emoji: "🛍️", hue: 192, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Sunglasses UV Protection - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 336, name: "Outdoor Hat", brand: "TrailForge",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 87, stock: 76,
+    emoji: "🛍️", hue: 229, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Outdoor Hat - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 337, name: "Binoculars", brand: "TrailForge",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 94, stock: 89,
+    emoji: "🛍️", hue: 266, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Binoculars - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 338, name: "Compass Navigation", brand: "TrailForge",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 101, stock: 102,
+    emoji: "🛍️", hue: 303, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Compass Navigation - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 339, name: "Picnic Blanket", brand: "TrailForge",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 108, stock: 115,
+    emoji: "🛍️", hue: 340, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Picnic Blanket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 340, name: "Portable Cooler Bag", brand: "TrailForge",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 115, stock: 128,
+    emoji: "🛍️", hue: 17, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Portable Cooler Bag - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 341, name: "Rain Jacket", brand: "TrailForge",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 122, stock: 21,
+    emoji: "🛍️", hue: 54, category: "Outdoor Accessories", categorySlug: "sports",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Rain Jacket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 342, name: "OnePlus 12 256GB", brand: "OnePlus",
+    price: 89999, compareAt: 99999, rating: 4.2, reviews: 9, stock: 34,
+    emoji: "📱", hue: 91, category: "Smartphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "OnePlus 12 256GB - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 343, name: "Xiaomi 14 Ultra", brand: "Xiaomi",
+    price: 84999, compareAt: 94999, rating: 4.3, reviews: 16, stock: 47,
+    emoji: "📱", hue: 128, category: "Smartphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Xiaomi 14 Ultra - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 344, name: "Motorola Edge 50 Pro", brand: "Motorola",
+    price: 69999, compareAt: 79999, rating: 4.4, reviews: 23, stock: 60,
+    emoji: "📱", hue: 165, category: "Smartphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Motorola Edge 50 Pro - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 345, name: "Nokia G42 5G", brand: "Nokia",
+    price: 34999, compareAt: 39999, rating: 4.5, reviews: 30, stock: 73,
+    emoji: "📱", hue: 202, category: "Smartphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Nokia G42 5G - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 346, name: "Samsung Galaxy A55", brand: "Samsung",
+    price: 49999, compareAt: 54999, rating: 4.6, reviews: 37, stock: 86,
+    emoji: "📱", hue: 239, category: "Smartphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Samsung Galaxy A55 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 347, name: "iPhone 14 128GB", brand: "Apple",
+    price: 69999, compareAt: 79999, rating: 4.7, reviews: 44, stock: 99,
+    emoji: "📱", hue: 276, category: "Smartphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "iPhone 14 128GB - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 348, name: "Queen Bed Frame Wood", brand: "Hearth & Home",
+    price: 89999, compareAt: 109999, rating: 4.2, reviews: 51, stock: 112,
+    emoji: "🛏️", hue: 313, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Queen Bed Frame Wood - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 349, name: "Bookshelf 5-Tier", brand: "Hearth & Home",
+    price: 14999, compareAt: 18999, rating: 4.3, reviews: 58, stock: 125,
+    emoji: "🗄️", hue: 350, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Bookshelf 5-Tier - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 350, name: "Dining Table Set (4 chairs)", brand: "Hearth & Home",
+    price: 119999, compareAt: 139999, rating: 4.4, reviews: 65, stock: 18,
+    emoji: "🪑", hue: 27, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Dining Table Set (4 chairs) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 351, name: "TV Stand Modern", brand: "Hearth & Home",
+    price: 24999, compareAt: 29999, rating: 4.5, reviews: 72, stock: 31,
+    emoji: "📺", hue: 64, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "TV Stand Modern - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 352, name: "Nightstand with Drawer", brand: "Hearth & Home",
+    price: 12999, compareAt: 15999, rating: 4.6, reviews: 79, stock: 44,
+    emoji: "🛏️", hue: 101, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Nightstand with Drawer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 353, name: "Wardrobe Closet", brand: "Hearth & Home",
+    price: 79999, compareAt: 94999, rating: 4.7, reviews: 86, stock: 57,
+    emoji: "🗄️", hue: 138, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Wardrobe Closet - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 354, name: "YSL Black Opium", brand: "YSL",
+    price: 14999, compareAt: 16999, rating: 4.2, reviews: 93, stock: 70,
+    emoji: "🌸", hue: 175, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "YSL Black Opium - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 355, name: "Armani Acqua di Gio", brand: "Armani",
+    price: 11999, compareAt: 13999, rating: 4.3, reviews: 100, stock: 83,
+    emoji: "🌸", hue: 212, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Armani Acqua di Gio - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 356, name: "Burberry Her Eau de Parfum", brand: "Burberry",
+    price: 12999, compareAt: 14999, rating: 4.4, reviews: 107, stock: 96,
+    emoji: "🌸", hue: 249, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Burberry Her Eau de Parfum - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 357, name: "Paco Rabanne 1 Million", brand: "Paco Rabanne",
+    price: 10999, compareAt: 12999, rating: 4.5, reviews: 114, stock: 109,
+    emoji: "🌸", hue: 286, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Paco Rabanne 1 Million - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 358, name: "Gucci Bloom", brand: "Gucci",
+    price: 13999, compareAt: 15999, rating: 4.6, reviews: 121, stock: 122,
+    emoji: "🌸", hue: 323, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Gucci Bloom - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 359, name: "Calvin Klein CK One", brand: "Calvin Klein",
+    price: 6999, compareAt: 8499, rating: 4.7, reviews: 8, stock: 15,
+    emoji: "🌸", hue: 0, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Calvin Klein CK One - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 360, name: "STEM Building Kit", brand: "PlayNest",
+    price: 1999, compareAt: 2499, rating: 4.2, reviews: 15, stock: 28,
+    emoji: "🛍️", hue: 37, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "STEM Building Kit - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 361, name: "Science Experiment Kit", brand: "PlayNest",
+    price: 3799, compareAt: 4699, rating: 4.3, reviews: 22, stock: 41,
+    emoji: "🛍️", hue: 74, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Science Experiment Kit - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 362, name: "Alphabet Learning Toy", brand: "PlayNest",
+    price: 5599, compareAt: 6799, rating: 4.4, reviews: 29, stock: 54,
+    emoji: "🛍️", hue: 111, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Alphabet Learning Toy - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 363, name: "Math Learning Game", brand: "PlayNest",
+    price: 7399, compareAt: 8999, rating: 4.5, reviews: 36, stock: 67,
+    emoji: "🛍️", hue: 148, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Math Learning Game - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 364, name: "Kids Microscope Kit", brand: "PlayNest",
+    price: 9199, compareAt: 11099, rating: 4.6, reviews: 43, stock: 80,
+    emoji: "🛍️", hue: 185, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Microscope Kit - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 365, name: "Puzzle Map World", brand: "PlayNest",
+    price: 9499, compareAt: 11499, rating: 4.7, reviews: 50, stock: 93,
+    emoji: "🛍️", hue: 222, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Puzzle Map World - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 366, name: "Coding Robot Toy", brand: "PlayNest",
+    price: 11299, compareAt: 13699, rating: 4.8, reviews: 57, stock: 106,
+    emoji: "🛍️", hue: 259, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Coding Robot Toy - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 367, name: "Flash Cards Set", brand: "PlayNest",
+    price: 13099, compareAt: 15799, rating: 4.9, reviews: 64, stock: 119,
+    emoji: "🛍️", hue: 296, category: "Educational Toys", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Flash Cards Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 368, name: "Self Help Bestseller", brand: "Page",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 71, stock: 132,
+    emoji: "🛍️", hue: 333, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Self Help Bestseller - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 369, name: "Business Strategy Book", brand: "Page",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 78, stock: 25,
+    emoji: "🛍️", hue: 10, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Business Strategy Book - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 370, name: "Cookbook Essentials", brand: "Page",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 85, stock: 38,
+    emoji: "🛍️", hue: 47, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Cookbook Essentials - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 371, name: "Fiction Novel", brand: "Page",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 92, stock: 51,
+    emoji: "🛍️", hue: 84, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Fiction Novel - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 372, name: "Mystery Thriller Book", brand: "Page",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 99, stock: 64,
+    emoji: "🛍️", hue: 121, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Mystery Thriller Book - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 373, name: "Biography Book", brand: "Page",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 106, stock: 77,
+    emoji: "🛍️", hue: 158, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Biography Book - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 374, name: "Science Book", brand: "Page",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 113, stock: 90,
+    emoji: "🛍️", hue: 195, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Science Book - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 375, name: "History Book", brand: "Page",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 120, stock: 103,
+    emoji: "🛍️", hue: 232, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "History Book - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 376, name: "Travel Guide Book", brand: "Page",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 127, stock: 116,
+    emoji: "🛍️", hue: 269, category: "Books", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Travel Guide Book - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 377, name: "Fossil Men Chronograph Watch", brand: "Fossil",
+    price: 18999, compareAt: 22999, rating: 4.2, reviews: 14, stock: 129,
+    emoji: "⌚", hue: 306, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Fossil Men Chronograph Watch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 378, name: "Seiko Automatic Watch", brand: "Seiko",
+    price: 34999, compareAt: 39999, rating: 4.3, reviews: 21, stock: 22,
+    emoji: "⌚", hue: 343, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Seiko Automatic Watch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 379, name: "Citizen Eco-Drive Watch", brand: "Citizen",
+    price: 29999, compareAt: 34999, rating: 4.4, reviews: 28, stock: 35,
+    emoji: "⌚", hue: 20, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Citizen Eco-Drive Watch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 380, name: "Timex Weekender Watch", brand: "Timex",
+    price: 7999, compareAt: 9999, rating: 4.5, reviews: 35, stock: 48,
+    emoji: "⌚", hue: 57, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Timex Weekender Watch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 381, name: "Women Minimalist Watch", brand: "Atelier 21",
+    price: 11999, compareAt: 13999, rating: 4.6, reviews: 42, stock: 61,
+    emoji: "⌚", hue: 94, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Minimalist Watch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 382, name: "Smart Fitness Watch", brand: "NovaTech",
+    price: 9999, compareAt: 12999, rating: 4.7, reviews: 49, stock: 74,
+    emoji: "⌚", hue: 131, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Smart Fitness Watch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 383, name: "Organic Honey 500g", brand: "Pantry",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 56, stock: 87,
+    emoji: "🛍️", hue: 168, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Honey 500g - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 384, name: "Organic Green Tea", brand: "Pantry",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 63, stock: 100,
+    emoji: "🛍️", hue: 205, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Green Tea - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 385, name: "Organic Coconut Oil", brand: "Pantry",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 70, stock: 113,
+    emoji: "🛍️", hue: 242, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Coconut Oil - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 386, name: "Organic Quinoa 1kg", brand: "Pantry",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 77, stock: 126,
+    emoji: "🛍️", hue: 279, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Quinoa 1kg - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 387, name: "Organic Chia Seeds", brand: "Pantry",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 84, stock: 19,
+    emoji: "🛍️", hue: 316, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Chia Seeds - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 388, name: "Organic Almond Butter", brand: "Pantry",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 91, stock: 32,
+    emoji: "🛍️", hue: 353, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Almond Butter - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 389, name: "Organic Oats", brand: "Pantry",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 98, stock: 45,
+    emoji: "🛍️", hue: 30, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Oats - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 390, name: "Organic Apple Cider Vinegar", brand: "Pantry",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 105, stock: 58,
+    emoji: "🛍️", hue: 67, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Apple Cider Vinegar - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 391, name: "Organic Maple Syrup", brand: "Pantry",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 112, stock: 71,
+    emoji: "🛍️", hue: 104, category: "Organic Products", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Organic Maple Syrup - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 392, name: "Car Bluetooth Adapter", brand: "AutoEdge",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 119, stock: 84,
+    emoji: "🛍️", hue: 141, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Bluetooth Adapter - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 393, name: "Backup Camera", brand: "AutoEdge",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 126, stock: 97,
+    emoji: "🛍️", hue: 178, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Backup Camera - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 394, name: "Car Jump Starter", brand: "AutoEdge",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 13, stock: 110,
+    emoji: "🛍️", hue: 215, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Jump Starter - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 395, name: "Tire Pressure Monitor", brand: "AutoEdge",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 20, stock: 123,
+    emoji: "🛍️", hue: 252, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Tire Pressure Monitor - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 396, name: "Car Amplifier", brand: "AutoEdge",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 27, stock: 16,
+    emoji: "🛍️", hue: 289, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Amplifier - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 397, name: "Car Speakers Pair", brand: "AutoEdge",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 34, stock: 29,
+    emoji: "🛍️", hue: 326, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Speakers Pair - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 398, name: "GPS Navigation Unit", brand: "AutoEdge",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 41, stock: 42,
+    emoji: "🛍️", hue: 3, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "GPS Navigation Unit - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 399, name: "Car LED Lights Kit", brand: "AutoEdge",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 48, stock: 55,
+    emoji: "🛍️", hue: 40, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car LED Lights Kit - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 400, name: "Portable Car Screen", brand: "AutoEdge",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 55, stock: 68,
+    emoji: "🛍️", hue: 77, category: "Car Electronics", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Portable Car Screen - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 401, name: "HP Pavilion 15.6 Laptop", brand: "HP",
+    price: 79999, compareAt: 89999, rating: 4.2, reviews: 62, stock: 81,
+    emoji: "💻", hue: 114, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "HP Pavilion 15.6 Laptop - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 402, name: "Dell Inspiron 14", brand: "Dell",
+    price: 84999, compareAt: 94999, rating: 4.3, reviews: 69, stock: 94,
+    emoji: "💻", hue: 151, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Dell Inspiron 14 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 403, name: "Lenovo IdeaPad 5", brand: "Lenovo",
+    price: 69999, compareAt: 79999, rating: 4.4, reviews: 76, stock: 107,
+    emoji: "💻", hue: 188, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Lenovo IdeaPad 5 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 404, name: "ASUS VivoBook 15", brand: "ASUS",
+    price: 64999, compareAt: 74999, rating: 4.5, reviews: 83, stock: 120,
+    emoji: "💻", hue: 225, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "ASUS VivoBook 15 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 405, name: "Acer Aspire 5", brand: "Acer",
+    price: 59999, compareAt: 69999, rating: 4.6, reviews: 90, stock: 133,
+    emoji: "💻", hue: 262, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Acer Aspire 5 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 406, name: "MacBook Pro 14-inch M3", brand: "Apple",
+    price: 199999, compareAt: 219999, rating: 4.7, reviews: 97, stock: 26,
+    emoji: "💻", hue: 299, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "MacBook Pro 14-inch M3 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 407, name: "Microsoft Surface Laptop 5", brand: "Microsoft",
+    price: 129999, compareAt: 139999, rating: 4.8, reviews: 104, stock: 39,
+    emoji: "💻", hue: 336, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Microsoft Surface Laptop 5 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 408, name: "Samsung Galaxy Book4", brand: "Samsung",
+    price: 99999, compareAt: 109999, rating: 4.9, reviews: 111, stock: 52,
+    emoji: "💻", hue: 13, category: "Laptops", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Samsung Galaxy Book4 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 409, name: "Air Fryer 5L", brand: "Hearth",
+    price: 3199, compareAt: 3899, rating: 4.2, reviews: 118, stock: 65,
+    emoji: "🛍️", hue: 50, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Air Fryer 5L - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 410, name: "Blender Smoothie Maker", brand: "Hearth",
+    price: 3499, compareAt: 4299, rating: 4.3, reviews: 125, stock: 78,
+    emoji: "🛍️", hue: 87, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Blender Smoothie Maker - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 411, name: "Electric Kettle", brand: "Hearth",
+    price: 5299, compareAt: 6499, rating: 4.4, reviews: 12, stock: 91,
+    emoji: "🛍️", hue: 124, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Electric Kettle - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 412, name: "Toaster 2-Slice", brand: "Hearth",
+    price: 7099, compareAt: 8599, rating: 4.5, reviews: 19, stock: 104,
+    emoji: "🛍️", hue: 161, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Toaster 2-Slice - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 413, name: "Microwave Oven", brand: "Hearth",
+    price: 8899, compareAt: 10799, rating: 4.6, reviews: 26, stock: 117,
+    emoji: "🛍️", hue: 198, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Microwave Oven - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 414, name: "Coffee Maker", brand: "Hearth",
+    price: 10699, compareAt: 12899, rating: 4.7, reviews: 33, stock: 130,
+    emoji: "🛍️", hue: 235, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Coffee Maker - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 415, name: "Rice Cooker", brand: "Hearth",
+    price: 10999, compareAt: 13299, rating: 4.8, reviews: 40, stock: 23,
+    emoji: "🛍️", hue: 272, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Rice Cooker - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 416, name: "Food Processor", brand: "Hearth",
+    price: 12799, compareAt: 15499, rating: 4.9, reviews: 47, stock: 36,
+    emoji: "🛍️", hue: 309, category: "Kitchen Appliances", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Food Processor - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 417, name: "Cotton Sheet Set Queen", brand: "Hearth",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 54, stock: 49,
+    emoji: "🛍️", hue: 346, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Cotton Sheet Set Queen - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 418, name: "Pillow (2-Pack)", brand: "Hearth",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 61, stock: 62,
+    emoji: "🛍️", hue: 23, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Pillow (2-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 419, name: "Duvet Cover Set", brand: "Hearth",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 68, stock: 75,
+    emoji: "🛍️", hue: 60, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Duvet Cover Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 420, name: "Memory Foam Pillow", brand: "Hearth",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 75, stock: 88,
+    emoji: "🛍️", hue: 97, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Memory Foam Pillow - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 421, name: "Weighted Blanket", brand: "Hearth",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 82, stock: 101,
+    emoji: "🛍️", hue: 134, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Weighted Blanket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 422, name: "Mattress Protector", brand: "Hearth",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 89, stock: 114,
+    emoji: "🛍️", hue: 171, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Mattress Protector - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 423, name: "Comforter Queen", brand: "Hearth",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 96, stock: 127,
+    emoji: "🛍️", hue: 208, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Comforter Queen - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 424, name: "Bed Blanket Fleece", brand: "Hearth",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 103, stock: 20,
+    emoji: "🛍️", hue: 245, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Bed Blanket Fleece - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 425, name: "Pillowcases (4-Pack)", brand: "Hearth",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 110, stock: 33,
+    emoji: "🛍️", hue: 282, category: "Bedding", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Pillowcases (4-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 426, name: "Soft Plush Toy", brand: "PlayNest",
+    price: 2299, compareAt: 2899, rating: 4.2, reviews: 117, stock: 46,
+    emoji: "🛍️", hue: 319, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Soft Plush Toy - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 427, name: "Baby Rattle Set", brand: "PlayNest",
+    price: 4099, compareAt: 4999, rating: 4.3, reviews: 124, stock: 59,
+    emoji: "🛍️", hue: 356, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Baby Rattle Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 428, name: "Stacking Rings Toy", brand: "PlayNest",
+    price: 5899, compareAt: 7199, rating: 4.4, reviews: 11, stock: 72,
+    emoji: "🛍️", hue: 33, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Stacking Rings Toy - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 429, name: "Musical Baby Toy", brand: "PlayNest",
+    price: 7699, compareAt: 9299, rating: 4.5, reviews: 18, stock: 85,
+    emoji: "🛍️", hue: 70, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Musical Baby Toy - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 430, name: "Teething Toy Set", brand: "PlayNest",
+    price: 7999, compareAt: 9699, rating: 4.6, reviews: 25, stock: 98,
+    emoji: "🛍️", hue: 107, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Teething Toy Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 431, name: "Baby Activity Cube", brand: "PlayNest",
+    price: 9799, compareAt: 11899, rating: 4.7, reviews: 32, stock: 111,
+    emoji: "🛍️", hue: 144, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Baby Activity Cube - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 432, name: "Bath Toy Set", brand: "PlayNest",
+    price: 11599, compareAt: 13999, rating: 4.8, reviews: 39, stock: 124,
+    emoji: "🛍️", hue: 181, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Bath Toy Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 433, name: "Sensory Ball Set", brand: "PlayNest",
+    price: 13399, compareAt: 16199, rating: 4.9, reviews: 46, stock: 17,
+    emoji: "🛍️", hue: 218, category: "Baby Toys", categorySlug: "baby",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Sensory Ball Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 434, name: "Beats Studio Pro", brand: "Beats",
+    price: 34999, compareAt: 39999, rating: 4.2, reviews: 53, stock: 30,
+    emoji: "🎧", hue: 255, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Beats Studio Pro - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 435, name: "JBL Tune 760NC", brand: "JBL",
+    price: 9999, compareAt: 12999, rating: 4.3, reviews: 60, stock: 43,
+    emoji: "🎧", hue: 292, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "JBL Tune 760NC - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 436, name: "Apple AirPods Pro 2", brand: "Apple",
+    price: 24999, compareAt: 27999, rating: 4.4, reviews: 67, stock: 56,
+    emoji: "🎧", hue: 329, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Apple AirPods Pro 2 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 437, name: "Samsung Galaxy Buds2 Pro", brand: "Samsung",
+    price: 19999, compareAt: 22999, rating: 4.5, reviews: 74, stock: 69,
+    emoji: "🎧", hue: 6, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Samsung Galaxy Buds2 Pro - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 438, name: "Anker Soundcore Q30", brand: "Anker",
+    price: 7999, compareAt: 9999, rating: 4.6, reviews: 81, stock: 82,
+    emoji: "🎧", hue: 43, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Anker Soundcore Q30 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 439, name: "Bose QuietComfort 45", brand: "Bose",
+    price: 32999, compareAt: 37999, rating: 4.7, reviews: 88, stock: 95,
+    emoji: "🎧", hue: 80, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Bose QuietComfort 45 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 440, name: "Skullcandy Crusher Evo", brand: "Skullcandy",
+    price: 14999, compareAt: 17999, rating: 4.8, reviews: 95, stock: 108,
+    emoji: "🎧", hue: 117, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Skullcandy Crusher Evo - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 441, name: "Sennheiser HD 450BT", brand: "Sennheiser",
+    price: 17999, compareAt: 19999, rating: 4.9, reviews: 102, stock: 121,
+    emoji: "🎧", hue: 154, category: "Headphones", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Sennheiser HD 450BT - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 442, name: "Casual Cotton Shirt", brand: "Urban Thread",
+    price: 3999, compareAt: 4999, rating: 4.2, reviews: 109, stock: 134,
+    emoji: "👕", hue: 191, category: "Men's Clothing", categorySlug: "mens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Casual Cotton Shirt - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 443, name: "Slim Fit Chinos", brand: "Urban Thread",
+    price: 5999, compareAt: 7499, rating: 4.3, reviews: 116, stock: 27,
+    emoji: "👖", hue: 228, category: "Men's Clothing", categorySlug: "mens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Slim Fit Chinos - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 444, name: "Puffer Jacket Men", brand: "Urban Thread",
+    price: 12999, compareAt: 15999, rating: 4.4, reviews: 123, stock: 40,
+    emoji: "🧥", hue: 265, category: "Men's Clothing", categorySlug: "mens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Puffer Jacket Men - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 445, name: "Formal Dress Shirt", brand: "Urban Thread",
+    price: 4999, compareAt: 6499, rating: 4.5, reviews: 10, stock: 53,
+    emoji: "👔", hue: 302, category: "Men's Clothing", categorySlug: "mens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Formal Dress Shirt - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 446, name: "Cargo Pants Men", brand: "Urban Thread",
+    price: 5499, compareAt: 6999, rating: 4.6, reviews: 17, stock: 66,
+    emoji: "👖", hue: 339, category: "Men's Clothing", categorySlug: "mens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Cargo Pants Men - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 447, name: "Graphic Print T-Shirt", brand: "Urban Thread",
+    price: 2499, compareAt: 3299, rating: 4.7, reviews: 24, stock: 79,
+    emoji: "👕", hue: 16, category: "Men's Clothing", categorySlug: "mens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Graphic Print T-Shirt - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 448, name: "LED Desk Lamp", brand: "Hearth",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 31, stock: 92,
+    emoji: "🛍️", hue: 53, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "LED Desk Lamp - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 449, name: "Floor Lamp Modern", brand: "Hearth",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 38, stock: 105,
+    emoji: "🛍️", hue: 90, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Floor Lamp Modern - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 450, name: "Pendant Light", brand: "Hearth",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 45, stock: 118,
+    emoji: "🛍️", hue: 127, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Pendant Light - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 451, name: "Ceiling Light Fixture", brand: "Hearth",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 52, stock: 131,
+    emoji: "🛍️", hue: 164, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Ceiling Light Fixture - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 452, name: "Smart Bulb Pack", brand: "Hearth",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 59, stock: 24,
+    emoji: "🛍️", hue: 201, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Smart Bulb Pack - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 453, name: "Bedside Lamp", brand: "Hearth",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 66, stock: 37,
+    emoji: "🛍️", hue: 238, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Bedside Lamp - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 454, name: "Wall Sconce", brand: "Hearth",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 73, stock: 50,
+    emoji: "🛍️", hue: 275, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Wall Sconce - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 455, name: "LED Strip Lights", brand: "Hearth",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 80, stock: 63,
+    emoji: "🛍️", hue: 312, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "LED Strip Lights - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 456, name: "Table Lamp Bedroom", brand: "Hearth",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 87, stock: 76,
+    emoji: "🛍️", hue: 349, category: "Lighting", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Table Lamp Bedroom - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 457, name: "Hydrating Face Serum", brand: "GlowLab",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 94, stock: 89,
+    emoji: "🛍️", hue: 26, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Hydrating Face Serum - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 458, name: "Retinol Night Cream", brand: "GlowLab",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 101, stock: 102,
+    emoji: "🛍️", hue: 63, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Retinol Night Cream - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 459, name: "Clay Face Mask", brand: "GlowLab",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 108, stock: 115,
+    emoji: "🛍️", hue: 100, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Clay Face Mask - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 460, name: "Toner Facial", brand: "GlowLab",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 115, stock: 128,
+    emoji: "🛍️", hue: 137, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Toner Facial - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 461, name: "Micellar Water", brand: "GlowLab",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 122, stock: 21,
+    emoji: "🛍️", hue: 174, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Micellar Water - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 462, name: "Face Moisturizer SPF", brand: "GlowLab",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 9, stock: 34,
+    emoji: "🛍️", hue: 211, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Face Moisturizer SPF - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 463, name: "Acne Treatment Gel", brand: "GlowLab",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 16, stock: 47,
+    emoji: "🛍️", hue: 248, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Acne Treatment Gel - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 464, name: "Under Eye Patches", brand: "GlowLab",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 23, stock: 60,
+    emoji: "🛍️", hue: 285, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Under Eye Patches - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 465, name: "Facial Cleanser Gel", brand: "GlowLab",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 30, stock: 73,
+    emoji: "🛍️", hue: 322, category: "Skincare", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Facial Cleanser Gel - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 466, name: "Non-Stick Frying Pan", brand: "Pantry",
+    price: 2299, compareAt: 2899, rating: 4.2, reviews: 37, stock: 86,
+    emoji: "🛍️", hue: 359, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Non-Stick Frying Pan - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 467, name: "Knife Set 6-Piece", brand: "Pantry",
+    price: 4099, compareAt: 4999, rating: 4.3, reviews: 44, stock: 99,
+    emoji: "🛍️", hue: 36, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Knife Set 6-Piece - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 468, name: "Cutting Board Set", brand: "Pantry",
+    price: 5899, compareAt: 7199, rating: 4.4, reviews: 51, stock: 112,
+    emoji: "🛍️", hue: 73, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Cutting Board Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 469, name: "Cooking Utensil Set", brand: "Pantry",
+    price: 7699, compareAt: 9299, rating: 4.5, reviews: 58, stock: 125,
+    emoji: "🛍️", hue: 110, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Cooking Utensil Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 470, name: "Measuring Cups & Spoons", brand: "Pantry",
+    price: 7999, compareAt: 9699, rating: 4.6, reviews: 65, stock: 18,
+    emoji: "🛍️", hue: 147, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Measuring Cups & Spoons - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 471, name: "Mixing Bowl Set", brand: "Pantry",
+    price: 9799, compareAt: 11899, rating: 4.7, reviews: 72, stock: 31,
+    emoji: "🛍️", hue: 184, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Mixing Bowl Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 472, name: "Spice Rack Organizer", brand: "Pantry",
+    price: 11599, compareAt: 13999, rating: 4.8, reviews: 79, stock: 44,
+    emoji: "🛍️", hue: 221, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Spice Rack Organizer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 473, name: "Baking Sheet Set", brand: "Pantry",
+    price: 13399, compareAt: 16199, rating: 4.9, reviews: 86, stock: 57,
+    emoji: "🛍️", hue: 258, category: "Cooking Essentials", categorySlug: "grocery",
+    store: "Pantry Prime", storeSlug: "pantry-prime",
+    description: "Baking Sheet Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 474, name: "Treadmill Folding", brand: "Peak",
+    price: 3199, compareAt: 3899, rating: 4.2, reviews: 93, stock: 70,
+    emoji: "🛍️", hue: 295, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Treadmill Folding - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 475, name: "Exercise Bike", brand: "Peak",
+    price: 3499, compareAt: 4299, rating: 4.3, reviews: 100, stock: 83,
+    emoji: "🛍️", hue: 332, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Exercise Bike - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 476, name: "Adjustable Dumbbells", brand: "Peak",
+    price: 5299, compareAt: 6499, rating: 4.4, reviews: 107, stock: 96,
+    emoji: "🛍️", hue: 9, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Adjustable Dumbbells - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 477, name: "Weight Bench", brand: "Peak",
+    price: 7099, compareAt: 8599, rating: 4.5, reviews: 114, stock: 109,
+    emoji: "🛍️", hue: 46, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Weight Bench - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 478, name: "Rowing Machine", brand: "Peak",
+    price: 8899, compareAt: 10799, rating: 4.6, reviews: 121, stock: 122,
+    emoji: "🛍️", hue: 83, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Rowing Machine - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 479, name: "Elliptical Trainer", brand: "Peak",
+    price: 10699, compareAt: 12899, rating: 4.7, reviews: 8, stock: 15,
+    emoji: "🛍️", hue: 120, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Elliptical Trainer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 480, name: "Pull Up Bar", brand: "Peak",
+    price: 10999, compareAt: 13299, rating: 4.8, reviews: 15, stock: 28,
+    emoji: "🛍️", hue: 157, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Pull Up Bar - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 481, name: "Home Gym System", brand: "Peak",
+    price: 12799, compareAt: 15499, rating: 4.9, reviews: 22, stock: 41,
+    emoji: "🛍️", hue: 194, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Home Gym System - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 482, name: "Punching Bag", brand: "Peak",
+    price: 14599, compareAt: 17599, rating: 4.2, reviews: 29, stock: 54,
+    emoji: "🛍️", hue: 231, category: "Fitness Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Punching Bag - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 483, name: "Superhero Action Figure", brand: "PlayNest",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 36, stock: 67,
+    emoji: "🛍️", hue: 268, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Superhero Action Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 484, name: "Anime Action Figure", brand: "PlayNest",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 43, stock: 80,
+    emoji: "🛍️", hue: 305, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Anime Action Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 485, name: "Movie Hero Figure", brand: "PlayNest",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 50, stock: 93,
+    emoji: "🛍️", hue: 342, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Movie Hero Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 486, name: "Collectible Robot Figure", brand: "PlayNest",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 57, stock: 106,
+    emoji: "🛍️", hue: 19, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Collectible Robot Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 487, name: "Battle Warrior Figure", brand: "PlayNest",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 64, stock: 119,
+    emoji: "🛍️", hue: 56, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Battle Warrior Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 488, name: "Fantasy Action Figure", brand: "PlayNest",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 71, stock: 132,
+    emoji: "🛍️", hue: 93, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Fantasy Action Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 489, name: "Space Ranger Figure", brand: "PlayNest",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 78, stock: 25,
+    emoji: "🛍️", hue: 130, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Space Ranger Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 490, name: "Ninja Action Figure", brand: "PlayNest",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 85, stock: 38,
+    emoji: "🛍️", hue: 167, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Ninja Action Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 491, name: "Dino Warrior Figure", brand: "PlayNest",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 92, stock: 51,
+    emoji: "🛍️", hue: 204, category: "Action Figures", categorySlug: "toys",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Dino Warrior Figure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 492, name: "Massage Gun", brand: "Wellnest",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 99, stock: 64,
+    emoji: "🛍️", hue: 241, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Massage Gun - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 493, name: "Essential Oil Diffuser", brand: "Wellnest",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 106, stock: 77,
+    emoji: "🛍️", hue: 278, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Essential Oil Diffuser - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 494, name: "Aromatherapy Oil Set", brand: "Wellnest",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 113, stock: 90,
+    emoji: "🛍️", hue: 315, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Aromatherapy Oil Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 495, name: "Heating Pad", brand: "Wellnest",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 120, stock: 103,
+    emoji: "🛍️", hue: 352, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Heating Pad - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 496, name: "Neck Massager", brand: "Wellnest",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 127, stock: 116,
+    emoji: "🛍️", hue: 29, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Neck Massager - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 497, name: "Sleep Mask", brand: "Wellnest",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 14, stock: 129,
+    emoji: "🛍️", hue: 66, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Sleep Mask - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 498, name: "Vitamin Organizer", brand: "Wellnest",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 21, stock: 22,
+    emoji: "🛍️", hue: 103, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Vitamin Organizer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 499, name: "Digital Thermometer", brand: "Wellnest",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 28, stock: 35,
+    emoji: "🛍️", hue: 140, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Digital Thermometer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 500, name: "Blood Pressure Monitor", brand: "Wellnest",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 35, stock: 48,
+    emoji: "🛍️", hue: 177, category: "Wellness Products", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Blood Pressure Monitor - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 501, name: "Cordless Drill Set", brand: "AutoEdge",
+    price: 2299, compareAt: 2899, rating: 4.2, reviews: 42, stock: 61,
+    emoji: "🛍️", hue: 214, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Cordless Drill Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 502, name: "Tool Box 100-Piece", brand: "AutoEdge",
+    price: 4099, compareAt: 4999, rating: 4.3, reviews: 49, stock: 74,
+    emoji: "🛍️", hue: 251, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Tool Box 100-Piece - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 503, name: "Hammer Set", brand: "AutoEdge",
+    price: 5899, compareAt: 7199, rating: 4.4, reviews: 56, stock: 87,
+    emoji: "🛍️", hue: 288, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Hammer Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 504, name: "Screwdriver Set", brand: "AutoEdge",
+    price: 7699, compareAt: 9299, rating: 4.5, reviews: 63, stock: 100,
+    emoji: "🛍️", hue: 325, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Screwdriver Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 505, name: "Tape Measure", brand: "AutoEdge",
+    price: 7999, compareAt: 9699, rating: 4.6, reviews: 70, stock: 113,
+    emoji: "🛍️", hue: 2, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Tape Measure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 506, name: "Adjustable Wrench Set", brand: "AutoEdge",
+    price: 9799, compareAt: 11899, rating: 4.7, reviews: 77, stock: 126,
+    emoji: "🛍️", hue: 39, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Adjustable Wrench Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 507, name: "Pliers Set", brand: "AutoEdge",
+    price: 11599, compareAt: 13999, rating: 4.8, reviews: 84, stock: 19,
+    emoji: "🛍️", hue: 76, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Pliers Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 508, name: "Electric Sander", brand: "AutoEdge",
+    price: 13399, compareAt: 16199, rating: 4.9, reviews: 91, stock: 32,
+    emoji: "🛍️", hue: 113, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Electric Sander - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 509, name: "Level Tool", brand: "AutoEdge",
+    price: 15199, compareAt: 18299, rating: 4.2, reviews: 98, stock: 45,
+    emoji: "🛍️", hue: 150, category: "Tools", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Level Tool - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 510, name: "Hardcover Notebook A5", brand: "Page",
+    price: 1999, compareAt: 2499, rating: 4.2, reviews: 105, stock: 58,
+    emoji: "🛍️", hue: 187, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Hardcover Notebook A5 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 511, name: "Planner 2027", brand: "Page",
+    price: 3799, compareAt: 4699, rating: 4.3, reviews: 112, stock: 71,
+    emoji: "🛍️", hue: 224, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Planner 2027 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 512, name: "Spiral Notebook 5-Pack", brand: "Page",
+    price: 5599, compareAt: 6799, rating: 4.4, reviews: 119, stock: 84,
+    emoji: "🛍️", hue: 261, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Spiral Notebook 5-Pack - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 513, name: "Leather Journal", brand: "Page",
+    price: 7399, compareAt: 8999, rating: 4.5, reviews: 126, stock: 97,
+    emoji: "🛍️", hue: 298, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Leather Journal - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 514, name: "Sketchbook A4", brand: "Page",
+    price: 9199, compareAt: 11099, rating: 4.6, reviews: 13, stock: 110,
+    emoji: "🛍️", hue: 335, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Sketchbook A4 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 515, name: "Sticky Notes Set", brand: "Page",
+    price: 9499, compareAt: 11499, rating: 4.7, reviews: 20, stock: 123,
+    emoji: "🛍️", hue: 12, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Sticky Notes Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 516, name: "Bullet Journal", brand: "Page",
+    price: 11299, compareAt: 13699, rating: 4.8, reviews: 27, stock: 16,
+    emoji: "🛍️", hue: 49, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Bullet Journal - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 517, name: "Pocket Notebook Set", brand: "Page",
+    price: 13099, compareAt: 15799, rating: 4.9, reviews: 34, stock: 29,
+    emoji: "🛍️", hue: 86, category: "Notebooks", categorySlug: "books",
+    store: "Page & Pen", storeSlug: "page-and-pen",
+    description: "Pocket Notebook Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 518, name: "Baby Romper Set", brand: "BabyBloom",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 41, stock: 42,
+    emoji: "🛍️", hue: 123, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Romper Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 519, name: "Baby Bodysuit (3-Pack)", brand: "BabyBloom",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 48, stock: 55,
+    emoji: "🛍️", hue: 160, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Bodysuit (3-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 520, name: "Baby Sleepsuit", brand: "BabyBloom",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 55, stock: 68,
+    emoji: "🛍️", hue: 197, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Sleepsuit - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 521, name: "Baby Cotton Onesie", brand: "BabyBloom",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 62, stock: 81,
+    emoji: "🛍️", hue: 234, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Cotton Onesie - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 522, name: "Baby Pants Set", brand: "BabyBloom",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 69, stock: 94,
+    emoji: "🛍️", hue: 271, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Pants Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 523, name: "Baby Jacket", brand: "BabyBloom",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 76, stock: 107,
+    emoji: "🛍️", hue: 308, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Jacket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 524, name: "Baby Dress", brand: "BabyBloom",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 83, stock: 120,
+    emoji: "🛍️", hue: 345, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Dress - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 525, name: "Baby T-Shirt Pack", brand: "BabyBloom",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 90, stock: 133,
+    emoji: "🛍️", hue: 22, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby T-Shirt Pack - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 526, name: "Baby Knit Sweater", brand: "BabyBloom",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 97, stock: 26,
+    emoji: "🛍️", hue: 59, category: "Baby Clothing", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Knit Sweater - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 527, name: "Dog Food Bowl Set", brand: "Paw",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 104, stock: 39,
+    emoji: "🛍️", hue: 96, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Food Bowl Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 528, name: "Dog Leash & Collar", brand: "Paw",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 111, stock: 52,
+    emoji: "🛍️", hue: 133, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Leash & Collar - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 529, name: "Dog Bed Medium", brand: "Paw",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 118, stock: 65,
+    emoji: "🛍️", hue: 170, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Bed Medium - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 530, name: "Dog Chew Toys", brand: "Paw",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 125, stock: 78,
+    emoji: "🛍️", hue: 207, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Chew Toys - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 531, name: "Dog Shampoo", brand: "Paw",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 12, stock: 91,
+    emoji: "🛍️", hue: 244, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Shampoo - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 532, name: "Dog Treats Pack", brand: "Paw",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 19, stock: 104,
+    emoji: "🛍️", hue: 281, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Treats Pack - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 533, name: "Dog Harness", brand: "Paw",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 26, stock: 117,
+    emoji: "🛍️", hue: 318, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Harness - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 534, name: "Dog Grooming Brush", brand: "Paw",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 33, stock: 130,
+    emoji: "🛍️", hue: 355, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Grooming Brush - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 535, name: "Dog Crate Mat", brand: "Paw",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 40, stock: 23,
+    emoji: "🛍️", hue: 32, category: "Dog Supplies", categorySlug: "pets",
+    store: "Paw & Co.", storeSlug: "paw-and-co",
+    description: "Dog Crate Mat - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 536, name: "USB-C Fast Charger 65W", brand: "NovaTech",
+    price: 2299, compareAt: 2899, rating: 4.2, reviews: 47, stock: 36,
+    emoji: "🛍️", hue: 69, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "USB-C Fast Charger 65W - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 537, name: "Wireless Charging Pad", brand: "NovaTech",
+    price: 4099, compareAt: 4999, rating: 4.3, reviews: 54, stock: 49,
+    emoji: "🛍️", hue: 106, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Wireless Charging Pad - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 538, name: "Car Charger Dual Port", brand: "NovaTech",
+    price: 5899, compareAt: 7199, rating: 4.4, reviews: 61, stock: 62,
+    emoji: "🛍️", hue: 143, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Car Charger Dual Port - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 539, name: "Multi-Port USB Charger", brand: "NovaTech",
+    price: 7699, compareAt: 9299, rating: 4.5, reviews: 68, stock: 75,
+    emoji: "🛍️", hue: 180, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Multi-Port USB Charger - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 540, name: "Laptop Charger Universal", brand: "NovaTech",
+    price: 7999, compareAt: 9699, rating: 4.6, reviews: 75, stock: 88,
+    emoji: "🛍️", hue: 217, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Laptop Charger Universal - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 541, name: "MagSafe Charger", brand: "NovaTech",
+    price: 9799, compareAt: 11899, rating: 4.7, reviews: 82, stock: 101,
+    emoji: "🛍️", hue: 254, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "MagSafe Charger - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 542, name: "Wall Charger 30W", brand: "NovaTech",
+    price: 11599, compareAt: 13999, rating: 4.8, reviews: 89, stock: 114,
+    emoji: "🛍️", hue: 291, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Wall Charger 30W - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 543, name: "Charging Cable 3-Pack", brand: "NovaTech",
+    price: 13399, compareAt: 16199, rating: 4.9, reviews: 96, stock: 127,
+    emoji: "🛍️", hue: 328, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Charging Cable 3-Pack - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 544, name: "Power Adapter USB-C", brand: "NovaTech",
+    price: 15199, compareAt: 18299, rating: 4.2, reviews: 103, stock: 20,
+    emoji: "🛍️", hue: 5, category: "Chargers", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Power Adapter USB-C - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 545, name: "Mini Backpack Women", brand: "Urban Thread",
+    price: 5999, compareAt: 7499, rating: 4.2, reviews: 110, stock: 33,
+    emoji: "🎒", hue: 42, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Mini Backpack Women - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 546, name: "Laptop Backpack 15.6 inch", brand: "Urban Thread",
+    price: 7999, compareAt: 9999, rating: 4.3, reviews: 117, stock: 46,
+    emoji: "🎒", hue: 79, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Laptop Backpack 15.6 inch - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 547, name: "Tote Bag Canvas", brand: "Urban Thread",
+    price: 3499, compareAt: 4499, rating: 4.4, reviews: 124, stock: 59,
+    emoji: "👜", hue: 116, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Tote Bag Canvas - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 548, name: "Evening Clutch Bag", brand: "Maison Aria",
+    price: 6999, compareAt: 8999, rating: 4.5, reviews: 11, stock: 72,
+    emoji: "👜", hue: 153, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Evening Clutch Bag - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 549, name: "Men Wallet Leather", brand: "Urban Thread",
+    price: 3999, compareAt: 4999, rating: 4.6, reviews: 18, stock: 85,
+    emoji: "👝", hue: 190, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Men Wallet Leather - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 550, name: "Travel Toiletry Bag", brand: "Urban Thread",
+    price: 2499, compareAt: 3299, rating: 4.7, reviews: 25, stock: 98,
+    emoji: "🧳", hue: 227, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Travel Toiletry Bag - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 551, name: "Artificial Plant", brand: "Hearth",
+    price: 2299, compareAt: 2899, rating: 4.2, reviews: 32, stock: 111,
+    emoji: "🛍️", hue: 264, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Artificial Plant - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 552, name: "Wall Art Canvas", brand: "Hearth",
+    price: 4099, compareAt: 4999, rating: 4.3, reviews: 39, stock: 124,
+    emoji: "🛍️", hue: 301, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Wall Art Canvas - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 553, name: "Decorative Mirror", brand: "Hearth",
+    price: 5899, compareAt: 7199, rating: 4.4, reviews: 46, stock: 17,
+    emoji: "🛍️", hue: 338, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Decorative Mirror - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 554, name: "Ceramic Vase", brand: "Hearth",
+    price: 7699, compareAt: 9299, rating: 4.5, reviews: 53, stock: 30,
+    emoji: "🛍️", hue: 15, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Ceramic Vase - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 555, name: "LED String Lights", brand: "Hearth",
+    price: 7999, compareAt: 9699, rating: 4.6, reviews: 60, stock: 43,
+    emoji: "🛍️", hue: 52, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "LED String Lights - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 556, name: "Decorative Tray", brand: "Hearth",
+    price: 9799, compareAt: 11899, rating: 4.7, reviews: 67, stock: 56,
+    emoji: "🛍️", hue: 89, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Decorative Tray - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 557, name: "Bookends Set", brand: "Hearth",
+    price: 11599, compareAt: 13999, rating: 4.8, reviews: 74, stock: 69,
+    emoji: "🛍️", hue: 126, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Bookends Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 558, name: "Candle Holders", brand: "Hearth",
+    price: 13399, compareAt: 16199, rating: 4.9, reviews: 81, stock: 82,
+    emoji: "🛍️", hue: 163, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Candle Holders - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 559, name: "Wall Shelf Floating", brand: "Hearth",
+    price: 15199, compareAt: 18299, rating: 4.2, reviews: 88, stock: 95,
+    emoji: "🛍️", hue: 200, category: "Home Decor", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Wall Shelf Floating - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 560, name: "Foundation Liquid", brand: "GlowLab",
+    price: 1999, compareAt: 2499, rating: 4.2, reviews: 95, stock: 108,
+    emoji: "🛍️", hue: 237, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Foundation Liquid - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 561, name: "Mascara Volume", brand: "GlowLab",
+    price: 3799, compareAt: 4699, rating: 4.3, reviews: 102, stock: 121,
+    emoji: "🛍️", hue: 274, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Mascara Volume - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 562, name: "Lipstick Set", brand: "GlowLab",
+    price: 5599, compareAt: 6799, rating: 4.4, reviews: 109, stock: 134,
+    emoji: "🛍️", hue: 311, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Lipstick Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 563, name: "Eyeshadow Palette", brand: "GlowLab",
+    price: 7399, compareAt: 8999, rating: 4.5, reviews: 116, stock: 27,
+    emoji: "🛍️", hue: 348, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Eyeshadow Palette - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 564, name: "Concealer", brand: "GlowLab",
+    price: 9199, compareAt: 11099, rating: 4.6, reviews: 123, stock: 40,
+    emoji: "🛍️", hue: 25, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Concealer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 565, name: "Blush Palette", brand: "GlowLab",
+    price: 9499, compareAt: 11499, rating: 4.7, reviews: 10, stock: 53,
+    emoji: "🛍️", hue: 62, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Blush Palette - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 566, name: "Makeup Brush Set", brand: "GlowLab",
+    price: 11299, compareAt: 13699, rating: 4.8, reviews: 17, stock: 66,
+    emoji: "🛍️", hue: 99, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Makeup Brush Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 567, name: "Setting Spray", brand: "GlowLab",
+    price: 13099, compareAt: 15799, rating: 4.9, reviews: 24, stock: 79,
+    emoji: "🛍️", hue: 136, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Setting Spray - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 568, name: "Eyeliner Pen", brand: "GlowLab",
+    price: 14899, compareAt: 17999, rating: 4.2, reviews: 31, stock: 92,
+    emoji: "🛍️", hue: 173, category: "Makeup", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Eyeliner Pen - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 569, name: "Camping Tent 4-Person", brand: "Peak",
+    price: 3199, compareAt: 3899, rating: 4.2, reviews: 38, stock: 105,
+    emoji: "🛍️", hue: 210, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Camping Tent 4-Person - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 570, name: "Sleeping Bag", brand: "Peak",
+    price: 3499, compareAt: 4299, rating: 4.3, reviews: 45, stock: 118,
+    emoji: "🛍️", hue: 247, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Sleeping Bag - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 571, name: "Camping Lantern", brand: "Peak",
+    price: 5299, compareAt: 6499, rating: 4.4, reviews: 52, stock: 131,
+    emoji: "🛍️", hue: 284, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Camping Lantern - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 572, name: "Portable Camping Stove", brand: "Peak",
+    price: 7099, compareAt: 8599, rating: 4.5, reviews: 59, stock: 24,
+    emoji: "🛍️", hue: 321, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Portable Camping Stove - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 573, name: "Camping Chair", brand: "Peak",
+    price: 8899, compareAt: 10799, rating: 4.6, reviews: 66, stock: 37,
+    emoji: "🛍️", hue: 358, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Camping Chair - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 574, name: "Hiking Water Bottle", brand: "Peak",
+    price: 10699, compareAt: 12899, rating: 4.7, reviews: 73, stock: 50,
+    emoji: "🛍️", hue: 35, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Hiking Water Bottle - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 575, name: "Camping Cookware Set", brand: "Peak",
+    price: 10999, compareAt: 13299, rating: 4.8, reviews: 80, stock: 63,
+    emoji: "🛍️", hue: 72, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Camping Cookware Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 576, name: "Camping Hammock", brand: "Peak",
+    price: 12799, compareAt: 15499, rating: 4.9, reviews: 87, stock: 76,
+    emoji: "🛍️", hue: 109, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "Camping Hammock - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 577, name: "First Aid Kit Outdoor", brand: "Peak",
+    price: 14599, compareAt: 17599, rating: 4.2, reviews: 94, stock: 89,
+    emoji: "🛍️", hue: 146, category: "Camping Equipment", categorySlug: "sports",
+    store: "Peak Motion", storeSlug: "peak-motion",
+    description: "First Aid Kit Outdoor - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 578, name: "Resistance Bands Set", brand: "Wellnest",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 101, stock: 102,
+    emoji: "🛍️", hue: 183, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Resistance Bands Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 579, name: "Yoga Mat", brand: "Wellnest",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 108, stock: 115,
+    emoji: "🛍️", hue: 220, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Yoga Mat - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 580, name: "Jump Rope", brand: "Wellnest",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 115, stock: 128,
+    emoji: "🛍️", hue: 257, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Jump Rope - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 581, name: "Foam Roller", brand: "Wellnest",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 122, stock: 21,
+    emoji: "🛍️", hue: 294, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Foam Roller - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 582, name: "Dumbbell Set 10lb", brand: "Wellnest",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 9, stock: 34,
+    emoji: "🛍️", hue: 331, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Dumbbell Set 10lb - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 583, name: "Kettlebell 15lb", brand: "Wellnest",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 16, stock: 47,
+    emoji: "🛍️", hue: 8, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Kettlebell 15lb - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 584, name: "Ab Roller Wheel", brand: "Wellnest",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 23, stock: 60,
+    emoji: "🛍️", hue: 45, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Ab Roller Wheel - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 585, name: "Pull Up Bands", brand: "Wellnest",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 30, stock: 73,
+    emoji: "🛍️", hue: 82, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Pull Up Bands - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 586, name: "Exercise Ball", brand: "Wellnest",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 37, stock: 86,
+    emoji: "🛍️", hue: 119, category: "Fitness Accessories", categorySlug: "health",
+    store: "Wellnest", storeSlug: "wellnest",
+    description: "Exercise Ball - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 587, name: "Car Phone Holder", brand: "AutoEdge",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 44, stock: 99,
+    emoji: "🛍️", hue: 156, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Phone Holder - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 588, name: "Car Seat Cover Set", brand: "AutoEdge",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 51, stock: 112,
+    emoji: "🛍️", hue: 193, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Seat Cover Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 589, name: "Car Vacuum Cleaner", brand: "AutoEdge",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 58, stock: 125,
+    emoji: "🛍️", hue: 230, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Vacuum Cleaner - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 590, name: "Steering Wheel Cover", brand: "AutoEdge",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 65, stock: 18,
+    emoji: "🛍️", hue: 267, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Steering Wheel Cover - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 591, name: "Car Floor Mats", brand: "AutoEdge",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 72, stock: 31,
+    emoji: "🛍️", hue: 304, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Floor Mats - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 592, name: "Car Air Freshener Set", brand: "AutoEdge",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 79, stock: 44,
+    emoji: "🛍️", hue: 341, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Air Freshener Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 593, name: "Trunk Organizer", brand: "AutoEdge",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 86, stock: 57,
+    emoji: "🛍️", hue: 18, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Trunk Organizer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 594, name: "Car Sunshade", brand: "AutoEdge",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 93, stock: 70,
+    emoji: "🛍️", hue: 55, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Car Sunshade - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 595, name: "Dash Cam", brand: "AutoEdge",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 100, stock: 83,
+    emoji: "🛍️", hue: 92, category: "Car Accessories", categorySlug: "automotive",
+    store: "AutoEdge Supply", storeSlug: "autoedge-supply",
+    description: "Dash Cam - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 596, name: "Baby Bottle Set", brand: "BabyBloom",
+    price: 2299, compareAt: 2899, rating: 4.2, reviews: 107, stock: 96,
+    emoji: "🛍️", hue: 129, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Bottle Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 597, name: "Baby Bibs (5-Pack)", brand: "BabyBloom",
+    price: 4099, compareAt: 4999, rating: 4.3, reviews: 114, stock: 109,
+    emoji: "🛍️", hue: 166, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Bibs (5-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 598, name: "Baby High Chair Mat", brand: "BabyBloom",
+    price: 5899, compareAt: 7199, rating: 4.4, reviews: 121, stock: 122,
+    emoji: "🛍️", hue: 203, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby High Chair Mat - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 599, name: "Sippy Cup Set", brand: "BabyBloom",
+    price: 7699, compareAt: 9299, rating: 4.5, reviews: 8, stock: 15,
+    emoji: "🛍️", hue: 240, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Sippy Cup Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 600, name: "Baby Food Containers", brand: "BabyBloom",
+    price: 7999, compareAt: 9699, rating: 4.6, reviews: 15, stock: 28,
+    emoji: "🛍️", hue: 277, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Food Containers - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 601, name: "Bottle Sterilizer", brand: "BabyBloom",
+    price: 9799, compareAt: 11899, rating: 4.7, reviews: 22, stock: 41,
+    emoji: "🛍️", hue: 314, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Bottle Sterilizer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 602, name: "Breast Pump Manual", brand: "BabyBloom",
+    price: 11599, compareAt: 13999, rating: 4.8, reviews: 29, stock: 54,
+    emoji: "🛍️", hue: 351, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Breast Pump Manual - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 603, name: "Baby Spoon Set", brand: "BabyBloom",
+    price: 13399, compareAt: 16199, rating: 4.9, reviews: 36, stock: 67,
+    emoji: "🛍️", hue: 28, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Baby Spoon Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 604, name: "Nursing Pillow", brand: "BabyBloom",
+    price: 15199, compareAt: 18299, rating: 4.2, reviews: 43, stock: 80,
+    emoji: "🛍️", hue: 65, category: "Feeding Accessories", categorySlug: "baby",
+    store: "BabyBloom", storeSlug: "babybloom",
+    description: "Nursing Pillow - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 605, name: "Wireless Bluetooth Speaker", brand: "NovaTech",
+    price: 6999, compareAt: 8999, rating: 4.2, reviews: 50, stock: 93,
+    emoji: "🔊", hue: 102, category: "Electronics", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Wireless Bluetooth Speaker - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 606, name: "Smart Watch Fitness Tracker", brand: "NovaTech",
+    price: 7999, compareAt: 9999, rating: 4.3, reviews: 57, stock: 106,
+    emoji: "⌚", hue: 139, category: "Electronics", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Smart Watch Fitness Tracker - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 607, name: "Portable Power Bank 20000mAh", brand: "NovaTech",
+    price: 4999, compareAt: 5999, rating: 4.4, reviews: 64, stock: 119,
+    emoji: "🔋", hue: 176, category: "Electronics", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Portable Power Bank 20000mAh - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 608, name: "4K Action Camera", brand: "NovaTech",
+    price: 14999, compareAt: 17999, rating: 4.5, reviews: 71, stock: 132,
+    emoji: "📷", hue: 213, category: "Electronics", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "4K Action Camera - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 609, name: "Wireless Earbuds Pro", brand: "NovaTech",
+    price: 8999, compareAt: 10999, rating: 4.6, reviews: 78, stock: 25,
+    emoji: "🎧", hue: 250, category: "Electronics", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Wireless Earbuds Pro - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 610, name: "Smart Home Security Camera", brand: "NovaTech",
+    price: 9999, compareAt: 12999, rating: 4.7, reviews: 85, stock: 38,
+    emoji: "📷", hue: 287, category: "Electronics", categorySlug: "electronics",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Smart Home Security Camera - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 611, name: "Puma RS-X Sneakers", brand: "Puma",
+    price: 11999, compareAt: 13999, rating: 4.2, reviews: 92, stock: 51,
+    emoji: "👟", hue: 324, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Puma RS-X Sneakers - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 612, name: "New Balance 574 Classic", brand: "New Balance",
+    price: 9999, compareAt: 11999, rating: 4.3, reviews: 99, stock: 64,
+    emoji: "👟", hue: 1, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "New Balance 574 Classic - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 613, name: "Reebok Classic Leather", brand: "Reebok",
+    price: 8999, compareAt: 10999, rating: 4.4, reviews: 106, stock: 77,
+    emoji: "👟", hue: 38, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Reebok Classic Leather - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 614, name: "Converse Chuck Taylor High Top", brand: "Converse",
+    price: 7499, compareAt: 8999, rating: 4.5, reviews: 113, stock: 90,
+    emoji: "👟", hue: 75, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Converse Chuck Taylor High Top - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 615, name: "Vans Old Skool", brand: "Vans",
+    price: 7999, compareAt: 9499, rating: 4.6, reviews: 120, stock: 103,
+    emoji: "👟", hue: 112, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Vans Old Skool - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 616, name: "Timberland Casual Boots", brand: "Timberland",
+    price: 15999, compareAt: 18999, rating: 4.7, reviews: 127, stock: 116,
+    emoji: "🥾", hue: 149, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Timberland Casual Boots - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 617, name: "Skechers Memory Foam Walkers", brand: "Skechers",
+    price: 8499, compareAt: 9999, rating: 4.8, reviews: 14, stock: 129,
+    emoji: "👟", hue: 186, category: "Men's Shoes", categorySlug: "mens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Skechers Memory Foam Walkers - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 618, name: "Nike Air Max Women", brand: "Nike",
+    price: 13999, compareAt: 15999, rating: 4.2, reviews: 21, stock: 22,
+    emoji: "👟", hue: 223, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Nike Air Max Women - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 619, name: "Adidas Cloudfoam Pure", brand: "Adidas",
+    price: 8999, compareAt: 10999, rating: 4.3, reviews: 28, stock: 35,
+    emoji: "👟", hue: 260, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Adidas Cloudfoam Pure - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 620, name: "Puma Cali Star Women", brand: "Puma",
+    price: 9999, compareAt: 11999, rating: 4.4, reviews: 35, stock: 48,
+    emoji: "👟", hue: 297, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Puma Cali Star Women - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 621, name: "Ballet Flats Comfort", brand: "Luna Steps",
+    price: 6999, compareAt: 8499, rating: 4.5, reviews: 42, stock: 61,
+    emoji: "🥿", hue: 334, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Ballet Flats Comfort - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 622, name: "Women Running Trainers", brand: "Luna Steps",
+    price: 10999, compareAt: 12999, rating: 4.6, reviews: 49, stock: 74,
+    emoji: "👟", hue: 11, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Running Trainers - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 623, name: "Platform Sandals", brand: "Luna Steps",
+    price: 7999, compareAt: 9999, rating: 4.7, reviews: 56, stock: 87,
+    emoji: "👡", hue: 48, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Platform Sandals - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 624, name: "Women Leather Loafers", brand: "Luna Steps",
+    price: 11999, compareAt: 13999, rating: 4.8, reviews: 63, stock: 100,
+    emoji: "🥿", hue: 85, category: "Women's Shoes", categorySlug: "womens-shoes",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Leather Loafers - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 625, name: "Pearl Drop Earrings", brand: "Maison Aria",
+    price: 6999, compareAt: 8999, rating: 4.2, reviews: 70, stock: 113,
+    emoji: "💍", hue: 122, category: "Jewelry", categorySlug: "jewelry",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Pearl Drop Earrings - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 626, name: "Gold Chain Bracelet", brand: "Maison Aria",
+    price: 8499, compareAt: 10499, rating: 4.3, reviews: 77, stock: 126,
+    emoji: "📿", hue: 159, category: "Jewelry", categorySlug: "jewelry",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Gold Chain Bracelet - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 627, name: "Diamond Stud Earrings (CZ)", brand: "Maison Aria",
+    price: 4999, compareAt: 6499, rating: 4.4, reviews: 84, stock: 19,
+    emoji: "💎", hue: 196, category: "Jewelry", categorySlug: "jewelry",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Diamond Stud Earrings (CZ) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 628, name: "Layered Pendant Necklace", brand: "Maison Aria",
+    price: 5999, compareAt: 7499, rating: 4.5, reviews: 91, stock: 32,
+    emoji: "📿", hue: 233, category: "Jewelry", categorySlug: "jewelry",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Layered Pendant Necklace - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 629, name: "Men Silver Chain Necklace", brand: "Atelier 21",
+    price: 7499, compareAt: 9499, rating: 4.6, reviews: 98, stock: 45,
+    emoji: "📿", hue: 270, category: "Jewelry", categorySlug: "jewelry",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Men Silver Chain Necklace - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 630, name: "Rose Gold Ring Set", brand: "Maison Aria",
+    price: 6499, compareAt: 7999, rating: 4.7, reviews: 105, stock: 58,
+    emoji: "💍", hue: 307, category: "Jewelry", categorySlug: "jewelry",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Rose Gold Ring Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 631, name: "Nike Sportswear Hoodie", brand: "Nike",
+    price: 8999, compareAt: 10999, rating: 4.2, reviews: 112, stock: 71,
+    emoji: "🧥", hue: 344, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Nike Sportswear Hoodie - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 632, name: "Puma Essentials Logo Tee", brand: "Puma",
+    price: 3499, compareAt: 4499, rating: 4.3, reviews: 119, stock: 84,
+    emoji: "👕", hue: 21, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Puma Essentials Logo Tee - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 633, name: "Adidas Track Jacket", brand: "Adidas",
+    price: 7999, compareAt: 9499, rating: 4.4, reviews: 126, stock: 97,
+    emoji: "🧥", hue: 58, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Adidas Track Jacket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 634, name: "Under Armour Training Tee", brand: "Under Armour",
+    price: 3999, compareAt: 4999, rating: 4.5, reviews: 13, stock: 110,
+    emoji: "👕", hue: 95, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Under Armour Training Tee - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 635, name: "Calvin Klein Jeans Men", brand: "Calvin Klein",
+    price: 9999, compareAt: 11999, rating: 4.6, reviews: 20, stock: 123,
+    emoji: "👖", hue: 132, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Calvin Klein Jeans Men - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 636, name: "Guess Logo Sweatshirt", brand: "Guess",
+    price: 8499, compareAt: 10499, rating: 4.7, reviews: 27, stock: 16,
+    emoji: "🧥", hue: 169, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Guess Logo Sweatshirt - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 637, name: "Lacoste Classic Polo", brand: "Lacoste",
+    price: 12999, compareAt: 14999, rating: 4.8, reviews: 34, stock: 29,
+    emoji: "👕", hue: 206, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Lacoste Classic Polo - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 638, name: "H&M Premium Cotton Shirt", brand: "H&M",
+    price: 4999, compareAt: 5999, rating: 4.9, reviews: 41, stock: 42,
+    emoji: "👕", hue: 243, category: "Branded Clothing", categorySlug: "branded-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "H&M Premium Cotton Shirt - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 639, name: "Women Denim Jacket", brand: "Urban Thread",
+    price: 8999, compareAt: 10999, rating: 4.2, reviews: 48, stock: 55,
+    emoji: "🧥", hue: 280, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Denim Jacket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 640, name: "Midi Skirt", brand: "Urban Thread",
+    price: 4999, compareAt: 6499, rating: 4.3, reviews: 55, stock: 68,
+    emoji: "👗", hue: 317, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Midi Skirt - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 641, name: "Knit Cardigan", brand: "Urban Thread",
+    price: 5999, compareAt: 7499, rating: 4.4, reviews: 62, stock: 81,
+    emoji: "🧶", hue: 354, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Knit Cardigan - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 642, name: "Women Casual Blouse", brand: "Urban Thread",
+    price: 3999, compareAt: 4999, rating: 4.5, reviews: 69, stock: 94,
+    emoji: "👚", hue: 31, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Casual Blouse - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 643, name: "Wide Leg Pants", brand: "Urban Thread",
+    price: 5499, compareAt: 6999, rating: 4.6, reviews: 76, stock: 107,
+    emoji: "👖", hue: 68, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Wide Leg Pants - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 644, name: "Maxi Dress", brand: "Urban Thread",
+    price: 7999, compareAt: 9999, rating: 4.7, reviews: 83, stock: 120,
+    emoji: "👗", hue: 105, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Maxi Dress - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 645, name: "Crop Top", brand: "Urban Thread",
+    price: 2499, compareAt: 3299, rating: 4.8, reviews: 90, stock: 133,
+    emoji: "👚", hue: 142, category: "Women's Clothing", categorySlug: "womens-clothing",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Crop Top - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 646, name: "Women Cotton Briefs (5-Pack)", brand: "Everyday Basics",
+    price: 2299, compareAt: 2999, rating: 4.2, reviews: 97, stock: 26,
+    emoji: "🧺", hue: 179, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Cotton Briefs (5-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 647, name: "Wireless Comfort Bra", brand: "Everyday Basics",
+    price: 2799, compareAt: 3499, rating: 4.3, reviews: 104, stock: 39,
+    emoji: "🧺", hue: 216, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Wireless Comfort Bra - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 648, name: "Seamless Underwear Pack (3-Pack)", brand: "Everyday Basics",
+    price: 1999, compareAt: 2599, rating: 4.4, reviews: 111, stock: 52,
+    emoji: "🧺", hue: 253, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Seamless Underwear Pack (3-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 649, name: "Women Tank Top (2-Pack)", brand: "Everyday Basics",
+    price: 2499, compareAt: 3199, rating: 4.5, reviews: 118, stock: 65,
+    emoji: "🧺", hue: 290, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Women Tank Top (2-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 650, name: "Bamboo Fiber Socks (5-Pack)", brand: "Everyday Basics",
+    price: 1799, compareAt: 2299, rating: 4.6, reviews: 125, stock: 78,
+    emoji: "🧺", hue: 327, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Bamboo Fiber Socks (5-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 651, name: "Lounge Bralette", brand: "Everyday Basics",
+    price: 2199, compareAt: 2799, rating: 4.7, reviews: 12, stock: 91,
+    emoji: "🧺", hue: 4, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Lounge Bralette - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 652, name: "Cotton Pajama Set Women", brand: "Everyday Basics",
+    price: 3999, compareAt: 4999, rating: 4.8, reviews: 19, stock: 104,
+    emoji: "🧺", hue: 41, category: "Women's Basics", categorySlug: "womens-basics",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Cotton Pajama Set Women - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 653, name: "Face Moisturizer", brand: "GlowLab",
+    price: 2899, compareAt: 3599, rating: 4.2, reviews: 26, stock: 117,
+    emoji: "🛍️", hue: 78, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Face Moisturizer - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 654, name: "Vitamin C Serum", brand: "GlowLab",
+    price: 4699, compareAt: 5699, rating: 4.3, reviews: 33, stock: 130,
+    emoji: "🛍️", hue: 115, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Vitamin C Serum - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 655, name: "Sunscreen SPF 50", brand: "GlowLab",
+    price: 4999, compareAt: 6099, rating: 4.4, reviews: 40, stock: 23,
+    emoji: "🛍️", hue: 152, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Sunscreen SPF 50 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 656, name: "Face Cleanser", brand: "GlowLab",
+    price: 6799, compareAt: 8299, rating: 4.5, reviews: 47, stock: 36,
+    emoji: "🛍️", hue: 189, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Face Cleanser - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 657, name: "Body Lotion", brand: "GlowLab",
+    price: 8599, compareAt: 10399, rating: 4.6, reviews: 54, stock: 49,
+    emoji: "🛍️", hue: 226, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Body Lotion - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 658, name: "Lip Balm Set", brand: "GlowLab",
+    price: 10399, compareAt: 12599, rating: 4.7, reviews: 61, stock: 62,
+    emoji: "🛍️", hue: 263, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Lip Balm Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 659, name: "Eye Cream", brand: "GlowLab",
+    price: 12199, compareAt: 14699, rating: 4.8, reviews: 68, stock: 75,
+    emoji: "🛍️", hue: 300, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Eye Cream - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 660, name: "Face Mask Pack", brand: "GlowLab",
+    price: 12499, compareAt: 15099, rating: 4.9, reviews: 75, stock: 88,
+    emoji: "🛍️", hue: 337, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Face Mask Pack - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 661, name: "Hair Oil", brand: "GlowLab",
+    price: 14299, compareAt: 17299, rating: 4.2, reviews: 82, stock: 101,
+    emoji: "🛍️", hue: 14, category: "Beauty & Personal Care", categorySlug: "beauty",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Hair Oil - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 662, name: "Scented Candle Set", brand: "Hearth",
+    price: 2599, compareAt: 3199, rating: 4.2, reviews: 89, stock: 114,
+    emoji: "🛍️", hue: 51, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Scented Candle Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 663, name: "Wall Clock Modern", brand: "Hearth",
+    price: 4399, compareAt: 5399, rating: 4.3, reviews: 96, stock: 127,
+    emoji: "🛍️", hue: 88, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Wall Clock Modern - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 664, name: "Decorative Vase", brand: "Hearth",
+    price: 6199, compareAt: 7499, rating: 4.4, reviews: 103, stock: 20,
+    emoji: "🛍️", hue: 125, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Decorative Vase - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 665, name: "Throw Pillow Covers", brand: "Hearth",
+    price: 6499, compareAt: 7899, rating: 4.5, reviews: 110, stock: 33,
+    emoji: "🛍️", hue: 162, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Throw Pillow Covers - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 666, name: "Area Rug 5x7", brand: "Hearth",
+    price: 8299, compareAt: 10099, rating: 4.6, reviews: 117, stock: 46,
+    emoji: "🛍️", hue: 199, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Area Rug 5x7 - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 667, name: "Picture Frame Set", brand: "Hearth",
+    price: 10099, compareAt: 12199, rating: 4.7, reviews: 124, stock: 59,
+    emoji: "🛍️", hue: 236, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Picture Frame Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 668, name: "Storage Baskets", brand: "Hearth",
+    price: 11899, compareAt: 14399, rating: 4.8, reviews: 11, stock: 72,
+    emoji: "🛍️", hue: 273, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Storage Baskets - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 669, name: "Curtains Blackout", brand: "Hearth",
+    price: 13699, compareAt: 16499, rating: 4.9, reviews: 18, stock: 85,
+    emoji: "🛍️", hue: 310, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Curtains Blackout - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 670, name: "Mirror Wall Decor", brand: "Hearth",
+    price: 13999, compareAt: 16899, rating: 4.2, reviews: 25, stock: 98,
+    emoji: "🛍️", hue: 347, category: "Home & Living", categorySlug: "home-living",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Mirror Wall Decor - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 671, name: "Kids Pajama Set", brand: "PlayNest Kids",
+    price: 2999, compareAt: 3799, rating: 4.2, reviews: 32, stock: 111,
+    emoji: "👕", hue: 24, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Pajama Set - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 672, name: "Kids Summer Shorts (2-Pack)", brand: "PlayNest Kids",
+    price: 2199, compareAt: 2799, rating: 4.3, reviews: 39, stock: 124,
+    emoji: "🩳", hue: 61, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Summer Shorts (2-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 673, name: "Kids Winter Jacket", brand: "PlayNest Kids",
+    price: 5999, compareAt: 7499, rating: 4.4, reviews: 46, stock: 17,
+    emoji: "🧥", hue: 98, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Winter Jacket - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 674, name: "Kids School Uniform Polo", brand: "PlayNest Kids",
+    price: 1999, compareAt: 2499, rating: 4.5, reviews: 53, stock: 30,
+    emoji: "👕", hue: 135, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids School Uniform Polo - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 675, name: "Kids Leggings", brand: "PlayNest Kids",
+    price: 1799, compareAt: 2299, rating: 4.6, reviews: 60, stock: 43,
+    emoji: "👖", hue: 172, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Leggings - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 676, name: "Kids Raincoat", brand: "PlayNest Kids",
+    price: 3499, compareAt: 4499, rating: 4.7, reviews: 67, stock: 56,
+    emoji: "🧥", hue: 209, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Raincoat - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 677, name: "Kids Sweatpants", brand: "PlayNest Kids",
+    price: 2499, compareAt: 3199, rating: 4.8, reviews: 74, stock: 69,
+    emoji: "👖", hue: 246, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Kids Sweatpants - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 678, name: "Compression Training Shirt Men", brand: "Luna Active",
+    price: 3499, compareAt: 4499, rating: 4.2, reviews: 81, stock: 82,
+    emoji: "🏃", hue: 283, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Compression Training Shirt Men - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 679, name: "Women Yoga Pants", brand: "Luna Active",
+    price: 4499, compareAt: 5499, rating: 4.3, reviews: 88, stock: 95,
+    emoji: "🏃", hue: 320, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Women Yoga Pants - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 680, name: "Running Jacket Lightweight", brand: "Luna Active",
+    price: 6999, compareAt: 8499, rating: 4.4, reviews: 95, stock: 108,
+    emoji: "🧥", hue: 357, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Running Jacket Lightweight - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 681, name: "Gym Tank Top Men", brand: "Luna Active",
+    price: 2499, compareAt: 3199, rating: 4.5, reviews: 102, stock: 121,
+    emoji: "🏃", hue: 34, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Gym Tank Top Men - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 682, name: "Sports Socks (3-Pack)", brand: "Luna Active",
+    price: 1499, compareAt: 1999, rating: 4.6, reviews: 109, stock: 134,
+    emoji: "🧦", hue: 71, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Sports Socks (3-Pack) - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 683, name: "Cycling Shorts", brand: "Luna Active",
+    price: 3999, compareAt: 4999, rating: 4.7, reviews: 116, stock: 27,
+    emoji: "🩳", hue: 108, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Cycling Shorts - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  },
+  {
+    id: 684, name: "Fitness Gloves", brand: "Luna Active",
+    price: 1999, compareAt: 2499, rating: 4.8, reviews: 123, stock: 40,
+    emoji: "🥊", hue: 145, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Fitness Gloves - quality product at a great price.",
+    colors: ["Default"], sizes: []
+  }];
 
 window.REVIEWS = [
   { productId: 1, author: "Maya R.", rating: 5, title: "Camera is better than the price suggests", body: "Two days of battery with normal use, and the low-light photos are genuinely good. The screen is bright outdoors too.", date: "2026-11-18", verified: true },
