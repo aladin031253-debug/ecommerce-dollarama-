@@ -771,6 +771,7 @@
     write(USER_KEY, next);
     reloadScopedState();
     renderHeader();
+    try { renderFooter(); } catch (e) {}
   }
   function enforceSessionStatus() {
     var u = currentUser();
@@ -782,6 +783,7 @@
       try { sessionStorage.setItem("dollarama-auth-notice", "suspended"); } catch (e) {}
       try { reloadScopedState(); } catch (e2) {}
       try { renderHeader(); } catch (e3) {}
+      try { renderFooter(); } catch (e3b) {}
       var page = document.body && document.body.dataset ? document.body.dataset.page : "";
       if (page !== "auth") {
         try { window.location.href = "login.html?suspended=1"; } catch (e4) {}
@@ -794,6 +796,7 @@
     write(USER_KEY, null);
     reloadScopedState();
     renderHeader();
+    try { renderFooter(); } catch (e) {}
     toast("Signed out.");
   }
   function clearAccount() {
@@ -1037,24 +1040,32 @@
     var mount = $("#site-footer");
     if (!mount) return;
     var role = currentRole();
+    var signedIn = !!currentUser();
 
     if (document.body.dataset.compactFooter === "true") {
       mount.innerHTML =
         '<div class="container footer-compact">' +
-          "<span>© 2026 DOLLARAMA. All rights reserved.</span>" +
+          "<span>© 2019 DOLLARAMA. All rights reserved.</span>" +
           '<span><a href="privacy-policy.html">Privacy</a> · <a href="terms-and-conditions.html">Terms</a> · <a href="support.html">Support</a></span>' +
         "</div>";
       return;
     }
 
-    var country = currentCountry();
-    var currency = currentCurrency();
-    var countries = SITE.countries || {};
-    var currencies = SITE.currencies || {};
+    var accountColumn = signedIn
+      ? '<div class="footer-col footer-account-col"><h3>My account</h3><ul>' +
+          '<li><a href="account.html">My profile</a></li>' +
+          '<li><a href="account.html#orders">My orders</a></li>' +
+          '<li><a href="shop.html?wishlist=1">My wishlist</a></li>' +
+          '<li><a href="account.html#addresses">Saved addresses</a></li>' +
+          '<li><a href="account.html#settings">Account settings</a></li>' +
+          (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : "") +
+          (role === "admin" ? '<li><a href="admin.html">Company dashboard</a></li>' : "") +
+        "</ul></div>"
+      : "";
 
     mount.innerHTML =
       '<div class="container">' +
-        '<div class="footer-grid">' +
+        '<div class="footer-grid' + (signedIn ? "" : " no-account") + '">' +
           '<div class="footer-brand">' +
             '<a class="logo" href="index.html" aria-label="DOLLARAMA home"><img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="191" height="40"></a>' +
             "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace with independent stores, one cart and one checkout.</p>" +
@@ -1081,48 +1092,13 @@
             '<li><a href="seller-agreement.html">Seller agreement</a></li>' +
             '<li><a href="accessibility-statement.html">Accessibility statement</a></li>' +
           "</ul></div>" +
-          '<div class="footer-col"><h3>My account</h3><ul>' +
-            '<li><a href="account.html">My profile</a></li>' +
-            '<li><a href="account.html#orders">My orders</a></li>' +
-            '<li><a href="shop.html?wishlist=1">My wishlist</a></li>' +
-            '<li><a href="account.html#addresses">Saved addresses</a></li>' +
-            '<li><a href="account.html#settings">Account settings</a></li>' +
-            (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : "") +
-            (role === "admin" ? '<li><a href="admin.html">Company dashboard</a></li>' : "") +
-          "</ul></div>" +
-        "</div>" +
-        '<div class="footer-tools">' +
-          '<div class="footer-selects">' +
-            '<label>Country <select class="select select-sm" id="country-select">' + Object.keys(countries).map(function (code) {
-              return '<option value="' + code + '"' + (code === country ? " selected" : "") + ">" + escapeHtml(countries[code].label) + "</option>";
-            }).join("") + "</select></label>" +
-            '<label>Currency <select class="select select-sm" id="currency-select">' + Object.keys(currencies).map(function (code) {
-              return '<option value="' + code + '"' + (code === currency ? " selected" : "") + ">" + code + " · " + escapeHtml(currencies[code].label) + "</option>";
-            }).join("") + "</select></label>" +
-            '<span class="footer-lang">English</span>' +
-          "</div>" +
-          '<div class="pay" aria-label="Accepted payment methods"><span>Cash on Delivery (COD)</span></div>' +
+          accountColumn +
         "</div>" +
         '<div class="footer-bottom">' +
-          "<span>© 2026 DOLLARAMA. All rights reserved.</span>" +
+          "<span>© 2019 DOLLARAMA. All rights reserved.</span>" +
           '<span><a href="sitemap.html">Sitemap</a> · <a href="privacy-policy.html">Privacy</a> · <a href="terms-and-conditions.html">Terms</a> · <a href="cookie-policy.html">Cookies</a> · <a href="accessibility-statement.html">Accessibility</a></span>' +
         "</div>" +
       "</div>";
-
-    var countrySelect = $("#country-select");
-    if (countrySelect) {
-      countrySelect.addEventListener("change", function () {
-        write(COUNTRY_KEY, countrySelect.value);
-        location.reload();
-      });
-    }
-    var currencySelect = $("#currency-select");
-    if (currencySelect) {
-      currencySelect.addEventListener("change", function () {
-        write(CURRENCY_KEY, currencySelect.value);
-        location.reload();
-      });
-    }
   }
 
   /* ── quick view ──────────────────────────────────── */

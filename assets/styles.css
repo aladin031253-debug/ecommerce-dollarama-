@@ -385,6 +385,7 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 /* ── footer ────────────────────────────────────────── */
 .site-footer { margin-top: 3rem; border-top: 1px solid var(--line); background: #fffcf4; }
 .footer-grid { display: grid; grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); gap: 1.5rem; padding: 2rem 0 1.4rem; }
+.footer-grid.no-account { grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); }
 .footer-brand p { font-size: 0.76rem; color: var(--muted); margin-top: 0.5rem; max-width: 20rem; }
 .footer-col h3 { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.14em; color: #8a6412; }
 .footer-col ul { margin-top: 0.55rem; display: grid; gap: 0.35rem; }
@@ -450,7 +451,7 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
   .main-nav.is-open a { border-radius: 0.6rem; }
   .product-grid, .product-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar { grid-template-columns: 1fr; }
-  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .footer-grid, .footer-grid.no-account { grid-template-columns: 1fr 1fr; }
   .doc-grid { grid-template-columns: 1fr; }
   .hero-tile.t1 { width: 50%; }
   .hero-tile.t2 { width: 38%; }
@@ -458,7 +459,7 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
 }
 @media (max-width: 460px) {
   .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .footer-grid { grid-template-columns: 1fr; }
+  .footer-grid, .footer-grid.no-account { grid-template-columns: 1fr; }
   .cart-item { grid-template-columns: 4rem minmax(0, 1fr); }
   .cart-item .line-total { grid-column: 2; text-align: left; }
   .logo-text { font-size: 1rem; }
@@ -989,7 +990,7 @@ dialog.preview-dialog::backdrop { background: rgba(41, 41, 41, 0.45); backdrop-f
   .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shop-toolbar { grid-template-columns: 1fr 1fr; }
   .admin-split { grid-template-columns: 1fr !important; }
-  .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .footer-grid, .footer-grid.no-account { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .filter-grid { grid-template-columns: 1fr; }
