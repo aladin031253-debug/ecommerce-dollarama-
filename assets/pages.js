@@ -470,7 +470,7 @@
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">Application received</p><h1 class="display">We&rsquo;re reviewing your store</h1>' +
         "<p>Thanks, " + escapeHtml(existing.name) + ". Your application for <strong>" + escapeHtml(existing.store) + "</strong> was submitted on " + formatDate(existing.date) + ".</p></div>" +
         '<div class="notice ok" style="margin-top:1rem">' + icon("clock", 14) + "<span>Status: pending review. Our team checks your store details and verification documents within 24 hours. You&rsquo;ll get a notification when there&rsquo;s an update.</span></div>" +
-        (existing.verification ? '<p class="small muted" style="margin-top:.5rem">Verification: ' + escapeHtml(existing.verification.type) + " · front and back pictures received (file names only).</p>" : "") +
+        (existing.verification ? '<p class="small muted" style="margin-top:.5rem">Verification: ' + escapeHtml(existing.verification.type) + " · picture received (file name only).</p>" : "") +
         '<div class="panel" style="margin-top:.8rem"><div class="panel-head"><h2>What happens next</h2></div><ol class="timeline">' +
           ["Application received", "Verification review", "Decision and store creation", "Start listing products"].map(function (step, index) {
             return '<li class="timeline-item ' + (index === 0 ? "current" : "") + '"><span class="timeline-dot"></span><div><p>' + step + "</p><span>" + (index === 0 ? "Done" : "Waiting") + "</span></div></li>";
@@ -508,7 +508,6 @@
           '<div class="field full"><label class="label" for="sa-doc-type">Verification document</label><select class="select" id="sa-doc-type"><option>Passport</option><option>Driver&rsquo;s license</option><option>ID card</option></select><p class="small muted">Choose the document you will photograph.</p></div>' +
           '<div class="field full"><div class="upload-grid">' +
             uploadCardHtml("front", "Front side picture", "Photo page or front of the card.", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.5 1.8-2.2 3-2.2s2.4.7 3 2.2M14.5 9.5h4M14.5 13h4"/></svg>') +
-            uploadCardHtml("back", "Back side picture", "Signature page or back of the card.", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9h19"/><path d="M6 13.5h5M6 16.5h3.5M15 13.5h3M15 16.5h3"/></svg>') +
           "</div>" +
           '<p class="upload-note small muted">' + icon("lock", 12) + "<span>JPG, PNG or WebP up to 5 MB. Drag and drop works too. Pictures stay in this browser and are shown to the company during review.</span></p></div>" +
         "</div>" +
@@ -517,7 +516,7 @@
       "</form>" +
       '<div class="doc-grid" style="margin-top:1.2rem">' +
         '<section class="doc-card"><h2>Why sell here</h2><ul><li>No listing fees, commission only on sales</li><li>Payouts after delivery, reviewed by finance</li><li>Storefront, inventory and order tools included</li><li>One support team for buyers and sellers</li></ul></section>' +
-        '<section class="doc-card"><h2>What you need</h2><ul><li>Contact details and a store name</li><li>Your country</li><li>A passport, driver&rsquo;s license or ID card (front and back)</li></ul></section>' +
+        '<section class="doc-card"><h2>What you need</h2><ul><li>Contact details and a store name</li><li>Your country</li><li>A passport, driver&rsquo;s license or ID card photo</li></ul></section>' +
       "</div>";
 
     function setupUpload(side) {
@@ -590,7 +589,6 @@
       });
     }
     setupUpload("front");
-    setupUpload("back");
 
     function pickedFile(side) {
       var input = $("#sa-doc-" + side);
@@ -609,18 +607,15 @@
       if (phone.length < 6) return toast("Enter a contact phone number.");
       if (store.length < 2) return toast("Choose a store name.");
       var front = pickedFile("front");
-      var back = pickedFile("back");
       if (!front) return toast("Upload the front side of your verification document.");
-      if (!back) return toast("Upload the back side of your verification document.");
       if (!$("#sa-agree").checked) return toast("Please accept the seller agreement.");
       var docType = $("#sa-doc-type").value;
       var frontData = await imageFileToDataUrl(front, 900);
-      var backData = await imageFileToDataUrl(back, 900);
       write(APPLICATION_KEY, {
         name: name, email: email, phone: phone,
         country: $("#sa-country").value, store: store,
-        documents: [front.name, back.name],
-        verification: { type: docType, front: front.name, back: back.name, frontData: frontData, backData: backData },
+        documents: [front.name],
+        verification: { type: docType, front: front.name, back: "", frontData: frontData, backData: "" },
         status: "pending", date: new Date().toISOString(), note: ""
       });
       toast("Application submitted for review.");
