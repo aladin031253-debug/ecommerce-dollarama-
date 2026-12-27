@@ -1491,6 +1491,7 @@ body[data-page="home"] { background: #fff; }
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .dm-partner:hover { border-color: var(--green); box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.45); transform: translateY(-1px); }
+span.dm-partner, span.dm-partner:hover { cursor: default; border-color: #d1d2d2; box-shadow: none; transform: none; }
 .dm-partner img { display: block; height: 1.6rem; width: auto; max-width: 100%; }
 .dm-partner.dm-instacart img { height: 1.95rem; }
 .dm-hero-photo { width: min(1030px, calc(100% - 2rem)); margin: 1.8rem auto 0; }
