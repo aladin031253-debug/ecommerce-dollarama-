@@ -474,7 +474,9 @@
   function reviewCountLabel(count) {
     return count + " review" + (count === 1 ? "" : "s");
   }
+  function storefrontProductsVisible() { return currentRole() === "admin"; }
   function productCard(product) {
+    if (!storefrontProductsVisible()) return "";
     var off = discountPercent(product);
     var summary = ratingSummary(product);
     return '<article class="product-card reveal">' +
@@ -857,14 +859,19 @@
     });
   }
 
-  var ACCOUNT_LINKS = [
-    ["My profile", "account.html"],
-    ["Shopping cart", "cart.html"],
-    ["Notifications", "notifications.html"],
-    ["Customer support", "support.html"],
-    ["Account settings", "account.html#settings"],
-    ["Change password", "account.html#security"]
-  ];
+  function accountLinksForRole(role) {
+    var links = [
+      ["My profile", "account.html"],
+      (role !== "seller" && role !== "admin" ? ["Become a seller", "seller-apply.html"] : null),
+      ["Shopping cart", "cart.html"],
+      ["Notifications", "notifications.html"],
+      ["Customer support", "support.html"],
+      ["Account settings", "account.html#settings"],
+      ["Change password", "account.html#security"]
+    ];
+    return links.filter(Boolean);
+  }
+  var ACCOUNT_LINKS = accountLinksForRole("customer");
 
   function renderHeader() {
     var mount = $("#site-header");
@@ -905,7 +912,7 @@
               '<div class="menu-user">' +
                 '<p class="menu-name">Hi, ' + escapeHtml(String(user.name).split(" ")[0]) + '</p><p class="menu-email">' + escapeHtml(user.email) + "</p>" +
               "</div>" +
-              '<ul class="menu-links">' + ((role === "admin" ? [["Company dashboard", "admin.html"], ["Seller dashboard", "seller-dashboard.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
+              '<ul class="menu-links">' + ((role === "admin" ? [["Company dashboard", "admin.html"], ["Seller dashboard", "seller-dashboard.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(accountLinksForRole(role))).map(function (link) {
                 return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
               }).join("") + "</ul>" +
               '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" +
@@ -917,7 +924,6 @@
       "</div></header>" +
       (signedIn ? '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
         '<a href="index.html"' + (page === "home" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("home", 19) + "<span>Home</span></a>" +
-        '<a href="shop.html"' + (page === "shop" || page === "categories" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("search", 19) + "<span>Shop</span></a>" +
         '<a href="shop.html?wishlist=1"' + (page === "wishlist" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("heart", 19) + "<span>Wishlist</span></a>" +
         '<a href="cart.html"' + (page === "cart" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("bag", 19) + '<span class="tab-badge" data-cart-badge hidden>0</span><span>Cart</span></a>' +
         '<a href="account.html"' + (page === "account" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("user", 19) + "<span>Account</span></a>" +
@@ -1278,6 +1284,15 @@
     var grid = $("#shop-grid");
     if (!grid) return;
     if (reset) shopLimit = 8;
+    if (currentRole() !== "admin") {
+      grid.innerHTML = "";
+      var sk = $("#shop-skeleton"); if (sk) sk.hidden = true;
+      var em = $("#shop-empty"); if (em) { em.hidden = false; em.innerHTML = '<p class="empty-title">Products are not available right now.</p><p class="small muted">Please check back later.</p>'; }
+      var cn = $("#shop-count"); if (cn) cn.textContent = "0 products";
+      var sh = $("#shop-shown"); if (sh) sh.textContent = "Showing 0 of 0";
+      var lm = $("#load-more"); if (lm) lm.hidden = true;
+      return;
+    }
     var query = (($("#shop-q") || {}).value || "").trim().toLowerCase();
     var category = (($("#shop-cat") || {}).value || "");
     var brand = (($("#shop-brand") || {}).value || "");
@@ -1358,6 +1373,13 @@
   function renderProduct() {
     var mount = $("#product-detail");
     if (!mount || !PRODUCTS.length) return;
+    if (currentRole() !== "admin") {
+      mount.innerHTML = '<div class="empty-state" style="padding:2rem 0"><p class="empty-title">Products are not available right now.</p><p class="small muted">Please check back later.</p></div>';
+      var crumb = $("#crumb-name"); if (crumb) crumb.textContent = "Unavailable";
+      var rel = $("#related-grid"); if (rel) rel.innerHTML = "";
+      var also = $("#also-bought"); if (also) also.innerHTML = "";
+      return;
+    }
     var product = currentProduct();
     recordViewed(product.id);
     var off = discountPercent(product);

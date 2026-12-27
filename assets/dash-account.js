@@ -95,29 +95,35 @@
   /* ══════════════════════════════════════════════════
      Account dashboard
      ══════════════════════════════════════════════════ */
-  var ACCOUNT_GROUPS = [
-    { title: "Shopping", items: [
-      ["overview", "Account overview", "home"]
-    ]},
-    { title: "Saved details", items: [
-      ["notifications", "Notifications", "bell"]
-    ]},
-    { title: "Account", items: [
-      ["profile", "Personal information", "user"], ["privacy", "Privacy settings", "shield"],
-      ["security", "Change password", "lock"], ["settings", "Account settings", "settings"],
-      ["delete", "Delete account", "trash"]
-    ]}
-  ];
+  function accountGroups() {
+    var role = (D.currentUser() && D.currentUser().role) || "customer";
+    var shopping = [["overview", "Account overview", "home"]];
+    if (role !== "seller" && role !== "admin") shopping.push(["become-seller", "Become a seller", "store", "seller-apply.html"]);
+    return [
+      { title: "Shopping", items: shopping },
+      { title: "Saved details", items: [
+        ["notifications", "Notifications", "bell"]
+      ]},
+      { title: "Account", items: [
+        ["profile", "Personal information", "user"], ["privacy", "Privacy settings", "shield"],
+        ["security", "Change password", "lock"], ["settings", "Account settings", "settings"],
+        ["delete", "Delete account", "trash"]
+      ]}
+    ];
+  }
+  var ACCOUNT_GROUPS = accountGroups();
   var PANEL_TITLES = {};
   ACCOUNT_GROUPS.forEach(function (group) { group.items.forEach(function (item) { PANEL_TITLES[item[0]] = item[1]; }); });
 
   function accountSidebar(active) {
     var data = profile();
     var initials = String(data.name).split(/\s+/).map(function (part) { return part[0]; }).slice(0, 2).join("").toUpperCase();
+    var groups = accountGroups();
     return '<aside class="dash-side" aria-label="Account">' +
       '<div class="dash-side-user"><span class="avatar">' + esc(initials) + '</span><div><p>' + esc(data.name) + '</p><span>' + esc(data.email) + "</span></div></div>" +
-      ACCOUNT_GROUPS.map(function (group) {
+      groups.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
+          if (item[3]) return '<a href="' + esc(item[3]) + '">' + icon(item[2], 14) + " " + item[1] + "</a>";
           return '<a href="#' + item[0] + '" data-account-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + "</a>";
         }).join("") + "</div>";
       }).join("") + "</aside>";
@@ -145,11 +151,19 @@
     var active = orders.filter(function (order) { return ["delivered", "cancelled", "refunded"].indexOf(orderStatus(order)) === -1; });
 
     if (id === "overview") {
-      return '<div class="panel"><div class="panel-head"><h2>Account overview</h2><p>Manage your account details.</p></div>' +
-        '<div class="mini-grid" style="margin-top:.5rem">' +
+      var cartCount = (D.cart || []).reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
+      var wishCount = (D.PRODUCTS || []).filter(function (p) { return D.wishlistHas(p.id); }).length;
+      var orderedCount = orders.reduce(function (s, o) { return s + ((o.items || []).reduce(function (n, it) { return n + (Number(it.qty) || 0); }, 0)); }, 0);
+      var role = (D.currentUser() && D.currentUser().role) || "customer";
+      return '<div class="stat-grid">' +
+          [["Products in your cart", cartCount, "bag"], ["Products in your wishlist", wishCount, "heart"], ["Products you ordered", orderedCount, "package"]].map(function (stat) {
+            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + '</p></div>';
+          }).join("") + "</div>" +
+        ((role !== "seller" && role !== "admin") ? '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Become a seller</h2><p>Open your own store on DOLLARAMA.</p></div><a class="btn btn-primary btn-sm" href="seller-apply.html">Apply now</a></div>' : "") +
+        '<div class="mini-grid" style="margin-top:.7rem">' +
           [["Profile", "#profile", "user"], ["Notifications", "#notifications", "bell"], ["Account settings", "#settings", "settings"], ["Change password", "#security", "lock"]].map(function (link) {
             return '<a class="mini-card" href="' + link[1] + '"><h3>' + icon(link[2], 14) + " " + link[0] + "</h3><p>Manage your " + link[0].toLowerCase() + ".</p></a>";
-          }).join("") + "</div></div>";
+          }).join("") + "</div>";
     }
 
     if (["orders", "history", "pending", "completed", "cancelled"].indexOf(id) !== -1) {
