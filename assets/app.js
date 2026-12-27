@@ -861,8 +861,13 @@
 
   function sellerApplicationApproved() {
     try {
+      var u = currentUser();
+      var email = String((u && u.email) || "").toLowerCase().trim();
+      if (!email) return false;
       var app = read("dollarama-preview-seller-application", null);
-      return !!(app && String(app.status || "").toLowerCase() === "approved");
+      if (!app) return false;
+      var appEmail = String(app.email || "").toLowerCase().trim();
+      return !!(appEmail && appEmail === email && String(app.status || "").toLowerCase() === "approved");
     } catch (e) { return false; }
   }
   function accountLinksForRole(role) {

@@ -97,8 +97,13 @@
      ══════════════════════════════════════════════════ */
   function sellerAppApproved() {
     try {
+      var u = D.currentUser ? D.currentUser() : null;
+      var email = String((u && u.email) || "").toLowerCase().trim();
+      if (!email) return false;
       var app = D.read("dollarama-preview-seller-application", null);
-      return !!(app && String(app.status || "").toLowerCase() === "approved");
+      if (!app) return false;
+      var appEmail = String(app.email || "").toLowerCase().trim();
+      return !!(appEmail && appEmail === email && String(app.status || "").toLowerCase() === "approved");
     } catch (e) { return false; }
   }
   function accountGroups() {
