@@ -561,16 +561,43 @@
       var wallet = earnings().available;
       var sourceRate = fees();
       var resalePayPct = Math.round((100 - sourceRate.resaleDiscount) * 100) / 100;
+      var categories = [];
+      D.PRODUCTS.forEach(function (product) {
+        var cat = product.category || "Other";
+        if (categories.indexOf(cat) === -1) categories.push(cat);
+      });
+      categories.sort(function(a,b){ return a.localeCompare(b); });
+      var selectedCat = (window.__sellerInvCat || "all");
+      if (selectedCat !== "all" && categories.indexOf(selectedCat) === -1) selectedCat = "all";
+      var filtered = D.PRODUCTS.filter(function (product) { return selectedCat === "all" || (product.category || "Other") === selectedCat; });
+      var groups = {};
+      filtered.forEach(function (product) {
+        var cat = product.category || "Other";
+        (groups[cat] = groups[cat] || []).push(product);
+      });
+      var groupNames = Object.keys(groups).sort(function(a,b){ return a.localeCompare(b); });
       return '<div class="panel"><div class="panel-head"><div><h2>Buy inventory</h2><p>Wallet balance: ' + money(wallet) + "</p></div><a class=\"btn btn-outline btn-sm\" href=\"#earnings\">" + icon("wallet", 13) + " Add funds</a></div>" +
         notice("Only sellers get this price: every item listed in the store is " + sourceRate.resaleDiscount + "% off retail, so you pay " + resalePayPct + "% of the retail price to resell it from your own storefront. Purchases are paid from your wallet and appear in your product catalogue, ready to list.", "") +
-        '<div class="table-wrap" style="margin-top:.6rem"><table class="data-table"><thead><tr><th>Product</th><th>Retail</th><th>Your cost (' + sourceRate.resaleDiscount + "% off)</th><th>Owned</th><th>Action</th></tr></thead><tbody>" +
-        D.PRODUCTS.map(function (product) {
-          var owned = catalog().find(function (item) { return item.id === product.id; });
-          var cost = resaleCost(product.price);
-          return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + "</span></span></div></td>" +
-            "<td>" + money(product.price) + "</td><td>" + money(cost) + "</td><td>" + (owned ? owned.stock : 0) + "</td>" +
-            '<td><button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? " disabled" : "") + ">" + (wallet < cost ? "Need funds" : "Buy 1") + "</button></td></tr>";
-        }).join("") + "</tbody></table></div></div>";
+        '<div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.8rem 0 .4rem">' +
+          '<label class="field" style="min-width:220px;flex:1 1 220px;margin:0"><span class="label">Category</span><select class="input" id="seller-inv-cat">' +
+            '<option value="all"' + (selectedCat === "all" ? " selected" : "") + '>All categories (' + D.PRODUCTS.length + ')</option>' +
+            categories.map(function(cat){ var count = D.PRODUCTS.filter(function(p){ return (p.category||"Other")===cat; }).length; return '<option value="' + esc(cat) + '"' + (selectedCat === cat ? " selected" : "") + '>' + esc(cat) + ' (' + count + ')</option>'; }).join("") +
+          '</select></label>' +
+          '<p class="small muted" style="margin:0 0 .45rem">Showing ' + filtered.length + ' products</p>' +
+        '</div>' +
+        groupNames.map(function(cat){
+          var items = groups[cat];
+          return '<div class="inv-cat-group" style="margin-top:.9rem">' +
+            '<h3 style="margin:0 0 .45rem;font-size:.95rem;display:flex;align-items:center;gap:.45rem"><span>' + esc(cat) + '</span><span class="badge">' + items.length + '</span></h3>' +
+            '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Retail</th><th>Your cost (' + sourceRate.resaleDiscount + '% off)</th><th>Owned</th><th>Action</th></tr></thead><tbody>' +
+            items.map(function (product) {
+              var owned = catalog().find(function (item) { return item.id === product.id; });
+              var cost = resaleCost(product.price);
+              return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + '</span></span></div></td>' +
+                '<td>' + money(product.price) + '</td><td>' + money(cost) + '</td><td>' + (owned ? owned.stock : 0) + '</td>' +
+                '<td><button type="button" class="btn btn-outline btn-sm" data-buy-stock="' + product.id + '"' + (wallet < cost ? ' disabled' : '') + '>' + (wallet < cost ? 'Need funds' : 'Buy 1') + '</button></td></tr>';
+            }).join('') + '</tbody></table></div></div>';
+        }).join('') + '</div>';
     }
 
     if (id === "inventory") {
@@ -1347,7 +1374,10 @@
       });
     });
 
-    $$("[data-buy-stock]").forEach(function (btn) {
+    var invCat = document.getElementById("seller-inv-cat");
+    if (invCat) invCat.addEventListener("change", function () { window.__sellerInvCat = invCat.value || "all"; renderPanel("source"); });
+
+    $("[data-buy-stock]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var pid = Number(btn.getAttribute("data-buy-stock"));
         var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
