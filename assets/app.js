@@ -874,6 +874,7 @@
     if (!mount) return;
     var page = document.body.dataset.page;
     var role = currentRole();
+    var signedIn = !!(user && user.email);
 
     if (page === "admin") {
       mount.innerHTML =
@@ -928,7 +929,7 @@
           '<input id="header-q" name="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" placeholder="Search products, stores..." autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest">' +
           '<div class="search-suggest" id="search-suggest" hidden></div>' +
         "</form>" +
-        '<div class="header-actions">' +
+        (signedIn ? '<div class="header-actions">' +
           (role === "admin" ? '<a class="btn btn-primary btn-sm admin-link" href="admin.html">' + icon("shield", 13) + " Company</a>" : "") +
           '<details class="menu-pop account-pop"><summary class="icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
             '<div class="menu-panel account-panel">' +
@@ -949,17 +950,17 @@
           '<a class="icon-btn" href="notifications.html" aria-label="Notifications">' + icon("bell") + '<span class="icon-badge" data-notif-badge hidden>0</span></a>' +
           '<a class="icon-btn" href="cart.html" aria-label="Shopping cart">' + icon("bag") + '<span class="icon-badge" data-cart-badge hidden>0</span></a>' +
           '<button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">' + icon("menu") + "</button>" +
-        "</div>" +
+        "</div>" : "") +
       "</div></header>" +
-      '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
+      (signedIn ? '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
         '<a href="index.html"' + (page === "home" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("home", 19) + "<span>Home</span></a>" +
         '<a href="shop.html"' + (page === "shop" || page === "categories" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("search", 19) + "<span>Shop</span></a>" +
         '<a href="shop.html?wishlist=1"' + (page === "wishlist" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("heart", 19) + "<span>Wishlist</span></a>" +
         '<a href="cart.html"' + (page === "cart" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("bag", 19) + '<span class="tab-badge" data-cart-badge hidden>0</span><span>Cart</span></a>' +
         '<a href="account.html"' + (page === "account" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("user", 19) + "<span>Account</span></a>" +
-      "</nav>";
+      "</nav>" : "");
 
-    if (page !== "admin") document.body.classList.add("has-tabbar");
+    document.body.classList.toggle("has-tabbar", signedIn && page !== "admin");
     var toggle = $("#menu-toggle");
     var nav = $("#main-nav");
     if (toggle && nav) {
@@ -1238,62 +1239,10 @@
   }
 
   function renderHome() {
+    // The landing page is intentionally limited to the official Dollarama-style
+    // hero, trust strip, testimonials, careers and store-finder blocks. No
+    // product listings or category grids are rendered here.
     syncHomeSellerButtons();
-    var categories = $("#home-categories");
-    if (categories) {
-      categories.innerHTML = CATEGORIES.map(function (category) {
-        return '<a class="category-tile reveal" href="shop.html?cat=' + category.slug + '">' +
-          '<span class="emoji" aria-hidden="true">' + category.emoji + "</span>" + escapeHtml(category.name) + "</a>";
-      }).join("");
-    }
-    var byRating = PRODUCTS.slice().sort(function (a, b) { return b.rating - a.rating || b.reviews - a.reviews; });
-    var byPopular = PRODUCTS.slice().sort(function (a, b) { return b.reviews - a.reviews || b.rating - a.rating; });
-    var byNew = PRODUCTS.slice().sort(function (a, b) { return b.id - a.id; });
-    var byDiscount = PRODUCTS.slice().filter(function (p) { return p.compareAt; }).sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
-
-    var used = {};
-    function takeUnique(list, count) {
-      var picked = [];
-      list.forEach(function (product) {
-        if (picked.length < count && !used[product.id]) {
-          used[product.id] = true;
-          picked.push(product);
-        }
-      });
-      return picked;
-    }
-    var fills = [
-      ["#featured-grid", takeUnique(byRating, 8)],
-      ["#deals-grid", takeUnique(byDiscount, 8)],
-      ["#fresh-grid", takeUnique(byNew, 8)],
-      ["#limited-grid", takeUnique(byDiscount, 4)],
-      ["#trending-grid", takeUnique(byPopular, 4)],
-      ["#bestsellers-grid", takeUnique(byPopular, 4)]
-    ];
-    fills.forEach(function (pair) {
-      var mount = $(pair[0]);
-      if (mount) mount.innerHTML = pair[1].map(productCard).join("");
-    });
-
-    var sellersMount = $("#sellers-grid");
-    if (sellersMount) {
-      var stores = {};
-      PRODUCTS.forEach(function (product) {
-        var entry = stores[product.storeSlug] || (stores[product.storeSlug] = { name: product.store, slug: product.storeSlug, count: 0, rating: 0, hue: product.hue, emoji: product.emoji });
-        entry.count += 1;
-        entry.rating += product.rating;
-        entry.hue = product.hue;
-      });
-      sellersMount.innerHTML = Object.keys(stores).slice(0, 6).map(function (slug) {
-        var store = stores[slug];
-        return '<a class="seller-card reveal" href="shop.html?q=' + encodeURIComponent(store.name) + '">' +
-          '<span class="seller-avatar" style="--hue:' + store.hue + '">' + store.emoji + "</span>" +
-          '<span><span class="seller-name">' + escapeHtml(store.name) + "</span>" +
-          '<span class="seller-meta">' + store.count + " product" + (store.count === 1 ? "" : "s") + " · " + (store.rating / store.count).toFixed(1) + "★</span></span>" +
-          icon("arrow", 14) + "</a>";
-      }).join("");
-    }
-
     var testimonialMount = $("#testimonials-grid");
     if (testimonialMount) {
       testimonialMount.innerHTML = (window.TESTIMONIALS || []).map(function (item) {
@@ -1302,26 +1251,6 @@
           '<figcaption>' + escapeHtml(item.name) + " · " + escapeHtml(item.location) + "</figcaption></figure>";
       }).join("");
     }
-
-    var viewed = viewedProducts();
-    var viewedSection = $("#recently-viewed-section");
-    var viewedMount = $("#recently-viewed-grid");
-    if (viewedSection && viewedMount) {
-      viewedSection.hidden = viewed.length === 0;
-      viewedMount.innerHTML = viewed.slice(0, 8).map(productCard).join("");
-    }
-
-    var adminMount = $("#admin-shortcut");
-    if (adminMount) {
-      adminMount.innerHTML = currentRole() === "admin"
-        ? '<div class="admin-shortcut"><span class="admin-shortcut-icon">' + icon("shield", 20) + '</span>' +
-          '<div><p class="eyebrow">Company mode</p><p class="admin-shortcut-title">You can manage this marketplace.</p>' +
-          '<p class="small muted">Review seller applications, moderate products, handle refunds and support, or change settings.</p></div>' +
-          '<a class="btn btn-dark btn-sm" href="admin.html">Open company dashboard ' + icon("arrow", 12) + "</a></div>"
-        : "";
-    }
-
-    startCountdown();
     revealAll();
   }
 
