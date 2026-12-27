@@ -1784,13 +1784,15 @@ body[data-page="home"] .admin-shortcut {
 .dm-crypto-kicker { margin: 0 0 0.45rem; color: var(--green); font-family: var(--font-display); font-size: 0.85rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .dm-crypto h2 { margin: 0; color: #1f2522; font-family: var(--font-display); font-size: clamp(1.5rem, 3.2vw, 2.35rem); font-weight: 700; line-height: 1.1; text-transform: uppercase; }
 .dm-crypto-logos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.9rem 1rem; margin-top: 1.5rem; }
-.dm-crypto-logo { display: flex; align-items: center; justify-content: center; min-width: 9.5rem; min-height: 4.2rem; padding: 0.8rem 1rem; background: #fff; border: 1px solid #dfe5e1; border-radius: 4px; }
-.dm-crypto-logo img { display: block; width: auto; max-width: 100%; height: 2.2rem; object-fit: contain; }
+.dm-crypto-logo { display: inline-flex; align-items: center; gap: 0.7rem; min-width: 10.5rem; min-height: 4.2rem; padding: 0.8rem 1rem; background: #fff; border: 1px solid #dfe5e1; border-radius: 4px; }
+.dm-crypto-logo img { display: block; width: 2.4rem; height: 2.4rem; flex: 0 0 2.4rem; object-fit: contain; border-radius: 8px; }
+.dm-crypto-logo span { color: #1f2522; font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
 @media (max-width: 760px) {
   .dm-crypto { padding: 1.8rem 0 2rem; }
   .dm-crypto-logos { gap: 0.7rem; }
-  .dm-crypto-logo { min-width: calc(50% - 0.7rem); min-height: 3.8rem; padding: 0.7rem 0.7rem; }
-  .dm-crypto-logo img { height: 1.9rem; }
+  .dm-crypto-logo { min-width: calc(50% - 0.7rem); min-height: 3.8rem; padding: 0.7rem 0.75rem; gap: 0.55rem; }
+  .dm-crypto-logo img { width: 2rem; height: 2rem; flex-basis: 2rem; }
+  .dm-crypto-logo span { font-size: 0.9rem; }
 }
 @media (max-width: 420px) {
   .dm-crypto-logo { min-width: 100%; }
