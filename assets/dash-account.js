@@ -97,19 +97,10 @@
      ══════════════════════════════════════════════════ */
   var ACCOUNT_GROUPS = [
     { title: "Shopping", items: [
-      ["overview", "Account overview", "home"], ["orders", "My orders", "package"],
-      ["tracking", "Order tracking", "truck"], ["history", "Order history", "clock"],
-      ["pending", "Pending orders", "clock"], ["completed", "Completed orders", "check-circle"],
-      ["cancelled", "Cancelled orders", "ban"], ["returns", "Returns & refunds", "refresh"],
-      ["wishlist", "My wishlist", "heart"]
+      ["overview", "Account overview", "home"]
     ]},
     { title: "Saved details", items: [
-      ["addresses", "Saved addresses", "map-pin"], ["payments", "Cash on Delivery (COD)", "card"],
-      ["coupons", "Coupons & rewards", "gift"], ["recently-viewed", "Recently viewed", "eye"],
       ["notifications", "Notifications", "bell"]
-    ]},
-    { title: "Help", items: [
-      ["support", "Support tickets", "help"], ["reviews", "My reviews", "star"]
     ]},
     { title: "Account", items: [
       ["profile", "Personal information", "user"], ["privacy", "Privacy settings", "shield"],
@@ -154,23 +145,11 @@
     var active = orders.filter(function (order) { return ["delivered", "cancelled", "refunded"].indexOf(orderStatus(order)) === -1; });
 
     if (id === "overview") {
-      var tickets = myTickets();
-      var creditEmail = String(profile().email).toLowerCase();
-      var storeCredit = read("dollarama-preview-balance-adjustments", []).filter(function (item) {
-        return String(item.email).toLowerCase() === creditEmail;
-      }).reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
-      return '<div class="stat-grid">' +
-          [["Orders", orders.length, "package"], ["Wishlist", D.PRODUCTS.filter(function (p) { return D.wishlistHas(p.id); }).length, "heart"], ["Store credit", D.money(storeCredit), "wallet"], ["Open tickets", tickets.filter(function (t) { return t.status === "open"; }).length, "help"], ["Coupons", D.COUPONS.length, "gift"]].map(function (stat) {
-            return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
-          }).join("") + "</div>" +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">View all ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
-        (active.length ? '<div class="panel"><div class="panel-head"><h2>On the way</h2><a class="link-arrow" href="#tracking">Tracking</a></div>' + active.slice(0, 2).map(function (order) {
-          return '<div style="margin-bottom:.7rem"><p class="small" style="display:flex;justify-content:space-between;gap:.5rem"><span><strong>' + esc(order.number) + "</strong> · " + money(orderTotal(order)) + "</span><span>" + esc(STATUS_LABEL[orderStatus(order)] || orderStatus(order)) + '</span></p><div class="progress-mini" style="margin-top:.3rem"><span style="width:' + Math.round(((orderProgress(order) + 1) / ORDER_FLOW.length) * 100) + '%"></span></div></div>';
-        }).join("") + "</div>" : "") +
-        '<div class="mini-grid" style="margin-top:.7rem">' +
-          [["Orders", "#orders", "package"], ["Wishlist", "#wishlist", "heart"], ["Addresses", "#addresses", "map-pin"], ["Support", "#support", "help"]].map(function (link) {
+      return '<div class="panel"><div class="panel-head"><h2>Account overview</h2><p>Manage your account details.</p></div>' +
+        '<div class="mini-grid" style="margin-top:.5rem">' +
+          [["Profile", "#profile", "user"], ["Notifications", "#notifications", "bell"], ["Account settings", "#settings", "settings"], ["Change password", "#security", "lock"]].map(function (link) {
             return '<a class="mini-card" href="' + link[1] + '"><h3>' + icon(link[2], 14) + " " + link[0] + "</h3><p>Manage your " + link[0].toLowerCase() + ".</p></a>";
-          }).join("") + "</div>";
+          }).join("") + "</div></div>";
     }
 
     if (["orders", "history", "pending", "completed", "cancelled"].indexOf(id) !== -1) {

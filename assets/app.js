@@ -859,13 +859,7 @@
 
   var ACCOUNT_LINKS = [
     ["My profile", "account.html"],
-    ["My orders", "account.html#orders"],
-    ["Wishlist", "shop.html?wishlist=1"],
     ["Shopping cart", "cart.html"],
-    ["Addresses", "account.html#addresses"],
-    ["Cash on Delivery (COD)", "account.html#payments"],
-    ["Coupons & rewards", "account.html#coupons"],
-    ["Recently viewed", "account.html#recently-viewed"],
     ["Notifications", "notifications.html"],
     ["Customer support", "support.html"],
     ["Account settings", "account.html#settings"],
@@ -1054,9 +1048,9 @@
     var accountColumn = signedIn
       ? '<div class="footer-col footer-account-col"><h3>My account</h3><ul>' +
           '<li><a href="account.html">My profile</a></li>' +
-          '<li><a href="account.html#orders">My orders</a></li>' +
-          '<li><a href="shop.html?wishlist=1">My wishlist</a></li>' +
-          '<li><a href="account.html#addresses">Saved addresses</a></li>' +
+          '<li><a href="cart.html">Shopping cart</a></li>' +
+          '<li><a href="notifications.html">Notifications</a></li>' +
+          '<li><a href="support.html">Customer support</a></li>' +
           '<li><a href="account.html#settings">Account settings</a></li>' +
           (role === "seller" ? '<li><a href="seller-dashboard.html">Seller dashboard</a></li>' : "") +
           (role === "admin" ? '<li><a href="admin.html">Company dashboard</a></li>' : "") +
