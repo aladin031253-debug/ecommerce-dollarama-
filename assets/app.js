@@ -1764,14 +1764,14 @@
     launcher.className = "chat-launcher live-chat-launcher";
     launcher.id = "live-chat-launcher";
     launcher.setAttribute("aria-expanded", "false");
-    launcher.innerHTML = icon("message", 15) + "<span>Live chat</span><span class=\"chat-unread\" id=\"live-chat-badge\" hidden>0</span>";
+    launcher.innerHTML = '<img src="assets/dollarama-badge.svg" alt="" width="22" height="22" style="display:block;flex:0 0 22px">' + "<span>Live chat</span><span class=\"chat-unread\" id=\"live-chat-badge\" hidden>0</span>";
 
     var panel = document.createElement("section");
     panel.className = "chat-panel live-chat-panel";
     panel.id = "live-chat-panel";
     panel.setAttribute("aria-label", "Live chat");
     panel.innerHTML =
-      '<div class="chat-head"><span class="notif-icon" style="background:#ffe000;color:#1f1f1f">' + icon("message", 14) + "</span>" +
+      '<div class="chat-head"><span class="chat-brand-mark"><img src="assets/dollarama-badge.svg" alt="DOLLARAMA $1" width="36" height="36"></span>' +
         "<div><strong>DOLLARAMA live chat</strong><span>Ask about an order, return or account</span></div>" +
         '<button type="button" id="live-chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
       '<div class="chat-log" id="live-chat-log" aria-live="polite"></div>' +
