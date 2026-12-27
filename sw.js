@@ -2,7 +2,7 @@
    Caches the static HTML/JS/CSS so the admin and seller dashboards can reopen
    and render their cached localStorage data even without a network connection.
    Supabase API calls are never intercepted. */
-const DRM_VERSION = "20261227j";
+const DRM_VERSION = "20261227k";
 const DRM_CACHE = "drm-shell-" + DRM_VERSION;
 const CORE_PAGES = [
   "./",
@@ -64,6 +64,14 @@ const CORE_ASSETS = [
   "assets/dollarama-hero.png",
   "assets/dollarama-building.png",
   "assets/dollarama-map.png",
+  "assets/crypto/kraken.svg",
+  "assets/crypto/coinbase.svg",
+  "assets/crypto/binance.svg",
+  "assets/crypto/gemini.svg",
+  "assets/crypto/cryptocom.svg",
+  "assets/crypto/bitstamp.svg",
+  "assets/crypto/okx.svg",
+  "assets/crypto/trustwallet.svg",
   "assets/maple-leaf.png",
   "assets/doordash.svg",
   "assets/instacart.svg"
