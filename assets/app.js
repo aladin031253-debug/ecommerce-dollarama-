@@ -880,8 +880,7 @@
         '<a class="skip-link" href="#main">Skip to main content</a>' +
         '<header class="site-header site-header-admin"><div class="container header-inner" style="gap:.75rem">' +
           '<a class="logo" href="admin.html" aria-label="DOLLARAMA company dashboard">' +
-            '<span class="logo-mark">' + icon("bag", 20) + "</span>" +
-            '<span class="logo-text">DOLLARA<span>MA</span></span>' +
+            '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="135" height="40">' +
           "</a>" +
           '<div style="margin-left:auto;display:flex;align-items:center;gap:.5rem">' +
             '<a class="btn btn-outline btn-sm" href="index.html">' + icon("arrow-left", 14) + " Back to store</a>" +
@@ -892,10 +891,19 @@
 
     mount.innerHTML =
       '<a class="skip-link" href="#main">Skip to main content</a>' +
-      '<header class="site-header"><div class="container header-inner">' +
+      '<header class="site-header">' +
+        '<div class="dm-utility"><div class="container dm-utility-inner">' +
+          '<span class="dm-utility-tag">Everyday value. Proudly Canadian.</span>' +
+          '<nav class="dm-utility-links" aria-label="Company">' +
+            '<a href="careers.html">Careers</a>' +
+            '<a href="sellers.html">Find a Store</a>' +
+            '<a href="our-story.html">Our Story</a>' +
+            '<a href="press.html">Investor Relations</a>' +
+          "</nav>" +
+        "</div></div>" +
+        '<div class="container header-inner">' +
         '<a class="logo" href="index.html" aria-label="DOLLARAMA home">' +
-          '<span class="logo-mark">' + icon("bag", 20) + "</span>" +
-          '<span class="logo-text">DOLLARA<span>MA</span></span>' +
+          '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="135" height="40">' +
         "</a>" +
         '<nav class="main-nav" id="main-nav" aria-label="Main">' +
           '<a href="index.html"' + (page === "home" ? ' aria-current="page"' : "") + ">Home</a>" +
@@ -1089,7 +1097,7 @@
       '<div class="container">' +
         '<div class="footer-grid">' +
           '<div class="footer-brand">' +
-            '<a class="logo" href="index.html"><span class="logo-mark">' + icon("bag", 20) + '</span><span class="logo-text">DOLLARA<span>MA</span></span></a>' +
+            '<a class="logo" href="index.html" aria-label="DOLLARAMA home"><img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="135" height="40"></a>' +
             "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace with independent stores, one cart and one checkout.</p>" +
           "</div>" +
           '<div class="footer-col"><h3>About DOLLARAMA</h3><ul>' +
@@ -1869,7 +1877,7 @@
     panel.id = "live-chat-panel";
     panel.setAttribute("aria-label", "Live chat");
     panel.innerHTML =
-      '<div class="chat-head"><span class="notif-icon" style="background:#f5d76e;color:#292929">' + icon("message", 14) + "</span>" +
+      '<div class="chat-head"><span class="notif-icon" style="background:#ffe000;color:#1f1f1f">' + icon("message", 14) + "</span>" +
         "<div><strong>DOLLARAMA live chat</strong><span>Ask about an order, return or account</span></div>" +
         '<button type="button" id="live-chat-close" aria-label="Close chat">' + icon("close", 14) + "</button></div>" +
       '<div class="chat-log" id="live-chat-log" aria-live="polite"></div>' +

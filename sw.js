@@ -2,7 +2,7 @@
    Caches the static HTML/JS/CSS so the admin and seller dashboards can reopen
    and render their cached localStorage data even without a network connection.
    Supabase API calls are never intercepted. */
-const DRM_VERSION = "20261223g";
+const DRM_VERSION = "20261227a";
 const DRM_CACHE = "drm-shell-" + DRM_VERSION;
 const CORE_PAGES = [
   "./",
@@ -59,7 +59,15 @@ const CORE_ASSETS = [
   "assets/dash-seller.js",
   "assets/dash-account.js",
   "assets/favicon.svg"
-].map(function (path) { return path + "?v=" + DRM_VERSION; });
+].map(function (path) { return path + "?v=" + DRM_VERSION; }).concat([
+  "assets/dollarama-logo.png",
+  "assets/dollarama-hero.png",
+  "assets/dollarama-building.png",
+  "assets/dollarama-map.png",
+  "assets/maple-leaf.png",
+  "assets/doordash.svg",
+  "assets/instacart.svg"
+]);
 const PRECACHE = CORE_PAGES.concat(CORE_ASSETS);
 
 self.addEventListener("install", function (event) {

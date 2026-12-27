@@ -634,7 +634,7 @@ window.COMPANY_PAGES = {
     title: "Press & media",
     intro: "Brand facts, screenshots and contact details for journalists.",
     sections: [
-      ["Brand facts", "DOLLARAMA is a multi-vendor e-commerce marketplace. Brand colours: warm yellow #F5D76E, beige #E9DCC8 and charcoal #292929. The wordmark uses a shopping-bag mark."],
+      ["Brand facts", "DOLLARAMA is a multi-vendor e-commerce marketplace. Brand colours: Dollarama green #007D47, bright yellow #FFE000 and charcoal #1F1F1F. The wordmark uses the official DOLLARAMA $1 plus logo style."],
       ["Media kit", "In a real deployment, a downloadable press kit with logos, product screenshots and founder photos would be available here."],
       ["Press contact", "For interviews or quotes, contact press@dollarama.example. We answer within two business days."]
     ]
