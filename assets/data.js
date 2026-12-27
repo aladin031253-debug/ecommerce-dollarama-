@@ -802,6 +802,150 @@ window.TESTIMONIALS = [
     store: "NovaTech Electronics", storeSlug: "novatech-electronics",
     description: "Crystal UHD smart TV with streaming apps and vivid picture quality.",
     colors: ["Black"], sizes: ["55 inch"]
+  },
+  {
+    id: 280, name: "Kids Cotton T-Shirt Pack (3-Pack)", brand: "PlayNest Kids",
+    price: 2499, compareAt: 3299, rating: 4.6, reviews: 54, stock: 120,
+    emoji: "👕", hue: 190, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Soft cotton tees for kids in assorted colors. Comfortable everyday wear.",
+    colors: ["Assorted","Blue","Pink"], sizes: ["2-3Y","4-5Y","6-7Y","8-9Y"]
+  },
+  {
+    id: 281, name: "Kids Denim Jeans", brand: "PlayNest Kids",
+    price: 2999, compareAt: 3999, rating: 4.5, reviews: 33, stock: 80,
+    emoji: "👖", hue: 210, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Durable denim jeans for kids with comfy stretch waist.",
+    colors: ["Blue","Dark Blue"], sizes: ["2-3Y","4-5Y","6-7Y","8-9Y","10-11Y"]
+  },
+  {
+    id: 282, name: "Kids Hoodie", brand: "PlayNest Kids",
+    price: 3499, compareAt: 4499, rating: 4.7, reviews: 41, stock: 90,
+    emoji: "🧥", hue: 120, category: "Kids Clothing", categorySlug: "kids-clothing",
+    store: "PlayNest Toys", storeSlug: "playnest-toys",
+    description: "Cozy fleece hoodie for kids, perfect for school and play.",
+    colors: ["Green","Black","Pink"], sizes: ["4-5Y","6-7Y","8-9Y","10-11Y"]
+  },
+  {
+    id: 290, name: "Men's Performance Sports Shorts", brand: "Luna Active",
+    price: 3499, compareAt: 4499, rating: 4.6, reviews: 69, stock: 100,
+    emoji: "🩳", hue: 200, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Lightweight breathable shorts for training and running.",
+    colors: ["Black","Navy","Gray"], sizes: ["S","M","L","XL"]
+  },
+  {
+    id: 291, name: "Women's Sports Bra", brand: "Luna Active",
+    price: 2999, compareAt: 3999, rating: 4.7, reviews: 95, stock: 110,
+    emoji: "🏃", hue: 330, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Supportive sports bra for workouts and active wear.",
+    colors: ["Black","Pink","Purple"], sizes: ["XS","S","M","L","XL"]
+  },
+  {
+    id: 292, name: "Unisex Track Suit Set", brand: "Luna Active",
+    price: 7999, compareAt: 9999, rating: 4.5, reviews: 47, stock: 60,
+    emoji: "🏋️", hue: 10, category: "Sportswear", categorySlug: "sportswear",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Matching jacket and pants set for training or casual wear.",
+    colors: ["Black","Navy","Red"], sizes: ["S","M","L","XL"]
+  },
+  {
+    id: 300, name: "Women's Leather Handbag", brand: "Maison Aria",
+    price: 14999, compareAt: 18999, rating: 4.6, reviews: 58, stock: 35,
+    emoji: "👜", hue: 25, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Elegant leather handbag with roomy interior and premium finish.",
+    colors: ["Brown","Black","Tan"], sizes: []
+  },
+  {
+    id: 301, name: "Men's Crossbody Bag", brand: "Urban Thread",
+    price: 6999, compareAt: 8999, rating: 4.5, reviews: 44, stock: 50,
+    emoji: "🎒", hue: 210, category: "Bags", categorySlug: "bags",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Compact crossbody bag for essentials with adjustable strap.",
+    colors: ["Black","Gray"], sizes: []
+  },
+  {
+    id: 302, name: "Travel Duffel Bag", brand: "TrailForge",
+    price: 9999, compareAt: 12999, rating: 4.7, reviews: 36, stock: 40,
+    emoji: "🧳", hue: 120, category: "Bags", categorySlug: "bags",
+    store: "TrailForge Outdoors", storeSlug: "trailforge-outdoors",
+    description: "Spacious duffel bag for gym, travel, and weekend trips.",
+    colors: ["Olive","Black","Navy"], sizes: []
+  },
+  {
+    id: 310, name: "Apple Watch SE", brand: "Apple",
+    price: 29999, compareAt: 34999, rating: 4.7, reviews: 140, stock: 30,
+    emoji: "⌚", hue: 210, category: "Watches", categorySlug: "watches",
+    store: "NovaTech Electronics", storeSlug: "novatech-electronics",
+    description: "Smartwatch with fitness tracking, notifications, and heart rate monitor.",
+    colors: ["Midnight","Starlight"], sizes: ["40mm","44mm"]
+  },
+  {
+    id: 311, name: "Casio G-Shock Digital Watch", brand: "Casio",
+    price: 12999, compareAt: 14999, rating: 4.8, reviews: 88, stock: 45,
+    emoji: "⌚", hue: 0, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Rugged digital watch with shock resistance and water resistance.",
+    colors: ["Black","Green"], sizes: []
+  },
+  {
+    id: 312, name: "Women's Elegant Bracelet Watch", brand: "Atelier 21",
+    price: 15999, compareAt: 19999, rating: 4.5, reviews: 27, stock: 25,
+    emoji: "⌚", hue: 45, category: "Watches", categorySlug: "watches",
+    store: "Urban Thread Co.", storeSlug: "urban-thread-co",
+    description: "Slim bracelet watch with refined design for everyday elegance.",
+    colors: ["Gold","Silver","Rose Gold"], sizes: []
+  },
+  {
+    id: 320, name: "Dior Sauvage Eau de Toilette", brand: "Dior",
+    price: 12999, compareAt: 14999, rating: 4.8, reviews: 165, stock: 40,
+    emoji: "🌸", hue: 220, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Fresh and bold men's fragrance with long-lasting scent.",
+    colors: [], sizes: ["60 ml","100 ml"]
+  },
+  {
+    id: 321, name: "Chanel Coco Mademoiselle", brand: "Chanel",
+    price: 16999, compareAt: 18999, rating: 4.9, reviews: 142, stock: 30,
+    emoji: "🌸", hue: 330, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Elegant women's fragrance with fresh citrus and floral notes.",
+    colors: [], sizes: ["50 ml","100 ml"]
+  },
+  {
+    id: 322, name: "Versace Eros Pour Homme", brand: "Versace",
+    price: 10999, compareAt: 12999, rating: 4.7, reviews: 74, stock: 45,
+    emoji: "🌸", hue: 200, category: "Fragrances", categorySlug: "fragrances",
+    store: "GlowLab Beauty", storeSlug: "glowlab-beauty",
+    description: "Fresh aromatic fragrance for men with a confident finish.",
+    colors: [], sizes: ["50 ml","100 ml"]
+  },
+  {
+    id: 330, name: "Modern 3-Seater Sofa", brand: "Hearth & Home",
+    price: 149999, compareAt: 179999, rating: 4.6, reviews: 22, stock: 8,
+    emoji: "🛋️", hue: 30, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Comfortable modern sofa with durable fabric and solid frame.",
+    colors: ["Gray","Beige","Blue"], sizes: []
+  },
+  {
+    id: 331, name: "Wooden Coffee Table", brand: "Hearth & Home",
+    price: 29999, compareAt: 34999, rating: 4.5, reviews: 31, stock: 20,
+    emoji: "🪑", hue: 25, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Solid wood coffee table with clean modern design.",
+    colors: ["Oak","Walnut"], sizes: []
+  },
+  {
+    id: 332, name: "Ergonomic Office Chair", brand: "Hearth & Home",
+    price: 39999, compareAt: 49999, rating: 4.7, reviews: 64, stock: 25,
+    emoji: "🪑", hue: 210, category: "Furniture", categorySlug: "furniture",
+    store: "Hearth & Home", storeSlug: "hearth-and-home",
+    description: "Adjustable ergonomic chair with lumbar support for home office.",
+    colors: ["Black","Gray"], sizes: []
   }
 ];
 
