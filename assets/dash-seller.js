@@ -501,7 +501,7 @@
     if (id === "overview") {
       var stats = earnings();
       var orders = sellerOrders();
-      var low = catalog().filter(function (product) { return product.stock <= 10; });
+      var low = catalog().filter(function (product) { return product.stock > 0 && product.stock <= 10; });
       return '<div class="stat-grid">' +
         [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
@@ -509,7 +509,7 @@
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
-            (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge ' + (product.stock === 0 ? "badge-yellow" : "badge-yellow") + '">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
+            (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge badge-yellow">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
           '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
             '<a class="mini-card mini-card-deposit" href="#earnings" data-seller-deposit><h3>' + icon("wallet", 14) + ' Deposit funds</h3><p>Add money to your wallet for stock and fees.</p></a>' +
             '<a class="mini-card" href="#source"><h3>' + icon("box", 14) + ' Buy inventory</h3><p>Stock your store with wallet funds.</p></a>' +
@@ -551,7 +551,7 @@
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
         items.map(function (product) {
           return "<tr><td><div style=\"display:flex;align-items:center;gap:.5rem\">" + sellerArt(product) + '<span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.category || "General") + "</span></span></div></td>" +
-            "<td>" + money(product.price) + "</td><td>" + product.stock + "</td><td>" + unitsSoldFor(product.id) + "</td><td>" + badge(product.stock > 0 ? "active" : "out of stock", product.stock > 0 ? "badge-green" : "badge-yellow") + "</td>" +
+            "<td>" + money(product.price) + "</td><td>" + (product.stock > 0 ? product.stock : "On demand") + "</td><td>" + unitsSoldFor(product.id) + "</td><td>" + badge(product.stock > 0 ? "active" : "on demand", "badge-green") + "</td>" +
             '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-product="' + product.id + '">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-remove-product="' + product.id + '">Remove</button></div></td></tr>';
         }).join("") + "</tbody></table></div></div>" +
         notice("Keep titles, photos, stock and prices accurate. Listings may be reviewed by moderation.", "");
@@ -611,7 +611,7 @@
       return '<div class="panel"><div class="panel-head"><h2>Stock control</h2><p>Restock products in one click.</p></div>' +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Stock</th><th>Value</th><th>Action</th></tr></thead><tbody>' +
         sorted.map(function (product) {
-          return "<tr><td><span class=\"cell-main\">" + esc(product.name) + "</span></td><td>" + badge(String(product.stock), product.stock === 0 ? "badge-yellow" : product.stock <= 10 ? "badge-yellow" : "badge-green") + "</td><td>" + money(product.stock * product.price) + "</td>" +
+          return "<tr><td><span class=\"cell-main\">" + esc(product.name) + "</span></td><td>" + (product.stock > 0 ? badge(String(product.stock), product.stock <= 10 ? "badge-yellow" : "badge-green") : badge("On demand", "badge-green")) + "</td><td>" + money(product.stock * product.price) + "</td>" +
             '<td><button type="button" class="btn btn-outline btn-sm" data-restock="' + product.id + '">+10 stock</button></td></tr>';
         }).join("") + "</tbody></table></div></div>";
     }

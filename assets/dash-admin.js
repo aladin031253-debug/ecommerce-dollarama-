@@ -930,7 +930,7 @@
             (sellers.length ? sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") : '<option value="">No registered sellers</option>') +
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-item">Item</label><select class="select" id="assign-item"' + (!items.length ? " disabled" : "") + ">" +
-            (items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "out of stock") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>') +
+            (items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "on demand") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>') +
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-qty">Quantity</label><input class="input" id="assign-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>' +
           '<div class="field"><label class="label" for="assign-customer">Customer name <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer" maxlength="80" placeholder="Marketplace order"></div>' +
@@ -1638,8 +1638,7 @@
       if (!seller) return toast("Select a registered seller.");
       if (!product) return toast("Select an item from this seller's inventory.");
       var maxStock = Math.max(0, Number(product.stock) || 0);
-      if (maxStock <= 0) return toast("This item is out of stock. The seller needs to restock it first.");
-      if (qty > maxStock) {
+      if (maxStock > 0 && qty > maxStock) {
         qty = maxStock;
         if (assignQty) assignQty.value = String(maxStock);
         toast("Quantity limited to seller stock (" + maxStock + ").");
