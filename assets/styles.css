@@ -1267,9 +1267,20 @@ body { background: #fafafa; color: var(--charcoal); }
   text-decoration: none;
 }
 .dm-utility-links a:hover { color: var(--yellow); text-decoration: underline; }
-.site-header .header-inner { min-height: 70px; padding: 0.55rem 0; gap: 0.7rem; }
+.site-header .header-inner { min-height: 82px; padding: 0.6rem 0; gap: 0.75rem; }
 .site-header .logo { padding: 0; border-radius: 0; }
 .site-header .logo img { display: block; width: auto; height: 40px; }
+.header-login {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-left: auto; min-height: 42px; padding: 0.55rem 1.3rem;
+  background: var(--yellow); border: 1px solid var(--yellow); border-radius: 4px;
+  color: var(--charcoal); font-family: var(--font-display); font-size: 0.95rem;
+  font-weight: 700; letter-spacing: 0.05em; line-height: 1; text-transform: uppercase;
+  white-space: nowrap; text-decoration: none; box-shadow: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.header-login:hover { background: #fff; border-color: #fff; color: var(--green-dark); text-decoration: none; }
+.header-login:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .site-header .main-nav { gap: 0.05rem; }
 .site-header .main-nav > a,
 .site-header .main-nav .nav-btn {
@@ -1312,7 +1323,7 @@ body { background: #fafafa; color: var(--charcoal); }
 }
 .site-header .header-search input::placeholder { color: #78817c; }
 .site-header .header-search input:focus { border-color: var(--yellow); box-shadow: 0 0 0 2px rgba(255, 224, 0, 0.45); }
-.site-header .header-actions { color: #fff; }
+.site-header .header-actions { color: #fff; margin-left: auto; }
 .site-header .header-actions .icon-btn { color: #fff; border-radius: 4px; }
 .site-header .header-actions .icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
 .site-header .header-actions .icon-badge { background: var(--yellow); color: var(--charcoal); }
@@ -1446,24 +1457,14 @@ body { background: #fafafa; color: var(--charcoal); }
 /* Homepage: Dollarama-inspired hero */
 body[data-page="home"] { background: #fff; }
 .dm-hero {
-  padding: 2.8rem 0 0;
+  padding: 1.9rem 0 0;
   text-align: center;
-  background: linear-gradient(to bottom, #fff 0%, #fff 57%, #f1f1f1 57%, #f1f1f1 100%);
+  background: #fff;
 }
 .dm-hero-copy { width: min(930px, calc(100% - 2rem)); margin: 0 auto; }
-.dm-hero h1 {
-  margin: 0;
-  color: var(--green);
-  font-family: var(--font-display);
-  font-size: clamp(2.3rem, 5.2vw, 4.4rem);
-  font-weight: 400;
-  letter-spacing: 0.015em;
-  line-height: 1.02;
-  text-transform: uppercase;
-}
 .dm-hero-sub {
   max-width: 44rem;
-  margin: 1rem auto 0;
+  margin: 0 auto;
   color: #303633;
   font-size: clamp(0.95rem, 1.5vw, 1.18rem);
   line-height: 1.5;
@@ -1473,7 +1474,7 @@ body[data-page="home"] { background: #fff; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.9rem;
-  margin-top: 1.7rem;
+  margin-top: 1.35rem;
 }
 .dm-partner {
   display: inline-flex;
@@ -1491,35 +1492,7 @@ body[data-page="home"] { background: #fff; }
 .dm-partner:hover { border-color: var(--green); box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.45); transform: translateY(-1px); }
 .dm-partner img { display: block; height: 1.6rem; width: auto; max-width: 100%; }
 .dm-partner.dm-instacart img { height: 1.95rem; }
-.dm-hero-shop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem 0.75rem;
-  margin-top: 1.15rem;
-}
-.dm-hero-shop [hidden] { display: none !important; }
-.dm-hero-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.2rem;
-  padding: 0.35rem 0.95rem;
-  color: var(--green-dark);
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  text-decoration: none;
-}
-.dm-hero-link:hover { border-color: var(--green); background: #eef7f2; color: var(--green-dark); text-decoration: none; }
-.dm-hero-link-main { background: var(--green); border-color: var(--green); color: #fff; }
-.dm-hero-link-main:hover { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
-.dm-hero-photo { width: min(1030px, calc(100% - 2rem)); margin: 2.1rem auto 0; }
+.dm-hero-photo { width: min(1030px, calc(100% - 2rem)); margin: 1.8rem auto 0; }
 .dm-hero-photo img { display: block; width: 100%; height: auto; aspect-ratio: 1230 / 420; object-fit: cover; }
 .dm-proud { background: #f1f1f1; padding: 1.8rem 1rem 2.7rem; text-align: center; }
 .dm-proud h2 {
@@ -1533,7 +1506,7 @@ body[data-page="home"] { background: #fff; }
 }
 .dm-proud p {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
@@ -1541,7 +1514,8 @@ body[data-page="home"] { background: #fff; }
   color: #2d322f;
   font-size: clamp(0.98rem, 1.5vw, 1.2rem);
 }
-.dm-proud .maple-leaf { display: block; width: auto; height: clamp(1.3rem, 2.2vw, 1.8rem); }
+.dm-proud p span { min-width: 0; }
+.dm-proud .maple-leaf { display: block; flex: 0 0 auto; width: auto; height: clamp(1.3rem, 2.2vw, 1.8rem); }
 .dm-trust { margin-top: 1.5rem; }
 .dm-trust .trust { margin-top: 0; }
 body[data-page="home"] .section { padding-top: 3rem; }
@@ -1698,25 +1672,25 @@ body[data-page="home"] .admin-shortcut {
   }
 }
 @media (max-width: 760px) {
-  .site-header .header-inner { padding: 0.45rem 0 0.55rem; }
-  .site-header .logo img { height: 32px; }
-  .site-header .header-search { order: 5; flex: 1 0 100%; max-width: none; margin-left: 0; }
-  .site-header .header-search input { min-height: 2.5rem; }
-  .site-header .header-actions { margin-left: auto; }
-  .site-header .header-actions .icon-btn { width: 2.15rem; height: 2.15rem; }
-  .dm-hero { padding-top: 1.8rem; background: linear-gradient(to bottom, #fff 0%, #fff 58%, #f1f1f1 58%, #f1f1f1 100%); }
-  .dm-hero h1 { font-size: clamp(1.9rem, 8.5vw, 2.7rem); }
-  .dm-utility-inner { justify-content: flex-start; overflow-x: auto; min-height: 28px; scrollbar-width: none; }
-  .dm-utility-inner::-webkit-scrollbar { display: none; }
-  .dm-utility-tag { display: none; }
-  .dm-utility-links { gap: 0.1rem 0.9rem; }
-  .dm-utility-links a { font-size: 0.68rem; }
-  .dm-hero-actions { gap: 0.6rem; margin-top: 1.25rem; }
-  .dm-partner { flex: 1 1 10rem; width: auto; min-height: 3.5rem; padding: 0.55rem 0.8rem; }
-  .dm-partner img { height: 1.35rem; }
-  .dm-partner.dm-instacart img { height: 1.65rem; }
-  .dm-hero-photo { margin-top: 1.4rem; width: calc(100% - 1.5rem); }
+  .site-header .header-inner { min-height: 82px; padding: 0.5rem 0; gap: 0.5rem; }
+  .site-header .logo img { height: 40px; }
+  .site-header .header-actions { margin-left: auto; gap: 0.05rem; }
+  .site-header .header-actions .icon-btn { width: 2.2rem; height: 2.2rem; }
+  .site-header .header-actions .admin-link { display: none; }
+  .header-login { min-height: 40px; padding: 0.5rem 1.15rem; font-size: 0.9rem; }
+  .dm-hero { padding-top: 1.4rem; }
+  .dm-hero-copy { width: calc(100% - 4rem); }
+  .dm-hero-sub { font-size: 1.05rem; }
+  .dm-hero-actions { gap: 0.7rem; margin-top: 1.2rem; }
+  .dm-partner { flex: 1 1 10rem; width: auto; min-height: 4.4rem; padding: 0.65rem 0.8rem; }
+  .dm-partner img { height: 1.6rem; }
+  .dm-partner.dm-instacart img { height: 1.95rem; }
+  .dm-hero-photo { margin-top: 1.4rem; width: 100%; }
+  .dm-hero-photo img { aspect-ratio: 390 / 178; }
   .dm-proud { padding: 1.4rem 1rem 2rem; }
+  .dm-proud h2 { font-size: clamp(2rem, 7.5vw, 2.4rem); }
+  .dm-proud p { gap: 0.55rem; }
+  .dm-proud .maple-leaf { height: 2.9rem; }
   .dm-trust { margin-top: 1rem; }
   .dm-work { padding: 2.2rem 0 1.8rem; }
   .dm-work-sub { padding: 0 0.5rem; }
@@ -1725,9 +1699,22 @@ body[data-page="home"] .admin-shortcut {
   .site-footer { border-top-width: 3px; }
 }
 @media (max-width: 460px) {
-  .site-header .logo img { height: 28px; }
   .dm-hero-actions { flex-direction: column; }
   .dm-partner { flex: 0 0 auto; width: 100%; }
+}
+@media (max-width: 380px) {
+  .site-header .header-inner { min-height: 74px; padding: 0.4rem 0; gap: 0.4rem; }
+  .site-header .logo img, .site-header-admin .logo img { height: 34px; }
+  .site-header .header-actions .icon-btn { width: 2rem; height: 2rem; }
+  .header-login { min-height: 36px; padding: 0.45rem 0.9rem; font-size: 0.82rem; }
+  .dm-proud .maple-leaf { height: 2.3rem; }
+}
+@media (max-width: 360px) {
+  .site-header .header-inner { min-height: 68px; gap: 0.3rem; }
+  .site-header .logo img { height: 30px; }
+  .site-header .header-actions { gap: 0; }
+  .site-header .header-actions .icon-btn { width: 1.9rem; height: 1.9rem; }
+  .header-login { min-height: 34px; padding: 0.4rem 0.8rem; font-size: 0.78rem; }
 }
 
 /* Auth side contrast on the green panel */

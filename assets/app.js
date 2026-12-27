@@ -881,7 +881,7 @@
         '<a class="skip-link" href="#main">Skip to main content</a>' +
         '<header class="site-header site-header-admin"><div class="container header-inner" style="gap:.75rem">' +
           '<a class="logo" href="admin.html" aria-label="DOLLARAMA company dashboard">' +
-            '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="135" height="40">' +
+            '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="191" height="40">' +
           "</a>" +
           '<div style="margin-left:auto;display:flex;align-items:center;gap:.5rem">' +
             '<a class="btn btn-outline btn-sm" href="index.html">' + icon("arrow-left", 14) + " Back to store</a>" +
@@ -890,67 +890,33 @@
       return;
     }
 
+    // Minimal storefront header (matches the Dollarama mobile layout):
+    // official logo on the left, Login button on the right for guests, and
+    // account/cart icons for signed-in shoppers. No search bar, no hamburger
+    // menu and no secondary navigation.
     mount.innerHTML =
       '<a class="skip-link" href="#main">Skip to main content</a>' +
       '<header class="site-header">' +
-        '<div class="dm-utility"><div class="container dm-utility-inner">' +
-          '<span class="dm-utility-tag">Everyday value. Proudly Canadian.</span>' +
-          '<nav class="dm-utility-links" aria-label="Company">' +
-            '<a href="careers.html">Careers</a>' +
-            '<a href="sellers.html">Find a Store</a>' +
-            '<a href="our-story.html">Our Story</a>' +
-            '<a href="press.html">Investor Relations</a>' +
-          "</nav>" +
-        "</div></div>" +
         '<div class="container header-inner">' +
         '<a class="logo" href="index.html" aria-label="DOLLARAMA home">' +
-          '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="135" height="40">' +
+          '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="191" height="40">' +
         "</a>" +
-        '<nav class="main-nav" id="main-nav" aria-label="Main">' +
-          '<a href="index.html"' + (page === "home" ? ' aria-current="page"' : "") + ">Home</a>" +
-          '<a href="shop.html"' + (page === "shop" ? ' aria-current="page"' : "") + ">Shop</a>" +
-          '<details class="menu-pop mega-pop"><summary class="nav-btn">Categories ' + icon("chevron-down", 12) + "</summary>" +
-            '<div class="menu-panel mega-panel"><div class="mega-grid">' +
-              CATEGORIES.map(function (category) {
-                return '<div class="mega-col"><a class="mega-head" href="shop.html?cat=' + category.slug + '"><span aria-hidden="true">' + category.emoji + "</span>" + escapeHtml(category.name) + "</a><ul>" +
-                  category.children.slice(0, 4).map(function (child) {
-                    return '<li><a href="shop.html?q=' + encodeURIComponent(child) + '">' + escapeHtml(child) + "</a></li>";
-                  }).join("") + "</ul></div>";
-              }).join("") +
-            '</div><a class="mega-all" href="categories.html">Browse all categories ' + icon("arrow", 12) + "</a></div></details>" +
-          '<a href="shop.html?sort=discount">Deals</a>' +
-          '<a href="sellers.html">Sellers</a>' +
-          (role === "admin" ? '<a class="nav-admin" href="admin.html">Company</a>' : "") +
-          (role === "seller" || role === "admin" ? '<a class="nav-sell" href="seller-dashboard.html">Seller dashboard</a>' : role === "customer" ? '<a class="nav-sell" href="seller-apply.html">Become a seller</a>' : "") +
-        "</nav>" +
-        '<form class="header-search" id="header-search" action="shop.html" role="search">' +
-          icon("search", 15) +
-          '<label class="sr-only" for="header-q">Search products</label>' +
-          '<input id="header-q" name="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" placeholder="Search products, stores..." autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest">' +
-          '<div class="search-suggest" id="search-suggest" hidden></div>' +
-        "</form>" +
         (signedIn ? '<div class="header-actions">' +
           (role === "admin" ? '<a class="btn btn-primary btn-sm admin-link" href="admin.html">' + icon("shield", 13) + " Company</a>" : "") +
           '<details class="menu-pop account-pop"><summary class="icon-btn" aria-label="Account menu">' + icon("user") + "</summary>" +
             '<div class="menu-panel account-panel">' +
               '<div class="menu-user">' +
-                (user
-                  ? '<p class="menu-name">Hi, ' + escapeHtml(String(user.name).split(" ")[0]) + '</p><p class="menu-email">' + escapeHtml(user.email) + "</p>"
-                  : '<p class="menu-name">Welcome to DOLLARAMA</p><p class="menu-email">Sign in to see your account</p>') +
+                '<p class="menu-name">Hi, ' + escapeHtml(String(user.name).split(" ")[0]) + '</p><p class="menu-email">' + escapeHtml(user.email) + "</p>" +
               "</div>" +
-              (user
-                ? ""
-                : '<a class="btn btn-dark btn-sm btn-block" href="login.html">Sign in</a><a class="btn btn-outline btn-sm btn-block" style="margin-top:.35rem" href="register.html">Create account</a>') +
               '<ul class="menu-links">' + ((role === "admin" ? [["Company dashboard", "admin.html"], ["Seller dashboard", "seller-dashboard.html"]] : role === "seller" ? [["Seller dashboard", "seller-dashboard.html"]] : []).concat(ACCOUNT_LINKS)).map(function (link) {
                 return '<li><a href="' + link[1] + '">' + escapeHtml(link[0]) + "</a></li>";
               }).join("") + "</ul>" +
-              (user ? '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" : "") +
+              '<button type="button" class="menu-signout" data-signout>' + icon("logout", 13) + " Sign out</button>" +
             "</div></details>" +
           '<a class="icon-btn" href="shop.html?wishlist=1" aria-label="Wishlist">' + icon("heart") + '<span class="icon-badge" data-wish-badge hidden>0</span></a>' +
           '<a class="icon-btn" href="notifications.html" aria-label="Notifications">' + icon("bell") + '<span class="icon-badge" data-notif-badge hidden>0</span></a>' +
           '<a class="icon-btn" href="cart.html" aria-label="Shopping cart">' + icon("bag") + '<span class="icon-badge" data-cart-badge hidden>0</span></a>' +
-          '<button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">' + icon("menu") + "</button>" +
-        "</div>" : "") +
+        "</div>" : '<a class="header-login" href="login.html">Login</a>') +
       "</div></header>" +
       (signedIn ? '<nav class="mobile-tabbar" aria-label="Quick navigation">' +
         '<a href="index.html"' + (page === "home" ? ' class="is-active" aria-current="page"' : "") + ">" + icon("home", 19) + "<span>Home</span></a>" +
@@ -961,14 +927,6 @@
       "</nav>" : "");
 
     document.body.classList.toggle("has-tabbar", signedIn && page !== "admin");
-    var toggle = $("#menu-toggle");
-    var nav = $("#main-nav");
-    if (toggle && nav) {
-      toggle.addEventListener("click", function () {
-        var open = nav.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", String(open));
-      });
-    }
     var header = mount.querySelector(".site-header");
     var accountPop = mount.querySelector(".account-pop");
     if (header && accountPop) {
@@ -1098,7 +1056,7 @@
       '<div class="container">' +
         '<div class="footer-grid">' +
           '<div class="footer-brand">' +
-            '<a class="logo" href="index.html" aria-label="DOLLARAMA home"><img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="135" height="40"></a>' +
+            '<a class="logo" href="index.html" aria-label="DOLLARAMA home"><img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="191" height="40"></a>' +
             "<p>Everyday finds, extraordinary prices. A multi-vendor marketplace with independent stores, one cart and one checkout.</p>" +
           "</div>" +
           '<div class="footer-col"><h3>About DOLLARAMA</h3><ul>' +
