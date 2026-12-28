@@ -1279,7 +1279,7 @@
               '<label class="sr-only" for="seller-message-input">Reply</label>' +
               '<textarea id="seller-message-input" class="input" rows="2" placeholder="Reply to ' + esc(activeThread.name) + '… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
               '<div style="display:flex;gap:.35rem;align-items:center">' +
-                '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image">Photo</label>' +
+                '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .65rem;line-height:1;display:inline-flex;align-items:center" title="Attach image" aria-label="Attach image">' + icon("paperclip", 16) + '</label>' +
                 '<input id="seller-message-attachment" type="file" accept="image/*" style="display:none">' +
                 '<button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + " Send</button>" +
               "</div>" +

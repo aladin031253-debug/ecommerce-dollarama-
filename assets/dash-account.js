@@ -867,34 +867,44 @@
       var thread = messageList(activeStore);
       var isNarrow = false;
       try { isNarrow = window.matchMedia("(max-width: 760px)").matches; } catch (e) {}
+      var storeBackHref = "shop.html?q=" + encodeURIComponent(activeStore.name || "");
+      var fromSellerLink = !!requested;
       mount.innerHTML =
-        '<div class="doc-hero"><p class="eyebrow">Talk to a seller</p><h1 class="display">Messages</h1><p>Ask a seller about a product, delivery or an order. Your message goes to that seller\'s dashboard.</p></div>' +
+        '<div class="doc-hero"><p class="eyebrow">Talk to a seller</p><h1 class="display">Messages</h1><p>See who you messaged and which seller replied.</p></div>' +
         '<div class="admin-chat-layout customer-message-layout' + (mobileShowThread && isNarrow ? " mobile-show-thread" : "") + '">' +
           '<div class="thread-list" aria-label="Stores">' + stores.slice(0, 30).map(function (store) {
-            var last = messageList(store).slice(-1)[0];
+            var msgs = messageList(store);
+            var last = msgs.slice(-1)[0];
             var snippet = last ? String(last.body || (last.image ? "Photo" : "")).replace(/\s+/g, " ").trim().slice(0, 48) : "Start a conversation";
+            var hasReply = msgs.some(function (m) { return m && m.role === "seller"; });
+            var lastFromSeller = !!(last && last.role === "seller");
             return '<button type="button" class="thread-item' + (store.key === activeKey ? " active" : "") + '" data-thread="' + esc(store.key) + '">' +
-              '<span class="seller-avatar" style="--hue:' + (store.hue || 45) + ';width:2rem;height:2rem;font-size:.9rem;flex:0 0 2rem">' + esc(String(store.emoji || "S").slice(0, 2)) + '</span>' +
-              '<span style="min-width:0"><strong>' + esc(store.name) + '</strong><span>' + esc(snippet) + "</span></span></button>";
+              '<span class="seller-avatar" style="--hue:' + (store.hue || 45) + ';width:2.2rem;height:2.2rem;font-size:.9rem;flex:0 0 2.2rem">' + esc(String(store.emoji || "S").slice(0, 2)) + '</span>' +
+              '<span style="min-width:0;flex:1"><strong style="font-size:.82rem">' + esc(store.name) + '</strong><span>' + esc((lastFromSeller ? "Seller: " : (last ? "You: " : "")) + snippet) + "</span></span>" +
+              (hasReply ? '<span class="badge badge-green" style="margin-left:auto">Replied</span>' : '') +
+              '</button>';
           }).join("") + "</div>" +
-          '<div class="chat-window">' +
-            '<div class="chat-head" style="border-radius:1rem 1rem 0 0;gap:.5rem">' +
-              '<button type="button" class="btn btn-ghost btn-sm admin-chat-back" id="msg-back" aria-label="Back to stores">? Back</button>' +
-              '<span class="seller-avatar" style="--hue:' + (activeStore.hue || 45) + ';width:1.8rem;height:1.8rem;font-size:.8rem;flex:0 0 1.8rem">' + esc(String(activeStore.emoji || "S").slice(0, 2)) + '</span>' +
-              '<div style="min-width:0;flex:1"><strong>' + esc(activeStore.name) + '</strong><span>' + (activeStore.sellerEmail ? "Seller receives this in their dashboard" : "Independent seller") + '</span></div>' +
+          '<div class="chat-window customer-chat-window">' +
+            '<div class="chat-head customer-chat-head" style="border-radius:1rem 1rem 0 0;gap:.65rem;align-items:center">' +
+              '<button type="button" class="btn btn-ghost btn-sm admin-chat-back customer-chat-back" id="msg-back" aria-label="Back" style="padding:.35rem .55rem;font-weight:700">' + icon("arrow-left", 16) + ' <span>Back</span></button>' +
+              '<span class="seller-avatar" style="--hue:' + (activeStore.hue || 45) + ';width:2.2rem;height:2.2rem;font-size:.9rem;flex:0 0 2.2rem">' + esc(String(activeStore.emoji || "S").slice(0, 2)) + '</span>' +
+              '<div style="min-width:0;flex:1">' +
+                '<strong style="display:block;font-size:1rem;line-height:1.2;font-weight:800;color:#fff">' + esc(activeStore.name) + '</strong>' +
+                '<span style="display:block;font-size:.72rem;opacity:.92;margin-top:.12rem">We typically reply in minutes</span>' +
+              '</div>' +
             "</div>" +
             '<div class="chat-log" id="message-log">' + (thread.length ? thread.map(function (message) {
-              var mine = message.role === "customer" || String(message.thread || "") === who.thread && message.role !== "seller";
+              var mine = !(message && message.role === "seller");
               var whoLabel = mine ? "You" : (activeStore.name || "Seller");
               var body = esc(message.body || "");
-              var image = message.image ? '<div style="margin-top:.35rem"><img src="' + esc(message.image) + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></div>' : "";
+              var image = message.image ? '<div style="margin-top:.35rem"><a href="' + esc(message.image) + '" target="_blank" rel="noopener"><img src="' + esc(message.image) + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></a></div>' : "";
               return '<div class="chat-msg ' + (mine ? "me" : "") + '"><div style="font-size:.62rem;opacity:.72;margin-bottom:.15rem">' + esc(whoLabel) + '</div>' + body + image + '<div style="font-size:.6rem;opacity:.72;margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
             }).join("") : '<div class="empty-mini" style="margin:auto">No messages with this store yet. Ask about a product, price, or delivery below.</div>') + "</div>" +
             '<form class="chat-form" id="message-form" style="flex-wrap:wrap;align-items:flex-end">' +
               '<label class="sr-only" for="message-input">Message</label>' +
               '<textarea id="message-input" class="input" rows="2" placeholder="Write a message to ' + esc(activeStore.name) + '..." style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
               '<div style="display:flex;gap:.35rem;align-items:center">' +
-                '<label class="btn btn-outline btn-sm" for="message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image">Photo</label>' +
+                '<label class="btn btn-outline btn-sm" for="message-attachment" style="cursor:pointer;margin:0;padding:.45rem .65rem;line-height:1;display:inline-flex;align-items:center;gap:.35rem" title="Attach image" aria-label="Attach image">' + icon("paperclip", 16) + '<span class="sr-only">Attach image</span></label>' +
                 '<input id="message-attachment" type="file" accept="image/*" style="display:none">' +
                 '<button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send</button>' +
               '</div>' +
@@ -904,8 +914,16 @@
         '</div>';
 
       var backBtn = $("#msg-back");
-      if (backBtn) backBtn.addEventListener("click", function () { mobileShowThread = false; render(); });
-      $$("[data-thread]").forEach(function (button) {
+      if (backBtn) backBtn.addEventListener("click", function () {
+        // Take the user back to the store they came from / are messaging.
+        if (activeStore && activeStore.name) {
+          window.location.href = "shop.html?q=" + encodeURIComponent(activeStore.name);
+          return;
+        }
+        mobileShowThread = false;
+        render();
+      });
+      $("[data-thread]").forEach(function (button) {
         button.addEventListener("click", function () {
           activeKey = button.getAttribute("data-thread") || activeKey;
           mobileShowThread = true;

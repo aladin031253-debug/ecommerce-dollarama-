@@ -1886,6 +1886,15 @@ body[data-page="home"] .admin-shortcut {
   .customer-message-layout .chat-log{min-height:38vh}
   .customer-message-layout .chat-form textarea{min-height:2.8rem}
 }
+/* customer message page */
+.customer-chat-back{display:inline-flex !important;align-items:center;gap:.35rem;color:#fff !important;border-color:rgba(255,255,255,.35) !important;background:rgba(255,255,255,.08) !important}
+.customer-chat-back:hover{background:rgba(255,255,255,.18) !important}
+.customer-chat-head strong{font-size:1rem;font-weight:800;letter-spacing:.01em}
+.customer-message-layout .thread-item strong{font-weight:800;color:#1f2a24}
+@media (max-width:760px){
+  .customer-chat-back span{display:inline}
+}
+
 /* chat brand mark */
 .chat-brand-mark { display:inline-flex; align-items:center; justify-content:center; width:2.25rem; height:2.25rem; flex:0 0 2.25rem; }
 .chat-brand-mark img { display:block; width:2.25rem; height:2.25rem; border-radius:50%; }
