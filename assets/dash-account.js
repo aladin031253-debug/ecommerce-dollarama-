@@ -887,7 +887,7 @@
           '<div class="chat-window customer-chat-window">' +
             '<div class="chat-head customer-chat-head" style="border-radius:1rem 1rem 0 0;gap:.65rem;align-items:center">' +
               '<button type="button" class="btn btn-ghost btn-sm admin-chat-back customer-chat-back" id="msg-back" aria-label="Back" style="padding:.35rem .55rem;font-weight:700">' + icon("arrow-left", 16) + ' <span>Back</span></button>' +
-              '<span class="seller-avatar" style="--hue:' + (activeStore.hue || 45) + ';width:2.2rem;height:2.2rem;font-size:.9rem;flex:0 0 2.2rem">' + esc(String(activeStore.emoji || "S").slice(0, 2)) + '</span>' +
+              '<span class="seller-avatar seller-chat-logo" style="--hue:' + (activeStore.hue || 45) + '" aria-hidden="true">' + esc(String(activeStore.emoji || "S").slice(0, 2)) + '</span>' +
               '<div style="min-width:0;flex:1">' +
                 '<strong style="display:block;font-size:1rem;line-height:1.2;font-weight:800;color:#fff">' + esc(activeStore.name) + '</strong>' +
                 '<span style="display:block;font-size:.72rem;opacity:.92;margin-top:.12rem">We typically reply in minutes</span>' +

@@ -541,6 +541,30 @@
     return local.slice(0, 2) + "***@" + domain;
   }
 
+  function orderAmountBox(order) {
+    var subtotal = sellerOrderTotal(order);
+    var shipping = Number(order && order.shipping) || 0;
+    var tax = Number(order && order.tax) || 0;
+    var discount = Number(order && order.discount) || 0;
+    var coupon = order && order.coupon ? String(order.coupon) : "";
+    var total = typeof (order && order.total) === "number" ? order.total : Math.max(0, subtotal - discount) + shipping + tax;
+    var profit = sellerNet(subtotal);
+    var mixed = !!(order && order.sellerApprovals) || (sellerOrderTotal(order) !== (typeof order.total === "number" ? order.total - shipping - tax + discount : subtotal));
+    return '<div class="order-amount-box" style="margin-top:.45rem;padding:.75rem .85rem;border:1px solid #e7e1d5;border-radius:12px;background:#fbfaf7">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.45rem">' +
+        '<p style="margin:0;font-size:.78rem;font-weight:800;color:#1f2a24">Order amount</p>' +
+        '<span class="small muted">' + esc(order.number || "") + '</span>' +
+      '</div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Subtotal</span><span>' + money(subtotal) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Shipping</span><span>' + (shipping ? money(shipping) : "Free") + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Tax</span><span>' + (tax ? money(tax) : money(0)) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Coupon' + (coupon ? ' (' + esc(coupon) + ')' : '') + '</span><span>' + (discount ? "−" + money(discount) : money(0)) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:var(--green);font-weight:700">' + money(profit) + '</span></div>' +
+      '<div class="summary-row total" style="font-size:.88rem;margin-top:.25rem;padding-top:.35rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(total) + '</span></div>' +
+      (mixed ? '<p class="small muted" style="margin:.4rem 0 0">Shipping/tax/coupon/total are the order totals. Subtotal and profit are for your items.</p>' : '') +
+    '</div>';
+  }
+
   function ordersTable(orders) {
     if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
@@ -554,8 +578,7 @@
         var needsApproval = ["pending", "placed", "awaiting_approval", "awaiting_seller_approval"].indexOf(status) !== -1 ||
           (status === "processing" && !!order.sellerApprovals && !alreadyApprovedByMe);
         var actions = needsApproval
-          ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-order-reject="' + esc(order.number) + '">Reject</button>'
+          ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>'
           : '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>';
         var customerName = (order.customer && order.customer.name) || order.customerName || "Customer";
         var customerEmail = maskEmail((order.customer && order.customer.email) || order.customerEmail || "");
@@ -564,7 +587,10 @@
           "<td>" + sellerUnits(order) + "</td>" +
           "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +
           '<td><div class="table-actions">' + actions + '</div></td></tr>';
-      }).join("") + "</tbody></table></div>";
+      }).join("") + "</tbody></table></div>" +
+      '<div class="order-amount-boxes" style="margin-top:.75rem;display:grid;gap:.6rem">' +
+        orders.map(orderAmountBox).join("") +
+      '</div>';
   }
 
   function payoutMethodLabel(payout) {

@@ -1890,6 +1890,8 @@ body[data-page="home"] .admin-shortcut {
 .customer-chat-back{display:inline-flex !important;align-items:center;gap:.35rem;color:#fff !important;border-color:rgba(255,255,255,.35) !important;background:rgba(255,255,255,.08) !important}
 .customer-chat-back:hover{background:rgba(255,255,255,.18) !important}
 .customer-chat-head strong{font-size:1rem;font-weight:800;letter-spacing:.01em}
+.seller-chat-logo{width:2.6rem;height:2.6rem;flex:0 0 2.6rem;font-size:1rem !important;display:grid !important;place-items:center;border-radius:12px;background:linear-gradient(140deg,#ffe95c,#f2c200) !important;color:#1f4d2f !important;border:2px solid rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.16);line-height:1;font-weight:900}
+.chat-head .seller-chat-logo{background:linear-gradient(140deg,#ffe95c,#f2c200) !important;color:#1f4d2f !important}
 .customer-message-layout .thread-item strong{font-weight:800;color:#1f2a24}
 @media (max-width:760px){
   .customer-chat-back span{display:inline}
