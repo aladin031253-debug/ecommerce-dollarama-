@@ -622,14 +622,7 @@
     var clear = document.getElementById("order-amount-clear");
     if (clear) clear.addEventListener("click", function () {
       selectedOrderAmount = null;
-      var box = document.getElementById("orders-amount-box");
-      if (!box) return;
-      var keys = Object.keys(orderAmountMap);
-      var list = keys.map(function (k) { return orderAmountMap[k]; });
-      var data = { number:"", label:"Order amount", subtitle:list.length + " order" + (list.length===1?"":"s"), subtotal:0,shipping:0,tax:0,discount:0,coupon:"",profit:0,total:0, note:"Click the eye button on an order to see its details here." };
-      list.forEach(function(d){ data.subtotal+=d.subtotal||0; data.shipping+=d.shipping||0; data.tax+=d.tax||0; data.discount+=d.discount||0; data.profit+=d.profit||0; data.total+=d.total||0; });
-      box.innerHTML = renderOrderAmountBoxContent(data);
-      bindOrderAmountBox();
+      renderPanel((location.hash || "#overview").slice(1) || "overview");
     });
   }
 
@@ -637,7 +630,9 @@
     var list = Array.isArray(orders) ? orders : [];
     orderAmountMap = {};
     list.forEach(function (order) { orderAmountMap[String(order.number)] = orderAmountData(order); });
-    var data = (selectedOrderAmount && orderAmountMap[selectedOrderAmount]) ? orderAmountMap[selectedOrderAmount] : ordersAmountData(list);
+    var data = (selectedOrderAmount && orderAmountMap[selectedOrderAmount])
+      ? orderAmountMap[selectedOrderAmount]
+      : { number:"", label:"Order amount", subtitle:"Click the eye button on an order to see details", subtotal:0, shipping:0, tax:0, discount:0, coupon:"", profit:0, total:0, note:"" };
     return '<div class="order-amount-box" id="orders-amount-box" style="padding:.85rem .9rem;border:1px solid #e7e1d5;border-radius:12px;background:#fbfaf7;min-width:0">' +
       renderOrderAmountBoxContent(data) +
     '</div>';
@@ -645,8 +640,10 @@
 
   function ordersTable(orders) {
     if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
-    return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-      orders.map(function (order) {
+    var list = Array.isArray(orders) ? orders : [];
+    var scroll = list.length > 4;
+    return '<div class="table-wrap orders-table-wrap"' + (scroll ? ' style="max-height:19rem;overflow:auto"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2.4rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      list.map(function (order) {
         var status = orderStatus(order);
         var myEmail = sellerEmail();
         var alreadyApprovedByMe = !!(order.sellerApprovals && order.sellerApprovals[myEmail]);
@@ -655,17 +652,20 @@
         // order.sellerApprovals) and their stock is only deducted on that click.
         var needsApproval = ["pending", "placed", "awaiting_approval", "awaiting_seller_approval"].indexOf(status) !== -1 ||
           (status === "processing" && !!order.sellerApprovals && !alreadyApprovedByMe);
-        var eyeBtn = '<button type="button" class="btn btn-ghost btn-sm" data-order-eye="' + esc(order.number) + '" aria-label="View order details" title="View details">' + icon("eye", 14) + '</button>';
+        var isSelected = selectedOrderAmount === String(order.number);
+        var eyeBtn = '<button type="button" class="btn btn-ghost btn-sm order-eye-btn' + (isSelected ? ' is-active' : '') + '" data-order-eye="' + esc(order.number) + '" aria-label="' + (isSelected ? 'Hide order details' : 'View order details') + '" title="' + (isSelected ? 'Hide details' : 'View details') + '" style="padding:.2rem .3rem;min-width:0;position:relative">' + icon("eye", 15) + (!isSelected ? '<span class="eye-off-line" aria-hidden="true" style="position:absolute;left:3px;right:3px;top:50%;height:1.5px;background:currentColor;transform:rotate(-35deg);opacity:.9"></span>' : '') + '</button>';
         var actions = needsApproval
-          ? eyeBtn + '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>'
-          : eyeBtn + '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>';
+          ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '" style="padding:.28rem .55rem;font-size:.72rem">Approve</button>'
+          : '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '" style="padding:.28rem .45rem;font-size:.72rem">View</a>';
         var customerName = (order.customer && order.customer.name) || order.customerName || "Customer";
         var customerEmail = maskEmail((order.customer && order.customer.email) || order.customerEmail || "");
-        return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(customerName) + (customerEmail ? " · " + esc(customerEmail) : "") + "</span></td>" +
-          "<td>" + formatDate(order.date) + "</td>" +
-          "<td>" + sellerUnits(order) + "</td>" +
-          "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +
-          '<td><div class="table-actions">' + actions + '</div></td></tr>';
+        return '<tr class="' + (isSelected ? 'order-row-selected' : '') + '">' +
+          '<td style="padding:.45rem .3rem">' + eyeBtn + '</td>' +
+          "<td style=\"padding:.45rem .35rem\"><span class=\"cell-main\" style=\"font-size:.74rem\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(customerName) + (customerEmail ? " · " + esc(customerEmail) : "") + "</span></td>" +
+          '<td style="padding:.45rem .35rem;white-space:nowrap">' + formatDate(order.date) + "</td>" +
+          '<td style="padding:.45rem .35rem">' + sellerUnits(order) + "</td>" +
+          '<td style="padding:.45rem .35rem">' + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +
+          '<td style="padding:.45rem .3rem"><div class="table-actions" style="gap:.2rem;flex-wrap:nowrap">' + actions + '</div></td></tr>';
       }).join("") + "</tbody></table></div>";
   }
 
@@ -1841,24 +1841,8 @@
       btn.addEventListener("click", function () {
         var num = btn.getAttribute("data-order-eye");
         selectedOrderAmount = (selectedOrderAmount === num) ? null : num;
-        var box = document.getElementById("orders-amount-box");
-        if (box) {
-          var data = (selectedOrderAmount && orderAmountMap[selectedOrderAmount]) ? orderAmountMap[selectedOrderAmount] : ordersAmountData(sellerOrders());
-          // if we're on overview showing a subset, try to use the rendered map's "all" set
-          if (!selectedOrderAmount) {
-            // rebuild aggregate from whatever map is currently rendered
-            var keys = Object.keys(orderAmountMap);
-            var list = keys.map(function (k) { return orderAmountMap[k]; });
-            if (list.length) {
-              data = { number:"", label:"Order amount", subtitle:list.length + " order" + (list.length===1?"":"s"), subtotal:0,shipping:0,tax:0,discount:0,coupon:"",profit:0,total:0, note:"Click the eye button on an order to see its details here." };
-              list.forEach(function(d){ data.subtotal+=d.subtotal||0; data.shipping+=d.shipping||0; data.tax+=d.tax||0; data.discount+=d.discount||0; data.profit+=d.profit||0; data.total+=d.total||0; });
-            }
-          }
-          box.innerHTML = renderOrderAmountBoxContent(data);
-          bindOrderAmountBox();
-        } else {
-          renderPanel((location.hash || "#overview").slice(1) || "overview");
-        }
+        // Re-render panel so eye line/active state updates in the table too.
+        renderPanel((location.hash || "#overview").slice(1) || "overview");
       });
     });
     bindOrderAmountBox();

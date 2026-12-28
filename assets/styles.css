@@ -1925,3 +1925,9 @@ body[data-page="home"] .admin-shortcut {
   .orders-layout{grid-template-columns:1fr}
   .orders-layout .order-amount-box{position:static}
 }
+
+/* seller order eye toggle */
+.order-eye-btn{opacity:.55;color:#4b5563}
+.order-eye-btn.is-active{opacity:1;color:var(--green)}
+.order-row-selected td{background:#f3faf6}
+.orders-data-table th,.orders-data-table td{padding:.45rem .35rem;vertical-align:middle}
