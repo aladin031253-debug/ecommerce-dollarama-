@@ -425,8 +425,8 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"], ["analytics", "Sales analytics", "chart"]] },
-    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy products", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"], ["loans", "Loans", "wallet"]] },
-    { title: "Store", items: [["settings", "Store settings", "settings"]] }
+    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy products", "tag"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"], ["loans", "Loans", "wallet"]] },
+    { title: "Store", items: [["mystore", "My store", "store"], ["settings", "Store settings", "settings"]] }
   ];
   var TITLES = {};
   GROUPS.forEach(function (group) { group.items.forEach(function (item) { TITLES[item[0]] = item[1]; }); });
@@ -611,6 +611,112 @@
     });
   }
 
+  function sellerProductFormHtml() {
+    return '<form id="product-form" class="form-grid" style="margin-bottom:.7rem" hidden>' +
+      '<input type="hidden" id="product-id">' +
+      '<div class="field"><label class="label" for="product-name">Name</label><input class="input" id="product-name" required></div>' +
+      '<div class="field"><label class="label" for="product-price">Price (USD)</label><input class="input" id="product-price" inputmode="decimal" required></div>' +
+      '<div class="field"><label class="label" for="product-stock">Stock</label><input class="input" id="product-stock" inputmode="numeric" required></div>' +
+      '<div class="field"><label class="label" for="product-category">Category</label><select class="select" id="product-category">' + D.CATEGORIES.map(function (category) { return "<option>" + esc(category.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="pill-row full" style="justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" id="product-cancel">Cancel</button><button class="btn btn-dark btn-sm" type="submit">Save product</button></div>' +
+    "</form>";
+  }
+
+  function sellerCatalogRow(product) {
+    return "<tr><td><div style=\"display:flex;align-items:center;gap:.5rem\">" + sellerArt(product) + '<span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.category || "General") + "</span></span></div></td>" +
+      "<td>" + money(product.price) + "</td><td>" + (product.stock > 0 ? product.stock : "On demand") + "</td><td>" + unitsSoldFor(product.id) + "</td><td>" + badge(product.stock > 0 ? "active" : "on demand", "badge-green") + "</td>" +
+      '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-product="' + product.id + '">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-remove-product="' + product.id + '">Remove</button></div></td></tr>';
+  }
+
+  function resetProductForm() {
+    var form = $("#product-form");
+    if (!form) return;
+    form.hidden = true;
+    if (form.reset) form.reset();
+    var pid = $("#product-id");
+    if (pid) pid.value = "";
+  }
+
+  function bindProductEditor(panelId) {
+    var form = $("#product-form");
+    if (form) form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var pidValue = ($("#product-id") || {}).value || "";
+      var name = (($("#product-name") || {}).value || "").trim();
+      var priceDollars = Number((($("#product-price") || {}).value || "").trim());
+      var stockRaw = (($("#product-stock") || {}).value || "").trim();
+      var stock = Number(stockRaw);
+      var category = (($("#product-category") || {}).value || "").trim() || "General";
+      if (name.length < 2) return toast("Enter a product name.");
+      if (!isFinite(priceDollars) || priceDollars <= 0) return toast("Enter a valid price greater than 0.");
+      if (stockRaw === "" || !isFinite(stock) || stock < 0 || Math.floor(stock) !== stock) return toast("Enter a stock quantity of 0 or more.");
+      var list = catalog();
+      var index = list.findIndex(function (item) { return String(item.id) === String(pidValue); });
+      if (index === -1) return toast("Product not found. Open the product again and retry.");
+      list[index] = Object.assign({}, list[index], {
+        name: name,
+        price: Math.round(priceDollars * 100),
+        stock: stock,
+        category: category,
+        updatedAt: new Date().toISOString()
+      });
+      saveCatalog(list);
+      toast("Product saved.");
+      renderPanel(panelId);
+    });
+    var cancelBtn = $("#product-cancel");
+    if (cancelBtn) cancelBtn.addEventListener("click", function () { resetProductForm(); });
+    $$("[data-edit-product]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pid = btn.getAttribute("data-edit-product");
+        var item = catalog().find(function (p) { return String(p.id) === String(pid); });
+        if (!item) return toast("Product not found.");
+        var formEl = $("#product-form");
+        if (!formEl) return;
+        var idInput = $("#product-id");
+        var nameInput = $("#product-name");
+        var priceInput = $("#product-price");
+        var stockInput = $("#product-stock");
+        var categoryInput = $("#product-category");
+        if (idInput) idInput.value = item.id;
+        if (nameInput) nameInput.value = item.name || "";
+        if (priceInput) priceInput.value = (Number(item.price || 0) / 100).toFixed(2);
+        if (stockInput) stockInput.value = Number(item.stock || 0);
+        if (categoryInput) {
+          var catName = item.category || "General";
+          var hasOption = Array.prototype.some.call(categoryInput.options, function (opt) { return opt.value === catName; });
+          if (!hasOption) {
+            var option = document.createElement("option");
+            option.textContent = catName;
+            categoryInput.appendChild(option);
+          }
+          categoryInput.value = catName;
+        }
+        formEl.hidden = false;
+        formEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (nameInput) nameInput.focus();
+      });
+    });
+    $$("[data-remove-product]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pid = btn.getAttribute("data-remove-product");
+        var list = catalog();
+        var item = list.find(function (p) { return String(p.id) === String(pid); });
+        if (!item) return toast("Product not found.");
+        if (!window.confirm("Remove " + item.name + " from your store?")) return;
+        saveCatalog(list.filter(function (p) { return String(p.id) !== String(pid); }));
+        toast("Product removed from your store.");
+        renderPanel(panelId);
+      });
+    });
+    $$("[data-mystore-jump]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var target = document.getElementById("mystore-cat-" + btn.getAttribute("data-mystore-jump"));
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
   function panel(id) {
     if (id === "overview") {
       var stats = earnings();
@@ -622,7 +728,7 @@
         }).join("") + "</div>" +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
-          '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#inventory">Inventory</a></div>' +
+          '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#products">Products</a></div>' +
             (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge badge-yellow">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
           '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
             '<a class="mini-card mini-card-deposit" href="#earnings" data-seller-deposit><h3>' + icon("wallet", 14) + ' Deposit funds</h3><p>Add money to your wallet for stock and fees.</p></a>' +
@@ -653,20 +759,9 @@
       var items = catalog();
       return '<div class="panel"><div class="panel-head"><h2>Your products</h2><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy products</a></div>" +
         notice("You can only list products you have bought into your store. Use Buy products to purchase stock with your wallet balance.", "") +
-        '<form id="product-form" class="form-grid" style="margin-bottom:.7rem" hidden>' +
-          '<input type="hidden" id="product-id">' +
-          '<div class="field"><label class="label" for="product-name">Name</label><input class="input" id="product-name" required></div>' +
-          '<div class="field"><label class="label" for="product-price">Price (USD)</label><input class="input" id="product-price" inputmode="decimal" required></div>' +
-          '<div class="field"><label class="label" for="product-stock">Stock</label><input class="input" id="product-stock" inputmode="numeric" required></div>' +
-          '<div class="field"><label class="label" for="product-category">Category</label><select class="select" id="product-category">' + D.CATEGORIES.map(function (category) { return "<option>" + esc(category.name) + "</option>"; }).join("") + "</select></div>" +
-          '<div class="pill-row full" style="justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" id="product-cancel">Cancel</button><button class="btn btn-dark btn-sm" type="submit">Save product</button></div>' +
-        "</form>" +
+        sellerProductFormHtml() +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
-        items.map(function (product) {
-          return "<tr><td><div style=\"display:flex;align-items:center;gap:.5rem\">" + sellerArt(product) + '<span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.category || "General") + "</span></span></div></td>" +
-            "<td>" + money(product.price) + "</td><td>" + (product.stock > 0 ? product.stock : "On demand") + "</td><td>" + unitsSoldFor(product.id) + "</td><td>" + badge(product.stock > 0 ? "active" : "on demand", "badge-green") + "</td>" +
-            '<td><div class="table-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-product="' + product.id + '">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-remove-product="' + product.id + '">Remove</button></div></td></tr>';
-        }).join("") + "</tbody></table></div></div>" +
+        items.map(sellerCatalogRow).join("") + "</tbody></table></div></div>" +
         notice("Keep titles, photos, stock and prices accurate. Listings may be reviewed by moderation.", "");
     }
 
@@ -734,14 +829,34 @@
         }).join('') + '</div>';
     }
 
-    if (id === "inventory") {
-      var sorted = catalog().slice().sort(function (a, b) { return a.stock - b.stock; });
-      return '<div class="panel"><div class="panel-head"><h2>Stock control</h2><p>Restock products in one click.</p></div>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Stock</th><th>Value</th><th>Action</th></tr></thead><tbody>' +
-        sorted.map(function (product) {
-          return "<tr><td><span class=\"cell-main\">" + esc(product.name) + "</span></td><td>" + (product.stock > 0 ? badge(String(product.stock), product.stock <= 10 ? "badge-yellow" : "badge-green") : badge("On demand", "badge-green")) + "</td><td>" + money(product.stock * product.price) + "</td>" +
-            '<td><button type="button" class="btn btn-outline btn-sm" data-restock="' + product.id + '">+10 stock</button></td></tr>';
-        }).join("") + "</tbody></table></div></div>";
+    if (id === "mystore") {
+      var myStore = storeProfile();
+      var myItems = catalog();
+      var myGroups = {};
+      myItems.forEach(function (product) {
+        var myCat = product.category || "General";
+        (myGroups[myCat] = myGroups[myCat] || []).push(product);
+      });
+      var myCats = Object.keys(myGroups).sort(function (a, b) { return a.localeCompare(b); });
+      return '<div class="panel"><div class="panel-head"><div><h2>' + esc(myStore.name || "My store") + '</h2><p>' + myItems.length + " product" + (myItems.length === 1 ? "" : "s") + " in " + myCats.length + " categor" + (myCats.length === 1 ? "y" : "ies") + "</p></div>" +
+          '<div class="pill-row"><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + ' Buy products</a></div></div>' +
+        sellerProductFormHtml() +
+        (myItems.length
+          ? '<div class="pill-row" style="flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .7rem">' +
+              myCats.map(function (cat, index) {
+                return '<button type="button" class="chip" data-mystore-jump="' + index + '">' + esc(cat) + " (" + myGroups[cat].length + ")</button>";
+              }).join("") +
+            "</div>" +
+            myCats.map(function (cat, index) {
+              var groupItems = myGroups[cat].slice().sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
+              return '<div class="inv-cat-group" id="mystore-cat-' + index + '" style="margin-top:.9rem">' +
+                '<h3 style="margin:0 0 .45rem;font-size:.95rem;display:flex;align-items:center;gap:.45rem"><span>' + esc(cat) + '</span><span class="badge">' + groupItems.length + "</span></h3>" +
+                '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+                groupItems.map(sellerCatalogRow).join("") + "</tbody></table></div></div>";
+            }).join("")
+          : '<div class="empty-mini" style="padding:1.2rem">Your store has no products yet. Add products from Buy products to see them grouped by category here.</div>') +
+        "</div>" +
+        notice("Products in your store are grouped by category. Use Edit to update price, stock or category.", "");
     }
 
     if (id === "earnings") {
@@ -1041,6 +1156,8 @@
     });
 
     try {
+    bindProductEditor(id);
+
     if (id === "returns") {
       $$("[data-return]").forEach(function (button) {
         button.addEventListener("click", function () {

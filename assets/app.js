@@ -1208,10 +1208,98 @@ function stars(rating) {
     if (apply) apply.hidden = !signedIn || isSeller;
   }
 
+  var heroStoreCache = null;
+  function heroStores() {
+    if (heroStoreCache) return heroStoreCache;
+    var map = {};
+    (PRODUCTS || []).forEach(function (product) {
+      var slug = product.storeSlug || product.store || "store";
+      var entry = map[slug] || (map[slug] = {
+        name: product.store || "Independent store", slug: slug, count: 0,
+        categories: {}, hue: product.hue || 45, emoji: product.emoji || "S"
+      });
+      entry.count += 1;
+      if (product.category) entry.categories[product.category] = true;
+    });
+    heroStoreCache = Object.keys(map).map(function (key) {
+      var entry = map[key];
+      entry.categoryList = Object.keys(entry.categories).sort();
+      return entry;
+    });
+    return heroStoreCache;
+  }
+
+  function initHeroSearch() {
+    var form = $("#hero-search");
+    var input = $("#hero-q");
+    var box = $("#hero-search-results");
+    if (!form || !input || !box || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+
+    function close() {
+      box.hidden = true;
+      box.innerHTML = "";
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    function render() {
+      var raw = input.value.trim();
+      var query = raw.toLowerCase();
+      if (!query) { close(); return; }
+      var html = "";
+      var stores = heroStores().filter(function (store) {
+        return store.name.toLowerCase().indexOf(query) !== -1;
+      }).slice(0, 6);
+      if (stores.length) {
+        html += '<p class="suggest-label">Stores</p>' + stores.map(function (store) {
+          return '<a class="suggest-item hero-store-item" href="shop.html?q=' + encodeURIComponent(store.name) + '">' +
+            '<span class="seller-avatar hero-store-avatar" style="--hue:' + (store.hue || 45) + '">' + escapeHtml(store.emoji || "S") + "</span>" +
+            '<span class="suggest-text"><span class="suggest-name">' + escapeHtml(store.name) + '</span><span class="suggest-meta">Store · ' + store.count + " product" + (store.count === 1 ? "" : "s") + (store.categoryList.length ? " · " + escapeHtml(store.categoryList.slice(0, 2).join(", ")) : "") + "</span></span>" +
+            '<span class="suggest-price hero-store-visit">Visit ' + icon("arrow", 12) + "</span></a>";
+        }).join("");
+      }
+      if (currentRole() === "admin") {
+        var products = PRODUCTS.filter(function (product) {
+          return [product.name, product.brand, product.store, product.category].join(" ").toLowerCase().indexOf(query) !== -1;
+        }).slice(0, 6);
+        if (products.length) {
+          html += '<p class="suggest-label">Products</p>' + products.map(function (product) {
+            return '<a class="suggest-item" href="product.html?id=' + product.id + '">' +
+              '<img src="' + productImage(product, 1) + '" alt="" width="44" height="44">' +
+              '<span class="suggest-text"><span class="suggest-name">' + escapeHtml(product.name) + '</span><span class="suggest-meta">' + escapeHtml(product.store) + " · " + escapeHtml(product.category) + "</span></span>" +
+              '<span class="suggest-price">' + money(product.price) + "</span></a>";
+          }).join("");
+        }
+      }
+      if (!html) {
+        html = '<p class="suggest-empty">' + (currentRole() === "admin" ? "No stores or products match" : "No stores match") + " “" + escapeHtml(raw) + "”. Try a store name such as NovaTech or Hearth &amp; Home.</p>";
+      }
+      box.innerHTML = html;
+      box.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    input.addEventListener("input", render);
+    input.addEventListener("search", render);
+    input.addEventListener("focus", function () { if (input.value.trim()) render(); });
+    input.addEventListener("keydown", function (event) { if (event.key === "Escape") { close(); input.blur(); } });
+    form.addEventListener("submit", function (event) {
+      var query = input.value.trim();
+      if (!query) { event.preventDefault(); return; }
+      var recent = read(RECENT_KEY, []);
+      recent = [query].concat(recent.filter(function (term) { return term !== query; })).slice(0, 5);
+      write(RECENT_KEY, recent);
+    });
+    document.addEventListener("click", function (event) {
+      if (!form.contains(event.target)) close();
+    });
+  }
+
   function renderHome() {
     // The landing page is intentionally limited to the official Dollarama-style
     // hero, trust strip, testimonials, careers and store-finder blocks. No
     // product listings or category grids are rendered here.
+    initHeroSearch();
     syncHomeSellerButtons();
     var testimonialMount = $("#testimonials-grid");
     if (testimonialMount) {

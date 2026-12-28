@@ -15,7 +15,7 @@
   <meta name="twitter:title" content="DOLLARAMA - Everyday finds, extraordinary prices">
   <meta name="twitter:description" content="DOLLARAMA is a multi-vendor marketplace with independent sellers, one cart and one checkout. Shop everyday value and pay cash on delivery.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/styles.css?v=20261227zd">
+  <link rel="stylesheet" href="assets/styles.css?v=20261227ze">
 </head>
 <body data-page="home">
   <div id="site-header"></div>
@@ -24,7 +24,13 @@
     <h1 class="sr-only">DOLLARAMA — Everyday value, proudly Canadian</h1>
     <section class="dm-hero">
       <div class="dm-hero-copy">
-        <p class="dm-hero-sub">Shop on DoorDash or Instacart. Delivery and service fees will apply.</p>
+        <form class="hero-search" id="hero-search" action="shop.html" method="get" role="search" autocomplete="off">
+          <span class="hero-search-icon" data-icon="search" data-size="20" aria-hidden="true"></span>
+          <label class="sr-only" for="hero-q">Search products and stores</label>
+          <input id="hero-q" name="q" type="search" placeholder="I am shopping for..." aria-label="I am shopping for..." aria-controls="hero-search-results" aria-expanded="false">
+          <button class="btn btn-primary hero-search-btn" type="submit">Search</button>
+          <div class="hero-search-results" id="hero-search-results" hidden></div>
+        </form>
         <div class="dm-hero-actions">
           <span class="dm-partner dm-doordash" aria-label="DoorDash">
             <img src="assets/doordash.svg" alt="DoorDash" width="154" height="18">
@@ -104,10 +110,10 @@
   </main>
 
   <footer id="site-footer" class="site-footer"></footer>
-  <script src="assets/data.js?v=20261227zd"></script>
-  <script src="assets/product-art.js?v=20261227zd"></script>
-  <script src="assets/supabase-config.js?v=20261227zd"></script>
-  <script src="assets/backend.js?v=20261227zd"></script>
-  <script src="assets/app.js?v=20261227zd"></script>
+  <script src="assets/data.js?v=20261227ze"></script>
+  <script src="assets/product-art.js?v=20261227ze"></script>
+  <script src="assets/supabase-config.js?v=20261227ze"></script>
+  <script src="assets/backend.js?v=20261227ze"></script>
+  <script src="assets/app.js?v=20261227ze"></script>
 </body>
 </html>
