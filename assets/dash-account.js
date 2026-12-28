@@ -97,17 +97,19 @@
      ══════════════════════════════════════════════════ */
   function sellerAppApproved() {
     try {
-      var u = D.currentUser ? D.currentUser() : null;
-      var email = String((u && u.email) || "").toLowerCase().trim();
-      if (!email) return false;
-      var app = D.read("dollarama-preview-seller-application", null);
-      if (!app) return false;
-      var appEmail = String(app.email || "").toLowerCase().trim();
-      return !!(appEmail && appEmail === email && String(app.status || "").toLowerCase() === "approved");
+      if (typeof D.isApprovedSeller === "function") return D.isApprovedSeller();
+      var role = D.currentRole ? D.currentRole() : ((D.currentUser() && D.currentUser().role) || "customer");
+      return role === "seller" || role === "admin";
     } catch (e) { return false; }
   }
+  function currentAccountRole() {
+    try {
+      if (D.currentRole) return D.currentRole();
+    } catch (e) {}
+    return (D.currentUser() && D.currentUser().role) || "customer";
+  }
   function accountGroups() {
-    var role = (D.currentUser() && D.currentUser().role) || "customer";
+    var role = currentAccountRole();
     var shopping = [["overview", "Account overview", "home"]];
     if (role === "seller" || role === "admin") {
       shopping.push(["seller-dashboard-link", "Seller dashboard", "store", "seller-dashboard.html"]);
@@ -171,7 +173,7 @@
       var cartCount = (D.cart || []).reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
       var wishCount = (D.PRODUCTS || []).filter(function (p) { return D.wishlistHas(p.id); }).length;
       var orderedCount = orders.reduce(function (s, o) { return s + ((o.items || []).reduce(function (n, it) { return n + (Number(it.qty) || 0); }, 0)); }, 0);
-      var role = (D.currentUser() && D.currentUser().role) || "customer";
+      var role = currentAccountRole();
       var approvedSeller = (role === "seller" || role === "admin" || sellerAppApproved());
       return '<div class="stat-grid">' +
           [["Products in your cart", cartCount, "bag"], ["Products in your wishlist", wishCount, "heart"], ["Products you ordered", orderedCount, "package"]].map(function (stat) {
@@ -642,6 +644,16 @@
       }
       var next = (location.hash || "#overview").slice(1);
       if (!PANEL_TITLES[next]) next = "overview";
+      // Keep the sidebar in step with role/approval changes coming from sync
+      // (e.g. "Become a seller" switching to "Seller dashboard").
+      var accountRoot = $("#account-content") || document;
+      var oldSide = accountRoot.querySelector(".dash-side");
+      if (oldSide) {
+        var holder = document.createElement("div");
+        holder.innerHTML = accountSidebar(next);
+        var nextSide = holder.firstElementChild;
+        if (nextSide && oldSide.textContent !== nextSide.textContent) oldSide.parentNode.replaceChild(nextSide, oldSide);
+      }
       renderPanel(next);
       if (restoreFocusId) {
         var again = document.getElementById(restoreFocusId);

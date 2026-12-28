@@ -446,9 +446,11 @@
   function renderSellerApplyPage() {
     var mount = $("#seller-apply-content");
     if (!mount) return;
-    var existing = read(APPLICATION_KEY, null);
     var session = D.currentUser();
     var role = D.currentRole();
+    var existing = session && typeof D.sellerApplicationFor === "function"
+      ? D.sellerApplicationFor(session.email)
+      : read(APPLICATION_KEY, null);
     if (!session) {
       mount.innerHTML =
         '<div class="doc-hero"><p class="eyebrow">Sell on DOLLARAMA</p><h1 class="display">Create an account to become a seller</h1>' +
@@ -483,7 +485,7 @@
     if (existing && existing.status === "approved") {
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">You&rsquo;re approved</p><h1 class="display">Your store is live</h1>' +
         "<p>" + escapeHtml(existing.store) + " has been approved. Open your dashboard to add products and manage orders.</p></div>" +
-        '<div class="pill-row" style="margin-top:1rem">' + (role === "seller" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a>' : "") + '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(existing.store) + '">View storefront</a></div>';
+        '<div class="pill-row" style="margin-top:1rem">' + (role === "seller" || role === "admin" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a>' : "") + '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(existing.store) + '">View storefront</a></div>';
       return;
     }
 

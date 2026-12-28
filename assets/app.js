@@ -234,17 +234,37 @@
       return String(account.email).toLowerCase() === email;
     });
   }
+  function sellerApplicationFor(email) {
+    var key = String(email || "").toLowerCase().trim();
+    if (!key) return null;
+    function matches(app) {
+      return !!(app && typeof app === "object" && String(app.email || "").toLowerCase().trim() === key);
+    }
+    // Approvals are written to the per-email mirror. The plain key is a single
+    // shared "current" document and can belong to a different applicant.
+    var scoped = read("dollarama-preview-seller-application@@" + key, null);
+    if (matches(scoped)) return scoped;
+    var application = read("dollarama-preview-seller-application", null);
+    if (matches(application)) return application;
+    var legacy = read("dollarama-preview-seller-applications", []);
+    if (Array.isArray(legacy)) {
+      var found = legacy.find(function (app) { return matches(app); });
+      if (found) return found;
+    }
+    return null;
+  }
   function roleForEmail(email) {
-    var key = String(email || "").toLowerCase();
+    var key = String(email || "").toLowerCase().trim();
     if (!key) return "guest";
     var override = read("dollarama-preview-role-overrides", {})[key];
     if (override) return override;
     if (key === String((SITE.ownerEmail || "")).toLowerCase()) return "admin";
-    var application = read("dollarama-preview-seller-application", null);
-    if (application && application.status === "approved" && String(application.email).toLowerCase() === key) return "seller";
     var account = read("dollarama-preview-registered-users", []).find(function (entry) {
-      return String(entry.email).toLowerCase() === key;
+      return String(entry.email || "").toLowerCase().trim() === key;
     });
+    var application = sellerApplicationFor(key);
+    if (application && String(application.status || "").toLowerCase() === "approved") return "seller";
+    if (account && String(account.sellerApplicationStatus || "").toLowerCase() === "approved") return "seller";
     return account && account.role ? account.role : "customer";
   }
   function currentRole() { return user && user.email ? roleForEmail(user.email) : "guest"; }
@@ -882,15 +902,13 @@ function stars(rating) {
     });
   }
 
+  // Single source of truth for "this account has seller access": role
+  // overrides, owner/admin, registered role and approved applications (plain
+  // + per-email mirror) are all folded into currentRole().
   function sellerApplicationApproved() {
     try {
-      var u = currentUser();
-      var email = String((u && u.email) || "").toLowerCase().trim();
-      if (!email) return false;
-      var app = read("dollarama-preview-seller-application", null);
-      if (!app) return false;
-      var appEmail = String(app.email || "").toLowerCase().trim();
-      return !!(appEmail && appEmail === email && String(app.status || "").toLowerCase() === "approved");
+      var role = currentRole();
+      return role === "seller" || role === "admin";
     } catch (e) { return false; }
   }
   function accountLinksForRole(role) {
@@ -910,10 +928,25 @@ function stars(rating) {
     return links.filter(Boolean);
   }
   var ACCOUNT_LINKS = accountLinksForRole("customer");
+  var lastHeaderRoleKey = "";
+  function headerRoleKey() {
+    var u = currentUser();
+    return u && u.email ? String(u.email).toLowerCase() + "|" + currentRole() : "guest";
+  }
+  // Re-render the header/footer when synced role data changes (for example an
+  // approval arriving while the page is already open), without flickering on
+  // every unrelated sync tick.
+  function syncRoleUi() {
+    var key = headerRoleKey();
+    if (key === lastHeaderRoleKey) return;
+    renderHeader();
+    try { renderFooter(); } catch (e) {}
+  }
 
   function renderHeader() {
     var mount = $("#site-header");
     if (!mount) return;
+    lastHeaderRoleKey = headerRoleKey();
     var page = document.body.dataset.page;
     var role = currentRole();
     var signedIn = !!(user && user.email);
@@ -1935,11 +1968,7 @@ function stars(rating) {
       }
       var messages = chatMessages().filter(function (message) { return message.thread === identity.thread; });
       function sellerFormHtml(message) {
-        var current = read("dollarama-preview-seller-application", null);
-        var scopedCurrent = null;
-        try { scopedCurrent = read("dollarama-preview-seller-application@@" + String(identity.email || "").toLowerCase(), null); } catch (e) { scopedCurrent = null; }
-        if (scopedCurrent && String(scopedCurrent.email || "").toLowerCase() === String(identity.email || "").toLowerCase()) current = scopedCurrent;
-        else if (current && String(current.email || "").toLowerCase() !== String(identity.email || "").toLowerCase()) current = scopedCurrent || null;
+        var current = sellerApplicationFor(identity.email);
         var uid = "chat-sa-" + String(message.id || Date.now());
         var countries = Object.keys((SITE && SITE.countries) || {}).sort(function (a, b) {
           var la = ((SITE.countries[a] || {}).label) || a;
@@ -2402,8 +2431,15 @@ function stars(rating) {
     renderHeader();
     renderFooter();
     enforceSessionStatus();
-    window.addEventListener("drm:sync", function () { enforceSessionStatus(); });
-    window.addEventListener("storage", function (e) { if (!e || e.key === "dollarama-preview-registered-users") enforceSessionStatus(); });
+    window.addEventListener("drm:sync", function () { enforceSessionStatus(); syncRoleUi(); });
+    window.addEventListener("drm:sync-ready", function () { syncRoleUi(); });
+    window.addEventListener("storage", function (e) {
+      var key = e && e.key ? String(e.key) : "";
+      if (!e || !key || key === "dollarama-preview-registered-users" || key.indexOf("dollarama-preview-role-overrides") === 0 || key.indexOf("dollarama-preview-seller-application") === 0) {
+        enforceSessionStatus();
+        syncRoleUi();
+      }
+    });
     var bootPage = document.body.dataset.page;
     if (bootPage !== "admin" && bootPage !== "seller-dashboard") mountLiveChat();
 
@@ -2471,6 +2507,7 @@ function stars(rating) {
     toggleWish: toggleWish,
     currentUser: currentUser, setUser: setUser, signOut: signOut, isNewAccount: isNewAccount, clearAccount: clearAccount,
     roleForEmail: roleForEmail, currentRole: currentRole,
+    sellerApplicationFor: sellerApplicationFor, isApprovedSeller: sellerApplicationApproved,
     accountFor: accountFor, refreshAccountsFromRemote: refreshAccountsFromRemote,
     createAccount: createAccount, setAccountPassword: setAccountPassword,
     verifyAccountPassword: verifyAccountPassword, resetAccountPassword: resetAccountPassword,

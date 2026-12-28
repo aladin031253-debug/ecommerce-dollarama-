@@ -1821,6 +1821,17 @@
             ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>'
             : '<a class="btn btn-dark btn-sm" href="register.html">Create account</a><a class="btn btn-outline btn-sm" href="login.html">Sign in</a>') +
           '<a class="btn btn-outline btn-sm" href="shop.html">Keep shopping</a></div></div>';
+      // If an approval arrives while this page is open, open the dashboard
+      // without making the seller reload.
+      var gateRefresh = function () {
+        var nextRole = D.currentRole();
+        if (nextRole !== "seller" && nextRole !== "admin") return;
+        window.removeEventListener("drm:sync", gateRefresh);
+        window.removeEventListener("storage", gateRefresh);
+        renderSellerDashboard();
+      };
+      window.addEventListener("drm:sync", gateRefresh);
+      window.addEventListener("storage", gateRefresh);
       return;
     }
     var id = (location.hash || "#overview").slice(1);
