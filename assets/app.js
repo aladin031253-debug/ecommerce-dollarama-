@@ -1482,6 +1482,38 @@ function stars(rating) {
     return href;
   }
   function heroStores() { return marketplaceStores(); }
+  function storeMessageHref(store) {
+    if (!store) return "messages.html";
+    var target = store.source === "seller" && store.sellerEmail ? store.sellerEmail : store.slug;
+    return "messages.html?seller=" + encodeURIComponent(target);
+  }
+
+  /* Seller inbox messages live under the seller's own scoped key
+     (dollarama-preview-seller-messages@@<sellerEmail>), so a customer's
+     store-page message is delivered straight to that seller's dashboard on
+     every device. Customers/guests read and append the same slice. */
+  function sellerMessageKey(email) {
+    return "dollarama-preview-seller-messages@@" + String(email || "").trim().toLowerCase();
+  }
+  function readSellerMessages(email) {
+    var clean = String(email || "").trim().toLowerCase();
+    if (!clean) return [];
+    try {
+      var raw = localStorage.getItem(sellerMessageKey(clean));
+      var list = raw === null ? [] : JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    } catch (error) { return []; }
+  }
+  function writeSellerMessages(email, list) {
+    var clean = String(email || "").trim().toLowerCase();
+    if (!clean) return;
+    var actualKey = sellerMessageKey(clean);
+    var value = Array.isArray(list) ? list : [];
+    try { localStorage.setItem(actualKey, JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
+    try {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(actualKey, value);
+    } catch (error) { /* backend sync optional */ }
+  }
 
   function initHeroSearch() {
     var form = $("#hero-search");
@@ -1723,6 +1755,37 @@ function stars(rating) {
     renderShop(true);
   }
 
+  function renderShopStoreBanner(matchedStores) {
+    var banner = $("#shop-store-banner");
+    var head = document.querySelector("#main .page-head");
+    var store = matchedStores && matchedStores[0];
+    if (banner) {
+      if (!store) {
+        banner.hidden = true;
+        banner.innerHTML = "";
+      } else {
+        var count = Number(store.count) || 0;
+        var kind = store.source === "seller" ? "Independent seller store" : "DOLLARAMA catalogue store";
+        var meta = kind + " · " + count + " product" + (count === 1 ? "" : "s") + (store.tagline ? " · " + store.tagline : "");
+        banner.innerHTML =
+          '<div class="store-banner-main">' +
+            '<span class="store-banner-avatar" aria-hidden="true">' + escapeHtml(String(store.emoji || "S").slice(0, 2)) + "</span>" +
+            '<div class="store-banner-copy">' +
+              '<p class="eyebrow">' + (store.source === "seller" ? "Seller store" : "Store") + "</p>" +
+              '<h2 class="store-banner-name display"><mark class="store-name-highlight">' + escapeHtml(store.name) + "</mark></h2>" +
+              '<p class="store-banner-meta">' + escapeHtml(meta) + "</p>" +
+            "</div>" +
+            '<div class="store-banner-actions">' +
+              '<a class="btn btn-dark btn-sm store-message-btn" id="shop-message-seller" href="' + escapeHtml(storeMessageHref(store)) + '">' + icon("message", 15) + " Message seller</a>" +
+            "</div>" +
+          "</div>";
+        banner.hidden = false;
+      }
+    }
+    if (head) head.hidden = !!store;
+    document.title = store ? (store.name + " · DOLLARAMA") : "Shop all products - DOLLARAMA";
+  }
+
   function renderShop(reset) {
     var grid = $("#shop-grid");
     if (!grid) return;
@@ -1730,6 +1793,7 @@ function stars(rating) {
     var rawQuery = (($("#shop-q") || {}).value || "").trim();
     var query = rawQuery.toLowerCase();
     var matchedStores = query ? storesForQuery(query) : [];
+    renderShopStoreBanner(matchedStores);
     if (currentRole() !== "admin" && !matchedStores.length) {
       grid.innerHTML = "";
       var sk = $("#shop-skeleton"); if (sk) sk.hidden = true;
@@ -1959,7 +2023,7 @@ function stars(rating) {
       '<section class="section"><div class="seller-strip"><span class="seller-avatar" style="--hue:' + product.hue + '">' + product.emoji + "</span>" +
         '<div><p class="seller-name">' + escapeHtml(product.store) + '</p><p class="seller-meta">Independent seller · ships from the ' + (countryConfig().label === "United States" ? "US" : countryConfig().label) + "</p></div>" +
         '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(product.store) + '">Visit store</a>' +
-        '<a class="btn btn-ghost btn-sm" href="messages.html?seller=' + encodeURIComponent(product.storeSlug) + '">Message seller</a></div></section>';
+        '<a class="btn btn-dark btn-sm" href="' + escapeHtml(storeMessageHref({ source: product._sellerListing && product.sellerEmail ? "seller" : "static", sellerEmail: product.sellerEmail || "", slug: product.storeSlug })) + '">' + icon("message", 14) + ' Message seller</a></div></section>';
 
     var quantity = 1;
     var output = $("#pd-qty");
@@ -2816,7 +2880,8 @@ function stars(rating) {
     currentUser: currentUser, setUser: setUser, signOut: signOut, isNewAccount: isNewAccount, clearAccount: clearAccount,
     roleForEmail: roleForEmail, currentRole: currentRole,
     marketplaceStores: marketplaceStores, storefrontProducts: storefrontProducts,
-    storesForQuery: storesForQuery, productHref: productHref,
+    storesForQuery: storesForQuery, productHref: productHref, storeMessageHref: storeMessageHref,
+    sellerMessageKey: sellerMessageKey, readSellerMessages: readSellerMessages, writeSellerMessages: writeSellerMessages,
     sellerApplicationFor: sellerApplicationFor, isApprovedSeller: sellerApplicationApproved,
     accountFor: accountFor, refreshAccountsFromRemote: refreshAccountsFromRemote,
     createAccount: createAccount, setAccountPassword: setAccountPassword,

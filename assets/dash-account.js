@@ -760,50 +760,213 @@
   function renderMessagesPage() {
     var mount = $("#messages-content");
     if (!mount) return;
-    var stores = {};
-    D.PRODUCTS.forEach(function (product) {
-      stores[product.storeSlug] = stores[product.storeSlug] || { name: product.store, slug: product.storeSlug, hue: product.hue, emoji: product.emoji };
-    });
-    var local = read(LOCAL_MESSAGES_KEY, []);
-    var requested = new URLSearchParams(location.search).get("seller");
-    var activeSlug = requested && stores[requested] ? requested : Object.keys(stores)[0];
+
+    function chatIdentity() {
+      var user = D.currentUser();
+      if (user && user.email) return { thread: String(user.email).toLowerCase(), name: user.name || user.email, email: String(user.email).toLowerCase() };
+      var guest = read("dollarama-preview-chat-guest", null);
+      if (!guest || !guest.id) {
+        guest = { id: "guest-" + Math.random().toString(36).slice(2, 8), name: "Guest shopper", email: "" };
+        try { localStorage.setItem("dollarama-preview-chat-guest", JSON.stringify(guest)); } catch (e) {}
+      }
+      return { thread: String(guest.id), name: guest.name || "Guest shopper", email: "" };
+    }
+    function storeList() {
+      var byKey = {};
+      var list = [];
+      function add(entry) {
+        if (!entry || !entry.key || byKey[entry.key]) return;
+        byKey[entry.key] = entry;
+        list.push(entry);
+      }
+      var marketplace = typeof D.marketplaceStores === "function" ? D.marketplaceStores() : [];
+      marketplace.forEach(function (store) {
+        var sellerEmail = String(store.sellerEmail || store.ownerEmail || "").trim().toLowerCase();
+        add({
+          key: sellerEmail || String(store.slug || store.name || "store"),
+          name: store.name || "Store",
+          slug: store.slug || "",
+          hue: store.hue || 45,
+          emoji: store.emoji || (String(store.name || "S").trim().slice(0, 2).toUpperCase()),
+          sellerEmail: sellerEmail,
+          source: store.source || "static"
+        });
+      });
+      D.PRODUCTS.forEach(function (product) {
+        add({
+          key: String(product.storeSlug || product.store),
+          name: product.store,
+          slug: product.storeSlug,
+          hue: product.hue || 45,
+          emoji: product.emoji || "S",
+          sellerEmail: "",
+          source: "static"
+        });
+      });
+      return list;
+    }
+
+    var stores = storeList();
+    var byKey = {};
+    stores.forEach(function (store) { byKey[store.key] = store; });
+    var requested = String(new URLSearchParams(location.search).get("seller") || "").trim().toLowerCase();
+    var activeKey = "";
+    if (requested && byKey[requested]) activeKey = requested;
+    if (!activeKey && requested) {
+      var byEmail = stores.find(function (store) { return store.sellerEmail === requested; });
+      if (byEmail) activeKey = byEmail.key;
+    }
+    if (!activeKey && requested) {
+      var bySlug = stores.find(function (store) { return String(store.slug || "").toLowerCase() === requested; });
+      if (bySlug) activeKey = bySlug.key;
+    }
+    if (!activeKey) activeKey = stores[0] ? stores[0].key : "";
+    var mobileShowThread = !!requested;
+
+    function messageList(store) {
+      if (!store) return [];
+      if (store.sellerEmail && typeof D.readSellerMessages === "function") {
+        var list = D.readSellerMessages(store.sellerEmail);
+        var who = chatIdentity();
+        return (Array.isArray(list) ? list : []).filter(function (message) {
+          return message && String(message.thread || "") === who.thread;
+        });
+      }
+      // Static catalogue stores keep a local, per-customer thread.
+      return read(LOCAL_MESSAGES_KEY, []).filter(function (message) { return message && message.sellerSlug === store.slug; });
+    }
+    function writeMessage(store, message) {
+      if (!store) return;
+      if (store.sellerEmail && typeof D.readSellerMessages === "function" && typeof D.writeSellerMessages === "function") {
+        var list = D.readSellerMessages(store.sellerEmail);
+        list = Array.isArray(list) ? list.slice() : [];
+        list.push(message);
+        D.writeSellerMessages(store.sellerEmail, list);
+        return;
+      }
+      var local = read(LOCAL_MESSAGES_KEY, []);
+      local.push(message);
+      write(LOCAL_MESSAGES_KEY, local);
+    }
+    function syncActiveStore() {
+      var store = byKey[activeKey];
+      if (!store || !store.sellerEmail || !window.DRM_BACKEND || !window.DRM_BACKEND.pullKeys) return;
+      var key = (typeof D.sellerMessageKey === "function")
+        ? D.sellerMessageKey(store.sellerEmail)
+        : ("dollarama-preview-seller-messages@@" + store.sellerEmail);
+      window.DRM_BACKEND.pullKeys([key]).catch(function () {});
+    }
 
     function render() {
-      local = read(LOCAL_MESSAGES_KEY, []);
-      var all = local;
-      if (!activeSlug || !stores[activeSlug]) activeSlug = (all.length ? all[all.length - 1].sellerSlug : Object.keys(stores)[0]);
-      var thread = all.filter(function (message) { return message.sellerSlug === activeSlug; });
-      var activeStore = stores[activeSlug] || { name: "Store", emoji: "S", hue: 45 };
+      stores = storeList();
+      byKey = {};
+      stores.forEach(function (store) { byKey[store.key] = store; });
+      if (!activeKey || !byKey[activeKey]) activeKey = stores[0] ? stores[0].key : "";
+      var activeStore = byKey[activeKey] || { name: "Store", emoji: "S", hue: 45, key: "", slug: "", sellerEmail: "" };
+      var who = chatIdentity();
+      var thread = messageList(activeStore);
+      var isNarrow = false;
+      try { isNarrow = window.matchMedia("(max-width: 760px)").matches; } catch (e) {}
       mount.innerHTML =
-        '<div class="doc-hero"><p class="eyebrow">Talk to a seller</p><h1 class="display">Messages</h1><p>Ask a seller about a product, delivery or an order.</p></div>' +
-        '<div class="message-layout"><div class="thread-list">' + Object.keys(stores).slice(0, 12).map(function (slug) {
-          var store = stores[slug];
-          var last = all.filter(function (m) { return m.sellerSlug === slug; }).slice(-1)[0];
-          return '<button type="button" class="thread-item' + (slug === activeSlug ? " active" : "") + '" data-thread="' + slug + '"><span class="seller-avatar" style="--hue:' + store.hue + ';width:2rem;height:2rem;font-size:.9rem">' + store.emoji + '</span><span style="min-width:0"><strong>' + esc(store.name) + '</strong><span>' + esc(last ? last.body : "Start a conversation") + "</span></span></button>";
-        }).join("") + "</div>" +
-        '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0"><span class="seller-avatar" style="--hue:' + activeStore.hue + ';width:1.8rem;height:1.8rem;font-size:.8rem">' + activeStore.emoji + '</span><div><strong>' + esc(activeStore.name) + '</strong><span>Independent seller</span></div></div>' +
-          '<div class="chat-log" id="message-log">' + (thread.length ? thread.map(function (message) {
-            var mine = message.role === "customer";
-            return '<div class="chat-msg ' + (mine ? "me" : "") + '">' + esc(message.body) + '<div style="font-size:.6rem;color:' + (mine ? "#f4eee3" : "#5c5852") + ';margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
-          }).join("") : '<div class="empty-mini" style="margin:auto">No messages with this store yet. Say hello below.</div>') + "</div>" +
-          '<form class="chat-form" id="message-form"><label class="sr-only" for="message-input">Message</label><input id="message-input" placeholder="Write a message..." autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">Send</button></form></div></div>';
+        '<div class="doc-hero"><p class="eyebrow">Talk to a seller</p><h1 class="display">Messages</h1><p>Ask a seller about a product, delivery or an order. Your message goes to that seller\'s dashboard.</p></div>' +
+        '<div class="admin-chat-layout customer-message-layout' + (mobileShowThread && isNarrow ? " mobile-show-thread" : "") + '">' +
+          '<div class="thread-list" aria-label="Stores">' + stores.slice(0, 30).map(function (store) {
+            var last = messageList(store).slice(-1)[0];
+            var snippet = last ? String(last.body || (last.image ? "Photo" : "")).replace(/\s+/g, " ").trim().slice(0, 48) : "Start a conversation";
+            return '<button type="button" class="thread-item' + (store.key === activeKey ? " active" : "") + '" data-thread="' + esc(store.key) + '">' +
+              '<span class="seller-avatar" style="--hue:' + (store.hue || 45) + ';width:2rem;height:2rem;font-size:.9rem;flex:0 0 2rem">' + esc(String(store.emoji || "S").slice(0, 2)) + '</span>' +
+              '<span style="min-width:0"><strong>' + esc(store.name) + '</strong><span>' + esc(snippet) + "</span></span></button>";
+          }).join("") + "</div>" +
+          '<div class="chat-window">' +
+            '<div class="chat-head" style="border-radius:1rem 1rem 0 0;gap:.5rem">' +
+              '<button type="button" class="btn btn-ghost btn-sm admin-chat-back" id="msg-back" aria-label="Back to stores">? Back</button>' +
+              '<span class="seller-avatar" style="--hue:' + (activeStore.hue || 45) + ';width:1.8rem;height:1.8rem;font-size:.8rem;flex:0 0 1.8rem">' + esc(String(activeStore.emoji || "S").slice(0, 2)) + '</span>' +
+              '<div style="min-width:0;flex:1"><strong>' + esc(activeStore.name) + '</strong><span>' + (activeStore.sellerEmail ? "Seller receives this in their dashboard" : "Independent seller") + '</span></div>' +
+            "</div>" +
+            '<div class="chat-log" id="message-log">' + (thread.length ? thread.map(function (message) {
+              var mine = message.role === "customer" || String(message.thread || "") === who.thread && message.role !== "seller";
+              var whoLabel = mine ? "You" : (activeStore.name || "Seller");
+              var body = esc(message.body || "");
+              var image = message.image ? '<div style="margin-top:.35rem"><img src="' + esc(message.image) + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></div>' : "";
+              return '<div class="chat-msg ' + (mine ? "me" : "") + '"><div style="font-size:.62rem;opacity:.72;margin-bottom:.15rem">' + esc(whoLabel) + '</div>' + body + image + '<div style="font-size:.6rem;opacity:.72;margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
+            }).join("") : '<div class="empty-mini" style="margin:auto">No messages with this store yet. Ask about a product, price, or delivery below.</div>') + "</div>" +
+            '<form class="chat-form" id="message-form" style="flex-wrap:wrap;align-items:flex-end">' +
+              '<label class="sr-only" for="message-input">Message</label>' +
+              '<textarea id="message-input" class="input" rows="2" placeholder="Write a message to ' + esc(activeStore.name) + '..." style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
+              '<div style="display:flex;gap:.35rem;align-items:center">' +
+                '<label class="btn btn-outline btn-sm" for="message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image">Photo</label>' +
+                '<input id="message-attachment" type="file" accept="image/*" style="display:none">' +
+                '<button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send</button>' +
+              '</div>' +
+              '<div id="message-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
+            '</form>' +
+          '</div>' +
+        '</div>';
 
+      var backBtn = $("#msg-back");
+      if (backBtn) backBtn.addEventListener("click", function () { mobileShowThread = false; render(); });
       $$("[data-thread]").forEach(function (button) {
-        button.addEventListener("click", function () { activeSlug = button.dataset.thread; render(); });
+        button.addEventListener("click", function () {
+          activeKey = button.getAttribute("data-thread") || activeKey;
+          mobileShowThread = true;
+          render();
+          syncActiveStore();
+        });
       });
-      $("#message-form").addEventListener("submit", function (event) {
+      var form = $("#message-form");
+      var input = $("#message-input");
+      var attach = $("#message-attachment");
+      var attachName = $("#message-attachment-name");
+      if (attach && attachName) attach.addEventListener("change", function () {
+        var file = attach.files && attach.files[0];
+        if (file) { attachName.textContent = "Attachment: " + file.name; attachName.style.display = "block"; }
+        else { attachName.textContent = ""; attachName.style.display = "none"; }
+      });
+      if (input) input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (form) form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); }
+      });
+      if (form) form.addEventListener("submit", function (event) {
         event.preventDefault();
-        var text = $("#message-input").value.trim();
-        if (text.length < 2) return;
-        local = read(LOCAL_MESSAGES_KEY, []);
-        local.push({ id: Date.now(), sellerSlug: activeSlug, seller: activeStore.name, role: "customer", body: text, date: new Date().toISOString() });
-        write(LOCAL_MESSAGES_KEY, local);
-        render();
-        toast("Message sent.");
+        var text = String((input && input.value) || "").trim();
+        var file = attach && attach.files && attach.files[0];
+        if (text.length < 2 && !file) return;
+        var identity = chatIdentity();
+        function send(imageData) {
+          var msg = {
+            id: "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+            thread: identity.thread,
+            sellerSlug: activeStore.slug || "",
+            sellerEmail: activeStore.sellerEmail || "",
+            seller: activeStore.name || "Store",
+            role: "customer",
+            customerName: identity.name || "Customer",
+            customerEmail: identity.email || "",
+            body: text,
+            image: imageData || "",
+            date: new Date().toISOString(),
+            readBySeller: false
+          };
+          writeMessage(activeStore, msg);
+          if (input) input.value = "";
+          if (attach) attach.value = "";
+          if (attachName) { attachName.textContent = ""; attachName.style.display = "none"; }
+          mobileShowThread = true;
+          render();
+          toast("Message sent to " + (activeStore.name || "seller") + ".");
+        }
+        if (file && /^image\//.test(file.type)) {
+          var reader = new FileReader();
+          reader.onload = function () { send(String(reader.result || "")); };
+          reader.onerror = function () { send(""); };
+          reader.readAsDataURL(file);
+        } else {
+          send("");
+        }
       });
       var log = $("#message-log");
       if (log) log.scrollTop = log.scrollHeight;
     }
+
     var msgRefreshTimer = null;
     var queueMsgRefresh = function () {
       if (msgRefreshTimer) return;
@@ -818,8 +981,9 @@
       if (event && String(event.key || "").indexOf("dollarama-preview-") === 0) queueMsgRefresh();
     });
     window.addEventListener("drm:sync", function () { queueMsgRefresh(); });
-    window.addEventListener("drm:sync-ready", function () { queueMsgRefresh(); });
+    window.addEventListener("drm:sync-ready", function () { queueMsgRefresh(); render(); });
     render();
+    syncActiveStore();
   }
 
   /* ════════════════════════════════════════════════

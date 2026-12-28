@@ -1864,6 +1864,28 @@ body[data-page="home"] .admin-shortcut {
 }
 
 
+
+/* store search result banner */
+.store-banner{margin:1rem 0 0;padding:1rem 1rem;border:1px solid #dbe7df;border-left:5px solid var(--green);border-radius:12px;background:linear-gradient(135deg,#f4fbf7 0%,#fffdf4 100%);box-shadow:0 8px 24px rgba(0,0,0,.04)}
+.store-banner-main{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
+.store-banner-avatar{width:3rem;height:3rem;border-radius:14px;display:grid;place-items:center;flex:0 0 3rem;background:var(--yellow);color:#1f4d2f;font-weight:900;font-size:1rem;border:2px solid #ecd36a}
+.store-banner-copy{min-width:0;flex:1 1 14rem}
+.store-banner-copy .eyebrow{margin:0 0 .2rem}
+.store-banner-name{margin:0;font-size:clamp(1.5rem,3.4vw,2.2rem);line-height:1.1;color:#173f2a}
+.store-name-highlight{background:linear-gradient(180deg,transparent 35%,#ffe45e 35%,#ffe45e 92%,transparent 92%);color:#113a24;padding:0 .18em;border-radius:4px;font-weight:900;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.store-banner-meta{margin:.35rem 0 0;color:#4d6558;font-size:.92rem}
+.store-banner-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-left:auto}
+.store-message-btn{white-space:nowrap}
+.store-message-btn svg{flex:0 0 auto}
+@media (max-width:760px){
+  .store-banner{padding:.9rem}
+  .store-banner-main{align-items:flex-start}
+  .store-banner-actions{width:100%;margin-left:0}
+  .store-banner-actions .btn{width:100%;justify-content:center}
+  .customer-message-layout .chat-window .chat-head{border-radius:1rem 1rem 0 0}
+  .customer-message-layout .chat-log{min-height:38vh}
+  .customer-message-layout .chat-form textarea{min-height:2.8rem}
+}
 /* chat brand mark */
 .chat-brand-mark { display:inline-flex; align-items:center; justify-content:center; width:2.25rem; height:2.25rem; flex:0 0 2.25rem; }
 .chat-brand-mark img { display:block; width:2.25rem; height:2.25rem; border-radius:50%; }

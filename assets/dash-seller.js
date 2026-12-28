@@ -29,6 +29,8 @@
   var ADJUST_KEY = "dollarama-preview-balance-adjustments";
   var withdrawTab = "crypto";
   var analyticsRange = 7;
+  var activeSellerThread = null;
+  var sellerChatMobile = false;
 
   function proofOfDepositHtml(proof) {
     var images = [];
@@ -155,6 +157,68 @@
     if (!value) return "—";
     var date = new Date(String(value).replace(" ", "T"));
     return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+  function formatMessageTime(value) {
+    var date = new Date(String(value || ""));
+    if (isNaN(date.getTime())) return formatDate(value);
+    return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  /* ── customer messages inbox (dollarama-preview-seller-messages@@seller) ──
+     Shoppers write to this seller's scoped slice from their Messages page.
+     Messages are grouped by customer thread (email for signed-in shoppers,
+     a device guest id otherwise) so every conversation stays separate. */
+  function sellerMessageList() {
+    var list = read(MESSAGE_KEY, []);
+    return Array.isArray(list) ? list : [];
+  }
+  function sellerMessageId() {
+    return "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  }
+  function messageIsSeller(m) {
+    if (!m) return false;
+    return m.role === "seller" || m.me === true || String(m.from || "").toLowerCase() === "you";
+  }
+  function messageThreadId(m) {
+    return String((m && m.thread) || "legacy");
+  }
+  function sellerThreads() {
+    var map = {};
+    sellerMessageList().forEach(function (m) {
+      if (!m || typeof m !== "object") return;
+      var tid = messageThreadId(m);
+      var sellerSide = messageIsSeller(m);
+      var entry = map[tid];
+      if (!entry) entry = map[tid] = { thread: tid, name: "Customer", email: "", messages: [], last: 0, unread: 0 };
+      entry.messages.push(m);
+      var stamp = Date.parse(m.date || m.updatedAt || "") || 0;
+      if (stamp >= entry.last) {
+        entry.last = stamp;
+        if (!sellerSide) {
+          if (m.customerName) entry.name = String(m.customerName);
+          else if (m.from && m.from !== "Customer" && m.from !== "You") entry.name = String(m.from);
+          if (m.customerEmail) entry.email = String(m.customerEmail);
+        }
+      }
+      if (!sellerSide && !m.readBySeller) entry.unread++;
+    });
+    var list = Object.keys(map).map(function (key) {
+      var entry = map[key];
+      if (!entry.email && entry.thread.indexOf("@") !== -1) entry.email = entry.thread;
+      return entry;
+    });
+    list.sort(function (a, b) { return (b.last - a.last) || String(a.name).localeCompare(String(b.name)); });
+    return list;
+  }
+  function sellerUnreadMessages() {
+    return sellerThreads().reduce(function (sum, thread) { return sum + (thread.unread || 0); }, 0);
+  }
+  function updateSellerMessageBadges() {
+    var unread = sellerUnreadMessages();
+    $$("[data-seller-msg-badge]").forEach(function (badge) {
+      badge.textContent = String(unread);
+      badge.hidden = !unread;
+    });
   }
 
   function catalog() {
@@ -445,6 +509,7 @@
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"], ["analytics", "Sales analytics", "chart"]] },
     { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy products", "tag"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"], ["loans", "Loans", "wallet"]] },
+    { title: "Customers", items: [["messages", "Messages", "message"]] },
     { title: "Store", items: [["mystore", "My store", "store"], ["settings", "Store settings", "settings"]] }
   ];
   var TITLES = {};
@@ -452,11 +517,15 @@
 
   function sidebar(active) {
     var store = storeProfile();
+    var unreadMessages = sellerUnreadMessages();
     return '<aside class="dash-side" aria-label="Seller">' +
       '<div class="dash-side-user"><span class="avatar" style="background:var(--yellow)">' + esc(store.name.slice(0, 2).toUpperCase()) + '</span><div><p>' + esc(store.name) + '</p><span>Active seller · ' + fees().seller + "% seller commission · " + fees().admin + "% company commission</span></div></div>" +
       GROUPS.map(function (group) {
         return '<div class="dash-side-group"><p>' + group.title + "</p>" + group.items.map(function (item) {
-          return '<a href="#' + item[0] + '" data-seller-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + "</a>";
+          var badgeHtml = item[0] === "messages"
+            ? '<span class="badge badge-yellow" data-seller-msg-badge' + (unreadMessages ? "" : " hidden") + ">" + unreadMessages + "</span>"
+            : "";
+          return '<a href="#' + item[0] + '" data-seller-panel="' + item[0] + '"' + (item[0] === active ? ' aria-current="page"' : "") + ">" + icon(item[2], 14) + " " + item[1] + badgeHtml + "</a>";
         }).join("") + "</div>";
       }).join("") +
       '</aside>';
@@ -1141,26 +1210,84 @@
     }
 
     if (id === "messages") {
-      var thread = read(MESSAGE_KEY, []);
-      return '<div class="panel"><div class="panel-head"><h2>Customer messages</h2><p>Messages from your customers.</p></div>' +
-        '<div class="chat-window" style="min-height:20rem"><div class="chat-head" style="border-radius:.8rem .8rem 0 0"><span class="avatar" style="background:var(--yellow);display:grid;place-items:center;width:1.8rem;height:1.8rem;font-size:.7rem">C</span><div><strong>Customer</strong><span class="cell-sub">Conversation</span></div></div>' +
-        '<div class="chat-log" id="seller-message-log" style="min-height:12rem">' +
-          (thread.length ? thread.map(function (message) {
-            var mine = message.me || String(message.from || "").toLowerCase() === "you" || String(message.role || "") === "seller";
-            var who = mine ? "You" : (message.from || "Customer");
-            return '<div class="chat-msg ' + (mine ? "me" : "") + '"><div style="font-size:.62rem;opacity:.72;margin-bottom:.15rem">' + esc(who) + '</div>' + esc(message.body || "") + (message.image ? '<div style="margin-top:.35rem"><img src="' + message.image + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></div>' : "") + '<div style="font-size:.6rem;opacity:.72;margin-top:.2rem">' + formatDate(message.date) + '</div></div>';
-          }).join("") : '<div class="empty-mini" style="margin:auto">No messages yet.</div>') +
-        '</div>' +
-        '<form class="chat-form" id="seller-message-form" style="flex-wrap:wrap;align-items:flex-end">' +
-          '<label class="sr-only" for="seller-message-input">Reply</label>' +
-          '<textarea id="seller-message-input" class="input" rows="2" placeholder="Reply to the customer… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
-          '<div style="display:flex;gap:.35rem;align-items:center">' +
-            '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image">' + 'Photo' + '</label>' +
-            '<input id="seller-message-attachment" type="file" accept="image/*" style="display:none">' +
-            '<button class="btn btn-dark btn-sm" type="submit">Send</button>' +
-          '</div>' +
-          '<div id="seller-message-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
-        '</form></div></div>';
+      var store = storeProfile();
+      var threads = sellerThreads();
+      if (!threads.length) {
+        return '<div class="panel seller-messages-panel"><div class="panel-head"><div><h2>Customer messages</h2><p>Questions from shoppers about your products appear here.</p></div></div>' +
+          '<div class="empty-state" style="padding:1.6rem .8rem"><div class="big" aria-hidden="true">💬</div><h2>No customer messages yet</h2>' +
+          '<p>When a shopper taps <strong>Message seller</strong> on your store page, the conversation lands here. Reply with text or a photo and the customer sees it on their Messages page.</p>' +
+          '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name || "") + '" style="margin-top:.8rem">View my store</a></div></div>';
+      }
+      if (!activeSellerThread || !threads.some(function (thread) { return thread.thread === activeSellerThread; })) {
+        activeSellerThread = threads[0].thread;
+      }
+      var activeThread = threads.find(function (thread) { return thread.thread === activeSellerThread; }) || threads[0];
+      var mobileView = false;
+      try { mobileView = window.matchMedia("(max-width: 760px)").matches; } catch (e) {}
+      // Opening a conversation marks the customer's unread messages as read.
+      if (activeThread.unread > 0 && (!mobileView || sellerChatMobile)) {
+        var readAt = new Date().toISOString();
+        var freshList = sellerMessageList();
+        var updatedList = freshList.map(function (message) {
+          if (message && messageThreadId(message) === activeThread.thread && !messageIsSeller(message) && !message.readBySeller) {
+            return Object.assign({}, message, { readBySeller: true, updatedAt: readAt });
+          }
+          return message;
+        });
+        write(MESSAGE_KEY, updatedList);
+        activeThread.unread = 0;
+        activeThread.messages = updatedList.filter(function (message) { return message && messageThreadId(message) === activeThread.thread; });
+      }
+      var remainingUnread = threads.reduce(function (sum, thread) { return sum + (thread.unread || 0); }, 0);
+      var activeInitials = String(activeThread.name || "Customer").trim().slice(0, 2).toUpperCase() || "C";
+      var activeEmail = activeThread.email || (activeThread.thread.indexOf("@") !== -1 ? activeThread.thread : "Guest shopper");
+      var threadListHtml = threads.map(function (thread) {
+        var lastMessage = thread.messages[thread.messages.length - 1] || {};
+        var snippet = String(lastMessage.body || (lastMessage.image ? "Photo" : "No messages yet")).replace(/\s+/g, " ").trim().slice(0, 64);
+        if (lastMessage.image && lastMessage.body) snippet += " 📷";
+        var whoPrefix = messageIsSeller(lastMessage) ? "You: " : "";
+        var initials = String(thread.name || "Customer").trim().slice(0, 2).toUpperCase() || "C";
+        var threadEmail = thread.email || (thread.thread.indexOf("@") !== -1 ? thread.thread : "Guest shopper");
+        return '<div class="thread-item' + (thread.thread === activeThread.thread ? " active" : "") + '" data-seller-thread="' + esc(thread.thread) + '" role="button" tabindex="0" aria-label="Conversation with ' + esc(thread.name) + '">' +
+          '<span class="seller-avatar" style="--hue:45;width:2rem;height:2rem;flex:0 0 2rem" aria-hidden="true">' + esc(initials) + "</span>" +
+          '<span class="thread-meta" style="min-width:0;flex:1"><strong>' + esc(thread.name) + "</strong><span>" + esc(threadEmail + (snippet ? " · " + whoPrefix + snippet : "")) + "</span></span>" +
+          (thread.unread ? '<span class="badge badge-yellow">' + thread.unread + "</span>" : "") +
+          "</div>";
+      }).join("");
+      var chatLogHtml = activeThread.messages.map(function (message) {
+        var mine = messageIsSeller(message);
+        var who = mine ? (store.name || "You") : (message.customerName || activeThread.name || "Customer");
+        return '<div class="chat-msg' + (mine ? " me" : "") + '">' +
+          '<div class="chat-msg-who" style="font-size:.62rem;opacity:.75;margin-bottom:.15rem">' + esc(who) + "</div>" +
+          esc(message.body || "") +
+          (message.image ? '<div style="margin-top:.35rem"><img src="' + esc(message.image) + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></div>' : "") +
+          '<div style="font-size:.6rem;opacity:.75;margin-top:.2rem">' + esc(formatMessageTime(message.date)) + "</div></div>";
+      }).join("");
+      return '<div class="panel seller-messages-panel">' +
+        '<div class="panel-head"><div><h2>Customer messages</h2><p>Shoppers asking about your products. Your reply shows up on their Messages page.</p></div>' +
+          (remainingUnread ? '<span class="badge badge-yellow">' + remainingUnread + " unread</span>" : "") + "</div>" +
+        '<div class="admin-chat-layout' + (sellerChatMobile ? " mobile-show-thread" : "") + '">' +
+          '<div class="thread-list" role="list" aria-label="Customer conversations">' + threadListHtml + "</div>" +
+          '<div class="chat-window">' +
+            '<div class="chat-head" style="border-radius:1rem 1rem 0 0;gap:.5rem;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-ghost btn-sm admin-chat-back" id="seller-msg-back" aria-label="Back to conversations">← Back</button>' +
+              '<span class="seller-avatar" style="--hue:45;width:1.8rem;height:1.8rem;font-size:.72rem;flex:0 0 1.8rem" aria-hidden="true">' + esc(activeInitials) + "</span>" +
+              '<div style="min-width:0;flex:1"><strong>' + esc(activeThread.name) + "</strong><span>" + esc(activeEmail) + " · " + activeThread.messages.length + " message" + (activeThread.messages.length === 1 ? "" : "s") + "</span></div>" +
+            "</div>" +
+            '<div class="chat-log" id="seller-message-log">' + chatLogHtml + "</div>" +
+            '<form class="chat-form" id="seller-message-form" style="flex-wrap:wrap;align-items:flex-end">' +
+              '<label class="sr-only" for="seller-message-input">Reply</label>' +
+              '<textarea id="seller-message-input" class="input" rows="2" placeholder="Reply to ' + esc(activeThread.name) + '… (Shift+Enter for a new line)" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 12rem"></textarea>' +
+              '<div style="display:flex;gap:.35rem;align-items:center">' +
+                '<label class="btn btn-outline btn-sm" for="seller-message-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1" title="Attach image" aria-label="Attach image">Photo</label>' +
+                '<input id="seller-message-attachment" type="file" accept="image/*" style="display:none">' +
+                '<button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + " Send</button>" +
+              "</div>" +
+              '<div id="seller-message-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
+            "</form>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
     }
 
     return '<div class="panel"><div class="empty-mini">Select a section from the menu.</div></div>';
@@ -1800,6 +1927,20 @@
     });
 
     if (id === "messages") {
+      $$("[data-seller-thread]").forEach(function (node) {
+        function openThread() {
+          activeSellerThread = node.getAttribute("data-seller-thread") || activeSellerThread;
+          sellerChatMobile = true;
+          renderPanel("messages");
+        }
+        node.addEventListener("click", openThread);
+        node.addEventListener("keydown", function (event) {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openThread(); }
+        });
+      });
+      var backBtn = $("#seller-msg-back");
+      if (backBtn) backBtn.addEventListener("click", function () { sellerChatMobile = false; renderPanel("messages"); });
+
       var msgForm = $("#seller-message-form");
       var msgInput = $("#seller-message-input");
       var msgAttach = $("#seller-message-attachment");
@@ -1817,13 +1958,31 @@
         var body = String((msgInput && msgInput.value) || "").trim();
         var file = msgAttach && msgAttach.files && msgAttach.files[0];
         if (!body && !file) return;
+        var thread = sellerThreads().find(function (entry) { return entry.thread === activeSellerThread; }) || sellerThreads()[0];
+        if (!thread) return;
         var sendMsg = function(imageData){
           var list = read(MESSAGE_KEY, []);
-          list.push({ id: Date.now(), me: true, from: "You", role: "seller", body: body, image: imageData || "", date: new Date().toISOString() });
+          var store = storeProfile();
+          list.push({
+            id: sellerMessageId(),
+            thread: thread.thread,
+            sellerSlug: (store && store.slug) || "",
+            seller: (store && store.name) || "Seller",
+            customerName: thread.name || "Customer",
+            customerEmail: thread.email || "",
+            me: true,
+            from: "You",
+            role: "seller",
+            body: body,
+            image: imageData || "",
+            date: new Date().toISOString(),
+            readBySeller: true
+          });
           write(MESSAGE_KEY, list);
           if (msgInput) msgInput.value = "";
           if (msgAttach) msgAttach.value = "";
           if (msgAttachName) { msgAttachName.textContent = ""; msgAttachName.style.display = "none"; }
+          sellerChatMobile = true;
           renderPanel("messages");
         };
         if (file && /^image\//.test(file.type)) {
@@ -1833,8 +1992,11 @@
           r.readAsDataURL(file);
         } else { sendMsg(""); }
       });
+      var msgLog = $("#seller-message-log");
+      if (msgLog) msgLog.scrollTop = msgLog.scrollHeight;
     }
     } catch (err) { console.error("Seller panel wire error:", err); }
+    updateSellerMessageBadges();
   }
 
   function renderSellerDashboard() {
@@ -1874,6 +2036,7 @@
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
+    updateSellerMessageBadges();
     var liveSellerRefresh = function () {
       var active = document.activeElement;
       var mount = $("#seller-panel");
