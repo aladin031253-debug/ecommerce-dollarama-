@@ -425,7 +425,7 @@
 
   var GROUPS = [
     { title: "Overview", items: [["overview", "Dashboard overview", "home"], ["analytics", "Sales analytics", "chart"]] },
-    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy inventory", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"], ["loans", "Loans", "wallet"]] },
+    { title: "Selling", items: [["orders", "Orders", "package"], ["products", "Products", "box"], ["source", "Buy products", "tag"], ["inventory", "Inventory", "layers"], ["earnings", "Funds & deposits", "wallet"], ["withdraw", "Withdraw funds", "wallet"], ["loans", "Loans", "wallet"]] },
     { title: "Store", items: [["settings", "Store settings", "settings"]] }
   ];
   var TITLES = {};
@@ -509,6 +509,108 @@
       "</tbody></table></div>";
   }
 
+  function invSelectedList() {
+    if (!Array.isArray(window.__sellerInvSelected)) window.__sellerInvSelected = [];
+    return window.__sellerInvSelected;
+  }
+  function invToggleSelect(pid) {
+    pid = Number(pid);
+    var list = invSelectedList();
+    var idx = list.indexOf(pid);
+    if (idx === -1) list.push(pid); else list.splice(idx, 1);
+    window.__sellerInvSelected = list;
+  }
+  function invSyncSelectionUi() {
+    var list = invSelectedList();
+    var scope = document.getElementById("seller-panel") || document;
+    $$(".inv-row", scope).forEach(function (row) {
+      var pid = Number(row.getAttribute("data-inv-pid"));
+      var on = list.indexOf(pid) !== -1;
+      row.classList.toggle("inv-selected", on);
+      var cb = row.querySelector("[data-inv-check]");
+      if (cb) cb.checked = on;
+    });
+    var countEl = document.getElementById("seller-inv-selected-count");
+    if (countEl) countEl.textContent = list.length ? (list.length + " selected. Tap and hold products to select or deselect, or use Select all.") : "Tap and hold a product to select it, or use Select all.";
+    var addBtn = document.getElementById("seller-inv-add-selected");
+    if (addBtn) addBtn.disabled = list.length === 0;
+    var selectAllBtn = document.getElementById("seller-inv-select-all");
+    if (selectAllBtn) {
+      var rows = $$(".inv-row", scope);
+      var allOn = rows.length > 0 && rows.every(function (row) { return list.indexOf(Number(row.getAttribute("data-inv-pid"))) !== -1; });
+      selectAllBtn.textContent = allOn ? "Deselect all" : "Select all";
+    }
+  }
+  function invAddToStore(ids) {
+    var list = catalog();
+    var added = 0, skipped = 0;
+    (ids || []).forEach(function (pid) {
+      pid = Number(pid);
+      var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
+      if (!product) return;
+      if (list.find(function (p) { return Number(p.id) === pid; })) { skipped++; return; }
+      list.push({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        stock: 0,
+        category: product.category,
+        image: (product.images && product.images[0]) || "",
+        description: product.description || "",
+        active: true,
+        updatedAt: new Date().toISOString()
+      });
+      added++;
+    });
+    if (added) saveCatalog(list);
+    return { added: added, skipped: skipped };
+  }
+  function invBindLongPress() {
+    if (window.__sellerInvLpBound) return;
+    window.__sellerInvLpBound = true;
+    var panel = document;
+    var timer = null;
+    var startX = 0, startY = 0;
+    var targetRow = null;
+    function cancel() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      targetRow = null;
+    }
+    panel.addEventListener("pointerdown", function (event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      var target = event.target;
+      var row = target && target.closest ? target.closest(".inv-row") : null;
+      if (!row) return;
+      if (target.closest("button, input, select, a, label, textarea")) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      targetRow = row;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        timer = null;
+        if (!targetRow) return;
+        var pid = Number(targetRow.getAttribute("data-inv-pid"));
+        if (pid) {
+          invToggleSelect(pid);
+          invSyncSelectionUi();
+          toast(invSelectedList().indexOf(pid) !== -1 ? "Product selected." : "Product deselected.");
+        }
+        targetRow = null;
+      }, 550);
+    });
+    panel.addEventListener("pointermove", function (event) {
+      if (!targetRow || !timer) return;
+      if (Math.abs(event.clientX - startX) > 10 || Math.abs(event.clientY - startY) > 10) cancel();
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (evt) {
+      panel.addEventListener(evt, cancel);
+    });
+    document.addEventListener("contextmenu", function (event) {
+      var target = event.target;
+      if (target && target.closest && target.closest(".inv-row")) event.preventDefault();
+    });
+  }
+
   function panel(id) {
     if (id === "overview") {
       var stats = earnings();
@@ -524,7 +626,7 @@
             (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge badge-yellow">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
           '<div class="panel"><div class="panel-head"><h2>Quick actions</h2></div><div class="mini-grid" style="grid-template-columns:1fr">' +
             '<a class="mini-card mini-card-deposit" href="#earnings" data-seller-deposit><h3>' + icon("wallet", 14) + ' Deposit funds</h3><p>Add money to your wallet for stock and fees.</p></a>' +
-            '<a class="mini-card" href="#source"><h3>' + icon("box", 14) + ' Buy inventory</h3><p>Stock your store with wallet funds.</p></a>' +
+            '<a class="mini-card" href="#source"><h3>' + icon("box", 14) + ' Buy products</h3><p>Stock your store with wallet funds.</p></a>' +
             '<a class="mini-card" href="#withdraw"><h3>' + icon("wallet", 14) + ' Withdraw funds</h3><p>Wallet amount ' + money(stats.available) + ".</p></a>" +
             '<a class="mini-card" href="#settings"><h3>' + icon("settings", 14) + ' Polish your store</h3><p>Tagline, description and contacts.</p></a>' +
           "</div></div></div>" +
@@ -549,8 +651,8 @@
 
     if (id === "products") {
       var items = catalog();
-      return '<div class="panel"><div class="panel-head"><h2>Your products</h2><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div>" +
-        notice("You can only list products you have bought into your store. Use Buy inventory to purchase stock with your wallet balance.", "") +
+      return '<div class="panel"><div class="panel-head"><h2>Your products</h2><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy products</a></div>" +
+        notice("You can only list products you have bought into your store. Use Buy products to purchase stock with your wallet balance.", "") +
         '<form id="product-form" class="form-grid" style="margin-bottom:.7rem" hidden>' +
           '<input type="hidden" id="product-id">' +
           '<div class="field"><label class="label" for="product-name">Name</label><input class="input" id="product-name" required></div>' +
@@ -587,7 +689,14 @@
         (groups[cat] = groups[cat] || []).push(product);
       });
       var groupNames = Object.keys(groups).sort(function(a,b){ return a.localeCompare(b); });
-      return '<div class="panel"><div class="panel-head"><div><h2>Buy inventory</h2><p>Wallet balance: ' + money(wallet) + "</p></div><a class=\"btn btn-outline btn-sm\" href=\"#earnings\">" + icon("wallet", 13) + " Add funds</a></div>" +
+      var knownIds = D.PRODUCTS.map(function (p) { return Number(p.id); });
+      var selectedPids = (Array.isArray(window.__sellerInvSelected) ? window.__sellerInvSelected : []).map(Number).filter(function (id) { return knownIds.indexOf(id) !== -1; });
+      window.__sellerInvSelected = selectedPids;
+      var filteredIds = filtered.map(function (p) { return Number(p.id); });
+      var allFilteredSelected = filtered.length > 0 && filtered.every(function (p) { return selectedPids.indexOf(Number(p.id)) !== -1; });
+      var ownedMap = {};
+      catalog().forEach(function (item) { ownedMap[Number(item.id)] = item; });
+      return '<div class="panel"><div class="panel-head"><div><h2>Buy products</h2><p>Wallet balance: ' + money(wallet) + "</p></div><a class=\"btn btn-outline btn-sm\" href=\"#earnings\">" + icon("wallet", 13) + " Add funds</a></div>" +
         notice("Only sellers get this price: every item listed in the store is " + sourceRate.resaleDiscount + "% off retail, so you pay " + resalePayPct + "% of the retail price to resell it from your own storefront. Purchases are paid from your wallet and appear in your product catalogue, ready to list.", "") +
         '<div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.8rem 0 .4rem">' +
           '<label class="field" style="min-width:220px;flex:1 1 220px;margin:0"><span class="label">Category</span><select class="input" id="seller-inv-cat">' +
@@ -595,17 +704,25 @@
             categories.map(function(cat){ var count = D.PRODUCTS.filter(function(p){ return (p.category||"Other")===cat; }).length; return '<option value="' + esc(cat) + '"' + (selectedCat === cat ? " selected" : "") + '>' + esc(cat) + ' (' + count + ')</option>'; }).join("") +
           '</select></label>' +
           '<p class="small muted" style="margin:0 0 .45rem">Showing ' + filtered.length + ' products</p>' +
+          '<div class="pill-row" style="margin-left:auto;gap:.4rem">' +
+            '<button type="button" class="btn btn-outline btn-sm" id="seller-inv-select-all">' + (allFilteredSelected ? "Deselect all" : "Select all") + '</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" id="seller-inv-clear">Clear</button>' +
+            '<button type="button" class="btn btn-dark btn-sm" id="seller-inv-add-selected"' + (selectedPids.length ? "" : " disabled") + '>' + icon("box", 13) + ' Add to store for all</button>' +
+          '</div>' +
         '</div>' +
+        '<p class="small muted" id="seller-inv-selected-count" style="margin:0 0 .5rem">' + (selectedPids.length ? selectedPids.length + " selected" : "Tap and hold a product to select it, or use Select all.") + '</p>' +
         groupNames.map(function(cat){
           var items = groups[cat];
           return '<div class="inv-cat-group" style="margin-top:.9rem">' +
             '<h3 style="margin:0 0 .45rem;font-size:.95rem;display:flex;align-items:center;gap:.45rem"><span>' + esc(cat) + '</span><span class="badge">' + items.length + '</span></h3>' +
-            '<div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Retail</th><th>Your cost (' + sourceRate.resaleDiscount + '% off)</th><th>Owned</th><th>Action</th></tr></thead><tbody>' +
+            '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:2rem"></th><th>Product</th><th>Retail</th><th>Your cost (' + sourceRate.resaleDiscount + '% off)</th><th>Owned</th><th>Action</th></tr></thead><tbody>' +
             items.map(function (product) {
-              var owned = catalog().find(function (item) { return item.id === product.id; });
+              var owned = ownedMap[Number(product.id)];
               var cost = resaleCost(product.price);
               var inStore = !!owned;
-              return '<tr><td><div style="display:flex;align-items:center;gap:.5rem"><img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + '</span></span></div></td>' +
+              var isSelected = selectedPids.indexOf(Number(product.id)) !== -1;
+              return '<tr class="inv-row' + (isSelected ? ' inv-selected' : '') + '" data-inv-pid="' + product.id + '"><td style="width:2rem"><input type="checkbox" class="inv-check" data-inv-check="' + product.id + '"' + (isSelected ? ' checked' : '') + ' aria-label="Select ' + esc(product.name) + '"></td>' +
+                '<td><div style="display:flex;align-items:center;gap:.5rem"><img class="seller-product-thumb" src="' + D.productImage(product, 1) + '" alt="" width="48" height="48" loading="lazy"><span class="cell-main">' + esc(product.name) + '<span class="cell-sub">' + esc(product.store) + '</span></span></div></td>' +
                 '<td>' + money(product.price) + '</td><td>' + money(cost) + '</td><td>' + (owned ? owned.stock : 0) + '</td>' +
                 '<td><div style="display:flex;gap:.35rem;flex-wrap:wrap">' +
                   '<button type="button" class="btn btn-outline btn-sm" data-add-store="' + product.id + '"' + (inStore ? ' disabled' : '') + '>' + (inStore ? 'In store' : 'Add to store') + '</button>' +
@@ -1354,7 +1471,7 @@
           });
           if (missing.length) {
             toast("Buy stock before approving: " + missing.slice(0,2).join("; ") + (missing.length > 2 ? "..." : ""));
-            if (confirm("Some ordered items are not in stock. Buy inventory now before approving?\n\n" + missing.join("\n"))) {
+            if (confirm("Some ordered items are not in stock. Buy products now before approving?\n\n" + missing.join("\n"))) {
               location.hash = "#source";
             }
             return;
@@ -1428,6 +1545,44 @@
 
     var invCat = document.getElementById("seller-inv-cat");
     if (invCat) invCat.addEventListener("change", function () { window.__sellerInvCat = invCat.value || "all"; renderPanel("source"); });
+
+    invBindLongPress();
+    $$("[data-inv-check]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        invToggleSelect(Number(cb.getAttribute("data-inv-check")));
+        invSyncSelectionUi();
+      });
+    });
+    var invSelectAll = document.getElementById("seller-inv-select-all");
+    if (invSelectAll) invSelectAll.addEventListener("click", function () {
+      var list = invSelectedList().slice();
+      var rows = $$(".inv-row");
+      var rowIds = rows.map(function (row) { return Number(row.getAttribute("data-inv-pid")); });
+      var allOn = rowIds.length > 0 && rowIds.every(function (id) { return list.indexOf(id) !== -1; });
+      if (allOn) {
+        window.__sellerInvSelected = list.filter(function (id) { return rowIds.indexOf(id) === -1; });
+      } else {
+        rowIds.forEach(function (id) { if (list.indexOf(id) === -1) list.push(id); });
+        window.__sellerInvSelected = list;
+      }
+      invSyncSelectionUi();
+    });
+    var invClear = document.getElementById("seller-inv-clear");
+    if (invClear) invClear.addEventListener("click", function () {
+      window.__sellerInvSelected = [];
+      invSyncSelectionUi();
+    });
+    var invAddSelected = document.getElementById("seller-inv-add-selected");
+    if (invAddSelected) invAddSelected.addEventListener("click", function () {
+      var ids = invSelectedList().slice();
+      if (!ids.length) return toast("Select products first. Tap and hold a product (or use Select all).");
+      var res = invAddToStore(ids);
+      window.__sellerInvSelected = [];
+      if (res.added) toast(res.added + " product" + (res.added === 1 ? "" : "s") + " added to your store." + (res.skipped ? " " + res.skipped + " were already in your store." : ""));
+      else toast("All selected products are already in your store.");
+      renderPanel("source");
+      invBindLongPress();
+    });
 
     $$("[data-need-funds]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1543,7 +1698,7 @@
     if (role !== "seller" && role !== "admin") {
       mount.innerHTML = '<div class="empty-state" style="margin-top:1rem"><div class="big" aria-hidden="true">🏪</div>' +
         "<h2>Seller dashboard</h2>" +
-        "<p>This area is for approved sellers. Apply to open your store, then come back to buy inventory, list products and manage funds.</p>" +
+        "<p>This area is for approved sellers. Apply to open your store, then come back to buy products, list products and manage funds.</p>" +
         '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.8rem">' +
           (D.currentUser()
             ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>'
@@ -1558,7 +1713,7 @@
     mount.innerHTML =
       '<div class="dash-layout">' + sidebar(id) +
         '<div class="dash-main"><div class="dash-head"><div><p class="eyebrow">Seller dashboard</p><h1 class="display">' + esc(TITLES[id]) + '</h1><p>' + esc(store.name) + " · seller commission " + headerRate.seller + "% · company commission " + headerRate.admin + "% · payouts after delivery</p></div>" +
-          '<div class="pill-row"><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy inventory</a></div></div>" +
+          '<div class="pill-row"><a class="btn btn-primary btn-sm" href="#earnings" data-seller-deposit>' + icon("wallet", 13) + ' Deposit</a><a class="btn btn-outline btn-sm" href="#withdraw">' + icon("wallet", 13) + ' Withdraw</a><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + " Buy products</a></div></div>" +
         '<div id="seller-panel"></div></div></div>';
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
