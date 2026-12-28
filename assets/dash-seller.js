@@ -556,6 +556,8 @@
     var discount = Number(order.discount) || 0;
     var total = typeof order.total === "number" ? order.total : Math.max(0, mine - discount) + shipping + tax;
     var profit = Math.round(mine * (fees().seller / 100));
+    var customer = (order && order.customer) || {};
+    var address = (order && (order.address || order.shippingAddress)) || {};
     return {
       number: String(order.number || ""),
       label: String(order.number || "Order"),
@@ -567,7 +569,18 @@
       coupon: order && order.coupon ? String(order.coupon) : "",
       profit: profit,
       total: total,
-      note: ""
+      note: "",
+      customer: {
+        name: String(customer.name || order.customerName || "Customer"),
+        email: String(customer.email || order.customerEmail || ""),
+        phone: String(customer.phone || address.phone || ""),
+        country: String(customer.country || address.country || ""),
+        city: String(address.city || ""),
+        state: String(address.state || ""),
+        postal: String(address.postal || ""),
+        line1: String(address.line1 || address.address1 || ""),
+        line2: String(address.line2 || address.address2 || "")
+      }
     };
   }
 
@@ -593,7 +606,7 @@
   }
 
   function renderOrderAmountBoxContent(data) {
-    var d = data || { label: "Order amount", subtitle: "", subtotal: 0, shipping: 0, tax: 0, discount: 0, coupon: "", profit: 0, total: 0, note: "" };
+    var d = data || { label: "Order amount", subtitle: "", subtotal: 0, shipping: 0, tax: 0, discount: 0, coupon: "", profit: 0, total: 0, note: "", customer: {} };
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.55rem">' +
         '<div><p style="margin:0;font-size:.82rem;font-weight:800;color:#1f2a24">' + esc(d.label || "Order amount") + '</p>' +
         (d.subtitle ? '<p class="small muted" style="margin:.15rem 0 0">' + esc(d.subtitle) + '</p>' : '') + '</div>' +
@@ -605,7 +618,42 @@
       '<div class="summary-row" style="font-size:.8rem"><span>Coupon' + (d.coupon ? ' (' + esc(d.coupon) + ')' : '') + '</span><span>' + (d.discount ? '−' + money(d.discount) : money(0)) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:var(--green);font-weight:700">' + money(d.profit || 0) + '</span></div>' +
       '<div class="summary-row total" style="font-size:.9rem;margin-top:.3rem;padding-top:.4rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(d.total || 0) + '</span></div>' +
+      (d.number ? '<button type="button" class="btn btn-outline btn-sm" id="order-customer-view" style="margin-top:.7rem;width:100%;justify-content:center">' + icon("user", 14) + ' View customer details</button>' : '') +
       (d.note ? '<p class="small muted" style="margin:.45rem 0 0">' + esc(d.note) + '</p>' : '');
+  }
+
+  function showCustomerDetailsModal(data) {
+    var old = document.getElementById("order-customer-modal");
+    if (old) old.remove();
+    var c = (data && data.customer) || {};
+    var rows = [
+      ["Name", c.name],
+      ["Email", c.email],
+      ["Phone", c.phone],
+      ["Country", c.country],
+      ["City", c.city],
+      ["State / Province", c.state],
+      ["Postal code", c.postal],
+      ["Address", [c.line1, c.line2].filter(Boolean).join(", ")]
+    ].filter(function (r) { return r[1]; });
+    var modal = document.createElement("div");
+    modal.id = "order-customer-modal";
+    modal.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:1rem;";
+    modal.innerHTML = '<div class="panel" style="width:min(520px,100%);max-height:calc(100vh - 2rem);overflow:auto;margin:0;box-shadow:0 20px 60px rgba(0,0,0,.2)">' +
+      '<div class="panel-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem">' +
+        '<div><h2 style="margin:0">Customer details</h2><p class="small muted" style="margin:.25rem 0 0">Order ' + esc((data && data.number) || "") + '</p></div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" id="order-customer-close" aria-label="Close">Close</button>' +
+      '</div>' +
+      (rows.length
+        ? '<div style="display:grid;gap:.55rem">' + rows.map(function (r) {
+            return '<div style="display:grid;grid-template-columns:8rem 1fr;gap:.5rem;align-items:start;padding:.45rem 0;border-bottom:1px solid #eee8dc"><span class="small muted">' + esc(r[0]) + '</span><span style="font-size:.84rem;color:#1f2a24;word-break:break-word">' + esc(String(r[1])) + '</span></div>';
+          }).join("") + '</div>'
+        : '<div class="empty-mini">No customer details available for this order.</div>') +
+    '</div>';
+    modal.addEventListener("click", function (e) { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+    var close = document.getElementById("order-customer-close");
+    if (close) close.addEventListener("click", function () { modal.remove(); });
   }
 
   function bindOrderAmountBox() {
@@ -613,6 +661,11 @@
     if (clear) clear.addEventListener("click", function () {
       selectedOrderAmount = null;
       renderPanel((location.hash || "#overview").slice(1) || "overview");
+    });
+    var viewBtn = document.getElementById("order-customer-view");
+    if (viewBtn) viewBtn.addEventListener("click", function () {
+      var data = (selectedOrderAmount && orderAmountMap[selectedOrderAmount]) ? orderAmountMap[selectedOrderAmount] : null;
+      if (data) showCustomerDetailsModal(data);
     });
   }
 
@@ -632,7 +685,7 @@
     if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
     var list = Array.isArray(orders) ? orders : [];
     var scroll = list.length > 4;
-    return '<div class="table-wrap orders-table-wrap"' + (scroll ? ' style="max-height:19rem;overflow:auto"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+    return '<div class="table-wrap orders-table-wrap"' + (scroll ? ' style="max-height:26rem;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       list.map(function (order) {
         var status = orderStatus(order);
         var myEmail = sellerEmail();
