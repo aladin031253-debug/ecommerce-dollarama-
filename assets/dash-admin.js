@@ -507,7 +507,7 @@
       if (!timeline.some(function (event) { return event.status === status; })) {
         timeline.push({ status: status, message: message || ("Order marked " + status + "."), date: now });
       }
-      return Object.assign({}, order, { status: status, updatedAt: now, timeline: timeline });
+      return Object.assign({}, order, { status: status, adminStatus: status, updatedAt: now, timeline: timeline });
     }));
   }
   function adminOrderStatus(order) {
@@ -545,14 +545,23 @@
     return Math.round(total * feeSummary().net / 100);
   }
   function markAllOrdersDelivered() {
-    var pending = state.orders.filter(function (order) { return adminOrderStatus(order) !== "delivered"; });
-    if (!pending.length) return { count: 0, credited: 0 };
+    var pending = state.orders.filter(function (order) {
+      var st = adminOrderStatus(order);
+      return st !== "delivered" && st !== "cancelled" && st !== "refunded";
+    });
+    if (!pending.length) return { count: 0, credited: 0, skipped: 0 };
     var now = new Date().toISOString();
     var overrides = read(GLOBAL_STATUS_KEY, {});
     var scoped = read(ORDER_STATUS_KEY, {});
     var numbers = {};
     var credited = 0;
+    var skipped = 0;
     pending.forEach(function (order) {
+      var status = adminOrderStatus(order);
+      var closed = status === "cancelled" || status === "refunded";
+      var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
+      var waitingSeller = !!order.sellerEmail && !sellerApproved && !closed;
+      if (waitingSeller) { skipped += 1; return; }
       numbers[order.number] = true;
       overrides[order.number] = "delivered";
       scoped[order.number] = "delivered";
@@ -561,6 +570,7 @@
     write(GLOBAL_STATUS_KEY, overrides);
     write(ORDER_STATUS_KEY, scoped);
     state.orders = state.orders.map(function (order) {
+      if (!numbers[order.number]) return order;
       return Object.assign({}, order, { adminStatus: "delivered" });
     });
     write("dollarama-preview-all-orders", read("dollarama-preview-all-orders", []).map(function (order) {
@@ -571,7 +581,7 @@
       }
       return Object.assign({}, order, { status: "delivered", updatedAt: now, timeline: timeline });
     }));
-    return { count: pending.length, credited: credited };
+    return { count: Object.keys(numbers).length, credited: credited, skipped: skipped };
   }
   function adminSellers() {
     var seen = {};
@@ -898,16 +908,18 @@
           if (typeof order.shipping === "number") deliveryParts.push("Shipping: " + money(order.shipping));
           if (order.notes) deliveryParts.push("Note: " + esc(order.notes));
           var deliveryHtml = deliveryParts.length ? '<span class="small">' + deliveryParts.join("<br>") + "</span>" : '<span class="muted">—</span>';
+          var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
+          var waitingSeller = !!order.sellerEmail && !sellerApproved && status !== "cancelled" && status !== "refunded" && status !== "delivered";
           return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + (order.items || []).reduce(function (s, i) { return s + i.qty; }, 0) + " items</span></td>" +
             '<td><span class="cell-main">' + esc(customer.name || "Customer") + '</span><span class="cell-sub">' + esc(customer.email || order.customerEmail || "") + "</span></td>" +
             '<td><span class="cell-main">' + esc(String(customerUid)) + "</span></td>" +
             "<td>" + deliveryHtml + "</td>" +
             "<td>" + (order.sellerEmail ? '<span class="cell-main">' + esc(order.sellerName || order.sellerEmail) + '</span><span class="cell-sub">' + esc(order.sellerEmail) + "</span>" : '<span class="muted">—</span>') + "</td>" +
             "<td>" + formatDate(order.date) + "</td><td>" + money(orderTotal(order)) + "</td>" +
-            "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
+            "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + (waitingSeller ? '<span class="cell-sub">Waiting seller approval</span>' : (order.sellerEmail && sellerApproved ? '<span class="cell-sub">Seller approved</span>' : '')) + "</td>" +
             '<td><div class="table-actions"><select class="select select-sm" data-order-select="' + esc(order.number) + '">' + ORDER_FLOW.concat(["cancelled", "refunded"]).map(function (option) {
               return '<option value="' + option + '"' + (status === option ? " selected" : "") + ">" + option.replace(/_/g, " ") + "</option>";
-            }).join("") + '</select><button class="btn btn-outline btn-sm" data-order-save="' + esc(order.number) + '">Save</button></div></td></tr>';
+            }).join("") + '</select><button class="btn btn-outline btn-sm" data-order-save="' + esc(order.number) + '">Save</button>' + (waitingSeller ? '<span class="small muted">Seller approval required</span>' : '') + '</div></td></tr>';
         }).join("") + "</tbody></table></div></div>";
     }
 
@@ -947,16 +959,20 @@
               var status = adminOrderStatus(order);
               var sellerNet = sellerNetCents(orderTotal(order));
               var closed = status === "cancelled" || status === "refunded";
+              var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
+              var waitingSeller = !!order.sellerEmail && !sellerApproved && !closed && status !== "delivered";
               return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + formatDate(order.date) + "</span></td>" +
                 "<td>" + esc(order.sellerName || order.sellerEmail) + '<span class="cell-sub">' + esc(order.sellerEmail || "") + "</span></td>" +
-                "<td>" + (order.items || []).map(function (item) { var product = productById(item.productId); return esc((product ? product.name : item.name || "Item") + " × " + item.qty); }).join("<br>") + "</td>" +
+                "<td>" + (order.items || []).map(function (item) { var product = productById(item.productId); return esc((product ? product.name : item.name || "Item") + " x " + item.qty); }).join("<br>") + "</td>" +
                 "<td>" + money(orderTotal(order)) + "</td><td>" + money(sellerNet) + "</td>" +
-                "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + "</td>" +
+                "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + (waitingSeller ? '<span class="cell-sub">Waiting seller approval</span>' : (sellerApproved ? '<span class="cell-sub">Seller approved</span>' : '')) + "</td>" +
                 '<td><div class="table-actions">' + (status === "delivered"
                   ? '<span class="small muted">Credited</span>'
                   : closed
                     ? '<span class="small muted">Closed</span>'
-                    : '<button type="button" class="btn btn-outline btn-sm" data-send-deliver="' + esc(order.number) + '">Mark delivered</button>') +
+                    : (waitingSeller
+                      ? '<span class="small muted">Waiting seller approval</span>'
+                      : '<button type="button" class="btn btn-outline btn-sm" data-send-deliver="' + esc(order.number) + '">Mark delivered</button>')) +
                   '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a></div></td></tr>';
             }).join("") + "</tbody></table></div>"
             : '<div class="empty-mini">No orders sent to sellers yet. Use the form above to send an order.</div>') +
@@ -1503,22 +1519,31 @@
         var number = btn.getAttribute("data-order-save");
         var sel = document.querySelector('[data-order-select="' + CSS.escape(number) + '"]');
         if (!sel) return;
-        applyOrderStatus(number, sel.value, "Order marked " + sel.value.replace(/_/g,' ') + " by company.");
-        log("Order status updated", number + " -> " + sel.value); save(); toast("Order updated."); renderPanel(id);
+        var order = (state.orders || []).find(function (o) { return o && o.number === number; });
+        var next = sel.value;
+        var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
+        var waitingSeller = !!(order && order.sellerEmail && !sellerApproved);
+        var forward = ["confirmed", "processing", "shipped", "delivered"].indexOf(next) >= 0;
+        if (waitingSeller && forward) return toast("Seller must approve this order before admin can process it.");
+        applyOrderStatus(number, next, "Order marked " + next.replace(/_/g,' ') + " by company.");
+        log("Order status updated", number + " -> " + next); save(); toast("Order updated."); renderPanel(id);
       });
     });
     $$("#admin-panel [data-send-deliver]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var number = btn.getAttribute("data-send-deliver");
+        var order = (state.orders || []).find(function (o) { return o && o.number === number; });
+        var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
+        if (order && order.sellerEmail && !sellerApproved) return toast("Seller must approve this order before admin can mark it delivered.");
         applyOrderStatus(number, "delivered", "Delivered by the company.");
         log("Order delivered", number); save(); toast("Order marked delivered."); renderPanel(id);
       });
     });
     var deliverAllBtn = $("#admin-deliver-all") || $("#deliver-all-btn");
     if (deliverAllBtn) deliverAllBtn.addEventListener("click", function () {
-      if (!confirm("Mark all non-delivered orders as delivered and credit sellers?")) return;
+      if (!confirm("Mark all approved non-delivered orders as delivered and credit sellers? Orders waiting for seller approval will be skipped.")) return;
       var result = markAllOrdersDelivered();
-      log("Delivered all orders", result.count + " orders"); save(); toast(result.count ? (result.count + " order(s) marked delivered.") : "No orders to deliver."); renderPanel("deliverall");
+      log("Delivered all orders", result.count + " orders"); save(); toast(result.count ? (result.count + " order(s) marked delivered." + (result.skipped ? " " + result.skipped + " waiting for seller approval." : "")) : (result.skipped ? ("No orders delivered. " + result.skipped + " waiting for seller approval.") : "No orders to deliver.")); renderPanel("deliverall");
     });
     $$("#admin-panel [data-payout-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
