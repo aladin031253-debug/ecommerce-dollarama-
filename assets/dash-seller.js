@@ -541,27 +541,41 @@
     return local.slice(0, 2) + "***@" + domain;
   }
 
-  function orderAmountBox(order) {
-    var subtotal = sellerOrderTotal(order);
-    var shipping = Number(order && order.shipping) || 0;
-    var tax = Number(order && order.tax) || 0;
-    var discount = Number(order && order.discount) || 0;
-    var coupon = order && order.coupon ? String(order.coupon) : "";
-    var total = typeof (order && order.total) === "number" ? order.total : Math.max(0, subtotal - discount) + shipping + tax;
-    var profit = sellerNet(subtotal);
-    var mixed = !!(order && order.sellerApprovals) || (sellerOrderTotal(order) !== (typeof order.total === "number" ? order.total - shipping - tax + discount : subtotal));
-    return '<div class="order-amount-box" style="margin-top:.45rem;padding:.75rem .85rem;border:1px solid #e7e1d5;border-radius:12px;background:#fbfaf7">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.45rem">' +
-        '<p style="margin:0;font-size:.78rem;font-weight:800;color:#1f2a24">Order amount</p>' +
-        '<span class="small muted">' + esc(order.number || "") + '</span>' +
+  function ordersAmountSummary(orders) {
+    var subtotal = 0, shipping = 0, tax = 0, discount = 0, total = 0, profit = 0;
+    var list = Array.isArray(orders) ? orders : [];
+    list.forEach(function (order) {
+      var mine = sellerOrderTotal(order);
+      subtotal += mine;
+      profit += sellerNet(mine);
+      // Order-level charges (shipping/tax/discount/total) belong to the full
+      // order. Only include them when this seller owns the whole order so
+      // mixed-store orders don't inflate totals.
+      var orderItemsTotal = (order.items || []).reduce(function (s, it) {
+        return s + itemPriceCents(it) * (Number(it && it.qty) || 0);
+      }, 0);
+      var sellerOwnsAll = mine > 0 && orderItemsTotal > 0 && mine === orderItemsTotal;
+      if (sellerOwnsAll) {
+        shipping += Number(order.shipping) || 0;
+        tax += Number(order.tax) || 0;
+        discount += Number(order.discount) || 0;
+        total += (typeof order.total === "number" ? order.total : Math.max(0, mine - (Number(order.discount) || 0)) + (Number(order.shipping) || 0) + (Number(order.tax) || 0));
+      } else {
+        total += mine;
+      }
+    });
+    return '<div class="order-amount-box" style="padding:.85rem .9rem;border:1px solid #e7e1d5;border-radius:12px;background:#fbfaf7;min-width:0">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.55rem">' +
+        '<p style="margin:0;font-size:.82rem;font-weight:800;color:#1f2a24">Order amount</p>' +
+        '<span class="small muted">' + list.length + ' order' + (list.length === 1 ? '' : 's') + '</span>' +
       '</div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Subtotal</span><span>' + money(subtotal) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Shipping</span><span>' + (shipping ? money(shipping) : "Free") + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Tax</span><span>' + (tax ? money(tax) : money(0)) + '</span></div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Coupon' + (coupon ? ' (' + esc(coupon) + ')' : '') + '</span><span>' + (discount ? "−" + money(discount) : money(0)) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Coupon</span><span>' + (discount ? "−" + money(discount) : money(0)) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:var(--green);font-weight:700">' + money(profit) + '</span></div>' +
-      '<div class="summary-row total" style="font-size:.88rem;margin-top:.25rem;padding-top:.35rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(total) + '</span></div>' +
-      (mixed ? '<p class="small muted" style="margin:.4rem 0 0">Shipping/tax/coupon/total are the order totals. Subtotal and profit are for your items.</p>' : '') +
+      '<div class="summary-row total" style="font-size:.9rem;margin-top:.3rem;padding-top:.4rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(total) + '</span></div>' +
+      '<p class="small muted" style="margin:.45rem 0 0">Totals for the orders shown.</p>' +
     '</div>';
   }
 
@@ -587,10 +601,16 @@
           "<td>" + sellerUnits(order) + "</td>" +
           "<td>" + money(sellerOrderTotal(order)) + "</td><td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +
           '<td><div class="table-actions">' + actions + '</div></td></tr>';
-      }).join("") + "</tbody></table></div>" +
-      '<div class="order-amount-boxes" style="margin-top:.75rem;display:grid;gap:.6rem">' +
-        orders.map(orderAmountBox).join("") +
-      '</div>';
+      }).join("") + "</tbody></table></div>";
+  }
+
+  function ordersSection(orders, title, linkHtml) {
+    var list = Array.isArray(orders) ? orders : [];
+    return '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>' + esc(title || "Recent orders") + "</h2>" + (linkHtml || "") + "</div>" +
+      (list.length
+        ? '<div class="orders-layout"><div class="orders-layout-table">' + ordersTable(list) + '</div><div class="orders-layout-summary">' + ordersAmountSummary(list) + '</div></div>'
+        : ordersTable(list)) +
+      "</div>";
   }
 
   function payoutMethodLabel(payout) {
@@ -846,7 +866,11 @@
         [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + "</a></div>" + ordersTable(orders.slice(0, 3)) + "</div>" +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + '</a></div>' +
+          (orders.length
+            ? '<div class="orders-layout"><div class="orders-layout-table">' + ordersTable(orders.slice(0, 3)) + '</div><div class="orders-layout-summary">' + ordersAmountSummary(orders) + '</div></div>'
+            : ordersTable([])) +
+        "</div>" +
         '<div class="grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.7rem">' +
           '<div class="panel"><div class="panel-head"><h2>Low stock</h2><a class="link-arrow" href="#products">Products</a></div>' +
             (low.length ? low.slice(0, 5).map(function (product) { return '<p class="small" style="display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0"><span>' + esc(product.name) + '</span><span class="badge badge-yellow">' + product.stock + " left</span></p>"; }).join("") : '<div class="empty-mini">Everything is well stocked.</div>') + "</div>" +
@@ -872,7 +896,9 @@
           [["Orders received", received.length, "package"], ["In progress", inProgress, "clock"], ["Delivered", deliveredCount, "check-circle"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
-        ordersTable(received) + "</div>";
+        (received.length
+          ? '<div class="orders-layout"><div class="orders-layout-table">' + ordersTable(received) + '</div><div class="orders-layout-summary">' + ordersAmountSummary(received) + '</div></div>'
+          : ordersTable(received)) + "</div>";
     }
 
     if (id === "products") {
