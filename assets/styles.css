@@ -1921,6 +1921,7 @@ body[data-page="home"] .admin-shortcut {
 .orders-layout-summary{min-width:0}
 .orders-layout .table-wrap{margin:0}
 .orders-layout .order-amount-box{position:sticky;top:.75rem}
+.orders-table-wrap-scroll thead th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:0 1px 0 rgba(0,0,0,.06)}
 @media (max-width:980px){
   .orders-layout{grid-template-columns:1fr}
   .orders-layout .order-amount-box{position:static}

@@ -245,8 +245,14 @@
     var product = productById(item && item.productId);
     return product ? Number(product.price || 0) : 0;
   }
+  function orderTimeValue(order) {
+    var t = Date.parse(order && (order.updatedAt || order.date || order.createdAt || ""));
+    return isFinite(t) ? t : 0;
+  }
   function sellerOrders() {
-    return allOrders().filter(belongsToSeller);
+    return allOrders().filter(belongsToSeller).slice().sort(function (a, b) {
+      return orderTimeValue(b) - orderTimeValue(a);
+    });
   }
   function sellerOrderTotal(order) {
     if (isAssignedToOther(order)) return 0;
@@ -685,7 +691,7 @@
     if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
     var list = Array.isArray(orders) ? orders : [];
     var scroll = list.length > 4;
-    return '<div class="table-wrap orders-table-wrap"' + (scroll ? ' style="max-height:26rem;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+    return '<div class="table-wrap orders-table-wrap' + (scroll ? ' orders-table-wrap-scroll' : '') + '"' + (scroll ? ' style="max-height:17rem;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       list.map(function (order) {
         var status = orderStatus(order);
         var myEmail = sellerEmail();
@@ -2169,6 +2175,17 @@
     updateSellerMessageBadges();
   }
 
+  function pullSellerOrders() {
+    if (!(window.DRM_BACKEND && window.DRM_BACKEND.pullKeys)) return Promise.resolve();
+    return window.DRM_BACKEND.pullKeys(["dollarama-preview-all-orders", "dollarama-preview-notifications@@" + sellerEmail()]).then(function (res) {
+      if (res && res.changed && res.changed.length) {
+        var next = (location.hash || "#overview").slice(1);
+        if (!TITLES[next]) next = "overview";
+        if (next === "orders" || next === "overview") renderPanel(next);
+      }
+    }).catch(function () {});
+  }
+
   function renderSellerDashboard() {
     var mount = $("#seller-content");
     if (!mount) return;
@@ -2207,6 +2224,7 @@
     renderPanel(id);
     if (D.initDashMenus) D.initDashMenus();
     updateSellerMessageBadges();
+    pullSellerOrders();
     var liveSellerRefresh = function () {
       var active = document.activeElement;
       var mount = $("#seller-panel");
@@ -2275,6 +2293,7 @@
       var heading = $(".dash-head h1");
       if (heading) heading.textContent = TITLES[next];
       renderPanel(next);
+      if (next === "orders" || next === "overview") pullSellerOrders();
       var main = $(".dash-main");
       if (main) main.scrollIntoView({ block: "start" });
     });
