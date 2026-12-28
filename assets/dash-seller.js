@@ -544,13 +544,14 @@
   var selectedOrderAmount = null;
   var orderAmountMap = {};
 
+  function basicShippingCost() {
+    try { return (D.countryConfig && Number(D.countryConfig().shipping)) || Number((D.SITE && D.SITE.shipping) || 599); }
+    catch (e) { return 599; }
+  }
+
   function orderAmountData(order) {
     var mine = sellerOrderTotal(order);
-    var orderItemsTotal = (order.items || []).reduce(function (s, it) {
-      return s + itemPriceCents(it) * (Number(it && it.qty) || 0);
-    }, 0);
-    var sellerOwnsAll = mine > 0 && orderItemsTotal > 0 && mine === orderItemsTotal;
-    var shipping = Number(order.shipping) || 0;
+    var shipping = Number(order.shipping) || basicShippingCost();
     var tax = Number(order.tax) || 0;
     var discount = Number(order.discount) || 0;
     var total = typeof order.total === "number" ? order.total : Math.max(0, mine - discount) + shipping + tax;
@@ -566,9 +567,7 @@
       coupon: order && order.coupon ? String(order.coupon) : "",
       profit: profit,
       total: total,
-      note: sellerOwnsAll
-        ? "Shipping is based on the customer's country and delivery method."
-        : "Subtotal/profit are for your items. Shipping, tax, coupon and total are order totals."
+      note: ""
     };
   }
 
@@ -576,29 +575,20 @@
     var subtotal = 0, shipping = 0, tax = 0, discount = 0, total = 0, profit = 0;
     var list = Array.isArray(orders) ? orders : [];
     list.forEach(function (order) {
-      var mine = sellerOrderTotal(order);
-      subtotal += mine;
-      profit += Math.round(mine * (fees().seller / 100));
-      var orderItemsTotal = (order.items || []).reduce(function (s, it) {
-        return s + itemPriceCents(it) * (Number(it && it.qty) || 0);
-      }, 0);
-      var sellerOwnsAll = mine > 0 && orderItemsTotal > 0 && mine === orderItemsTotal;
-      if (sellerOwnsAll) {
-        shipping += Number(order.shipping) || 0;
-        tax += Number(order.tax) || 0;
-        discount += Number(order.discount) || 0;
-        total += (typeof order.total === "number" ? order.total : Math.max(0, mine - (Number(order.discount) || 0)) + (Number(order.shipping) || 0) + (Number(order.tax) || 0));
-      } else {
-        // Mixed order: only count this seller's item subtotal in total.
-        total += mine;
-      }
+      var d = orderAmountData(order);
+      subtotal += d.subtotal;
+      shipping += d.shipping;
+      tax += d.tax;
+      discount += d.discount;
+      total += d.total;
+      profit += d.profit;
     });
     return {
       number: "",
       label: "Order amount",
       subtitle: list.length + " order" + (list.length === 1 ? "" : "s"),
       subtotal: subtotal, shipping: shipping, tax: tax, discount: discount, coupon: "", profit: profit, total: total,
-      note: "Click the eye button on an order to see its details here."
+      note: ""
     };
   }
 
@@ -642,7 +632,7 @@
     if (!orders.length) return '<div class="empty-mini">No orders have been sent to you yet.</div>';
     var list = Array.isArray(orders) ? orders : [];
     var scroll = list.length > 4;
-    return '<div class="table-wrap orders-table-wrap"' + (scroll ? ' style="max-height:19rem;overflow:auto"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2.4rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+    return '<div class="table-wrap orders-table-wrap"' + (scroll ? ' style="max-height:19rem;overflow:auto"' : '') + '><table class="data-table orders-data-table" style="font-size:.74rem"><thead><tr><th style="width:2rem"></th><th>Order</th><th>Date</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       list.map(function (order) {
         var status = orderStatus(order);
         var myEmail = sellerEmail();

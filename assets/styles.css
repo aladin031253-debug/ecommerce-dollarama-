@@ -1931,3 +1931,16 @@ body[data-page="home"] .admin-shortcut {
 .order-eye-btn.is-active{opacity:1;color:var(--green)}
 .order-row-selected td{background:#f3faf6}
 .orders-data-table th,.orders-data-table td{padding:.45rem .35rem;vertical-align:middle}
+
+/* compact seller orders table */
+.orders-data-table{table-layout:fixed;width:100%}
+.orders-data-table th,.orders-data-table td{padding:.38rem .28rem !important;font-size:.72rem;white-space:nowrap}
+.orders-data-table td:nth-child(2){white-space:normal;min-width:5.5rem}
+.orders-data-table .cell-sub{font-size:.62rem}
+.orders-data-table .badge{font-size:.62rem;padding:.18rem .35rem}
+@media (max-width:640px){
+  .orders-data-table th,.orders-data-table td{padding:.32rem .2rem !important;font-size:.67rem}
+  .orders-data-table th:nth-child(3),.orders-data-table td:nth-child(3){font-size:.62rem}
+  .orders-data-table .btn-sm{padding:.2rem .35rem !important;font-size:.64rem !important}
+  .orders-data-table .cell-sub{display:none}
+}
