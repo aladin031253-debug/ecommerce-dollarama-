@@ -1356,79 +1356,97 @@
     } catch (e) { return false; }
   }
 
-  /* Admin needs every seller's scoped catalog, spending and payout rows so its
-     Users & customers wallet amount matches the seller dashboard exactly. */
+  /* Pull every scope of a scoped section table, not just the slices already
+     cached on this device. Used for public storefront data (every seller's
+     store profile + catalog) and, for admins, every seller's wallet rows.
+     Remote rows are merged against the last confirmed server copy so local
+     edits made before their push completes are not lost. */
+  async function pullAllScopesForBase(base, changed, options) {
+    options = options || {};
+    var spec = TABLES[base];
+    if (!spec || !spec.scoped) return;
+    var cursorKey = "table::" + spec.table;
+    var since = options.delta && !options.reconcile ? loadStoredCursor(cursorKey) : "";
+    // Remove rows locally that have since been tombstoned.
+    listLocalKeys().forEach(function (k) {
+      var p = parseKey(k);
+      if (!p || p.base !== base) return;
+      var clean = cleanLocalTombstonedKey(k, spec, p.scope);
+      if (clean.changed && changed.indexOf(k) === -1) changed.push(k);
+    });
+    if (since) {
+      try {
+        var resD = await rest(spec.table + "?select=scope,id,data,sort,updated_at&updated_at=gt." + encodeURIComponent(since) + "&order=scope.asc,created_at.asc");
+        if (resD && resD.error) throw resD.error;
+        var rowsD = (resD && resD.data) || [];
+        recordMaxCursor(cursorKey, rowsD);
+        var byScopeD = {};
+        rowsD.forEach(function (row) {
+          var scope = String((row && row.scope) || "").trim().toLowerCase();
+          if (!scope) return;
+          if (tombGet(spec.table, scope, String((row && row.id) || ""))) return;
+          (byScopeD[scope] = byScopeD[scope] || []).push(row);
+        });
+        Object.keys(byScopeD).forEach(function (scope) {
+          var actualKey = actualKeyFor(base, scope);
+          if (applyDeltaRowsToKey(actualKey, spec, scope, byScopeD[scope]) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+        });
+      } catch (errD) {
+        if (options.logErrors !== false) log("Scoped section incremental pull failed (" + spec.table + ")", errD && errD.message ? errD.message : errD);
+      }
+      return;
+    }
+    try {
+      var res = await rest(spec.table + "?select=scope,id,data,sort,updated_at&order=scope.asc,created_at.asc");
+      if (res && res.error) throw res.error;
+      var rawRows = (res && res.data) || [];
+      recordMaxCursor(cursorKey, rawRows);
+      var rows = rawRows.filter(function (row) {
+        return !tombGet(spec.table, String((row && row.scope) || "").trim().toLowerCase(), String((row && row.id) || ""));
+      });
+      var byScope = {};
+      rows.forEach(function (row) {
+        var scope = String((row && row.scope) || "").trim().toLowerCase();
+        if (!scope) return;
+        (byScope[scope] = byScope[scope] || []).push(row);
+      });
+      var scopes = Object.keys(byScope);
+      for (var s = 0; s < scopes.length; s++) {
+        var scope = scopes[s];
+        var actualKey = actualKeyFor(base, scope);
+        var remote = valueFromRows(spec, byScope[scope]);
+        if (!remote.hasRemote) continue;
+        var local = readLocal(actualKey);
+        var prevKnown = getKnown(actualKey);
+        var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
+        var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
+        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
+        setKnown(actualKey, remote.known);
+        if (setLocalIfChanged(actualKey, unioned) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+        else if (remoteChanged && changed.indexOf(actualKey) === -1) changed.push(actualKey);
+      }
+    } catch (err) {
+      if (options.logErrors !== false) log("Scoped section pull failed (" + spec.table + ")", err && err.message ? err.message : err);
+    }
+  }
+
+  /* Store profiles and seller catalogs are public storefront data: every
+     device pulls every seller's scope so store search and store pages can
+     show seller-created stores (for example "Azmat mart") and their products. */
+  async function pullAllPublicStorefrontScopes(changed, options) {
+    await pullAllScopesForBase("dollarama-preview-store-profile", changed, options);
+    await pullAllScopesForBase("dollarama-preview-seller-catalog", changed, options);
+  }
+
+  /* Admin needs every seller's scoped spending and payout rows so its
+     Users & customers wallet amount matches the seller dashboard exactly.
+     (Catalogs are already pulled for every device above.) */
   async function pullAllSellerWalletScopes(changed, options) {
     options = options || {};
     if (!isAdminSession()) return;
-    var bases = ["dollarama-preview-seller-catalog", "dollarama-preview-seller-spending", "dollarama-preview-seller-payouts"];
+    var bases = ["dollarama-preview-seller-spending", "dollarama-preview-seller-payouts"];
     for (var b = 0; b < bases.length; b++) {
-      var base = bases[b];
-      var spec = TABLES[base];
-      if (!spec || !spec.scoped) continue;
-      var cursorKey = "table::" + spec.table;
-      var since = options.delta && !options.reconcile ? loadStoredCursor(cursorKey) : "";
-      // Remove rows locally that have since been tombstoned.
-      listLocalKeys().forEach(function (k) {
-        var p = parseKey(k);
-        if (!p || p.base !== base) return;
-        var clean = cleanLocalTombstonedKey(k, spec, p.scope);
-        if (clean.changed && changed.indexOf(k) === -1) changed.push(k);
-      });
-      if (since) {
-        try {
-          var resD = await rest(spec.table + "?select=scope,id,data,sort,updated_at&updated_at=gt." + encodeURIComponent(since) + "&order=scope.asc,created_at.asc");
-          if (resD && resD.error) throw resD.error;
-          var rowsD = (resD && resD.data) || [];
-          recordMaxCursor(cursorKey, rowsD);
-          var byScopeD = {};
-          rowsD.forEach(function (row) {
-            var scope = String((row && row.scope) || "").trim().toLowerCase();
-            if (!scope) return;
-            if (tombGet(spec.table, scope, String((row && row.id) || ""))) return;
-            (byScopeD[scope] = byScopeD[scope] || []).push(row);
-          });
-          Object.keys(byScopeD).forEach(function (scope) {
-            var actualKey = actualKeyFor(base, scope);
-            if (applyDeltaRowsToKey(actualKey, spec, scope, byScopeD[scope]) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
-          });
-        } catch (errD) {
-          if (options.logErrors !== false) log("Seller wallet scopes incremental pull failed (" + spec.table + ")", errD && errD.message ? errD.message : errD);
-        }
-        continue;
-      }
-      try {
-        var res = await rest(spec.table + "?select=scope,id,data,sort,updated_at&order=scope.asc,created_at.asc");
-        if (res && res.error) throw res.error;
-        var rawRows = (res && res.data) || [];
-        recordMaxCursor(cursorKey, rawRows);
-        var rows = rawRows.filter(function (row) {
-          return !tombGet(spec.table, String((row && row.scope) || "").trim().toLowerCase(), String((row && row.id) || ""));
-        });
-        var byScope = {};
-        rows.forEach(function (row) {
-          var scope = String((row && row.scope) || "").trim().toLowerCase();
-          if (!scope) return;
-          (byScope[scope] = byScope[scope] || []).push(row);
-        });
-        var scopes = Object.keys(byScope);
-        for (var s = 0; s < scopes.length; s++) {
-          var scope = scopes[s];
-          var actualKey = actualKeyFor(base, scope);
-          var remote = valueFromRows(spec, byScope[scope]);
-          if (!remote.hasRemote) continue;
-          var local = readLocal(actualKey);
-          var prevKnown = getKnown(actualKey);
-          var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
-          var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
-          var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
-          setKnown(actualKey, remote.known);
-          if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
-          else if (remoteChanged) changed.push(actualKey);
-        }
-      } catch (err) {
-        if (options.logErrors !== false) log("Seller wallet scopes pull failed (" + spec.table + ")", err && err.message ? err.message : err);
-      }
+      await pullAllScopesForBase(bases[b], changed, options);
     }
   }
 
@@ -1458,6 +1476,7 @@
         });
       }));
     }
+    await pullAllPublicStorefrontScopes(changed, options);
     await pullAllSellerApplicationScopes(changed, options);
     await pullAllSellerWalletScopes(changed, options);
     return changed;

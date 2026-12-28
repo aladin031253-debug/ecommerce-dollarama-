@@ -110,8 +110,21 @@
     var assigned = orderSellerEmail(order);
     return !!assigned && assigned !== sellerEmail();
   }
+  function itemSellerEmail(item) {
+    return String((item && (item.sellerEmail || item.seller_email)) || "").trim().toLowerCase();
+  }
+  /* Which order lines belong to this seller:
+     - an order addressed to this seller (order.sellerEmail) → every line;
+     - a line tagged with a sellerEmail → only that seller (storefront orders);
+     - an untagged line → the legacy catalog-id match (marketplace orders). */
+  function itemBelongsToSeller(item, ids, assigned) {
+    if (assigned) return true;
+    var tagged = itemSellerEmail(item);
+    if (tagged) return tagged === sellerEmail();
+    return ids.indexOf(Number(item && item.productId)) !== -1;
+  }
   function matchesMyCatalog(order, ids) {
-    return (order.items || []).some(function (item) { return ids.indexOf(Number(item && item.productId)) !== -1; });
+    return (order.items || []).some(function (item) { return itemBelongsToSeller(item, ids, false); });
   }
   function statusOverrides() { return read(ORDER_STATUS_KEY, {}); }
   function globalStatusOverrides() { return read(GLOBAL_STATUS_KEY, {}); }
@@ -176,7 +189,7 @@
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).reduce(function (sum, item) {
-      if (!assigned && ids.indexOf(Number(item && item.productId)) === -1) return sum;
+      if (!itemBelongsToSeller(item, ids, assigned)) return sum;
       return sum + itemPriceCents(item) * (Number(item && item.qty) || 0);
     }, 0);
   }
@@ -185,7 +198,7 @@
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).reduce(function (sum, item) {
-      return (assigned || ids.indexOf(Number(item && item.productId)) !== -1) ? sum + (Number(item && item.qty) || 0) : sum;
+      return itemBelongsToSeller(item, ids, assigned) ? sum + (Number(item && item.qty) || 0) : sum;
     }, 0);
   }
   function sellerItems(order) {
@@ -193,7 +206,7 @@
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).filter(function (item) {
-      return assigned || ids.indexOf(Number(item && item.productId)) !== -1;
+      return itemBelongsToSeller(item, ids, assigned);
     }).map(function (item) {
       var product = productById(item.productId);
       return {
@@ -203,6 +216,12 @@
         price: itemPriceCents(item)
       };
     });
+  }
+  function myOrderItems(order) {
+    if (!order || !Array.isArray(order.items)) return [];
+    var ids = catalogIds();
+    var assigned = isAssignedToMe(order);
+    return order.items.filter(function (item) { return itemBelongsToSeller(item, ids, assigned); });
   }
   function payouts() {
     var stored = read(PAYOUT_KEY, null);
@@ -458,7 +477,13 @@
     return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Your total</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
       orders.map(function (order) {
         var status = orderStatus(order);
-        var needsApproval = ["pending", "placed", "awaiting_approval", "awaiting_seller_approval"].indexOf(status) !== -1;
+        var myEmail = sellerEmail();
+        var alreadyApprovedByMe = !!(order.sellerApprovals && order.sellerApprovals[myEmail]);
+        // A mixed-store cart is "processing" once the first seller approves;
+        // the other sellers still need their own Approve (tracked per seller in
+        // order.sellerApprovals) and their stock is only deducted on that click.
+        var needsApproval = ["pending", "placed", "awaiting_approval", "awaiting_seller_approval"].indexOf(status) !== -1 ||
+          (status === "processing" && !!order.sellerApprovals && !alreadyApprovedByMe);
         var actions = needsApproval
           ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-order-reject="' + esc(order.number) + '">Reject</button>'
@@ -1573,10 +1598,12 @@
         var num = btn.getAttribute("data-order-approve");
         var all = read("dollarama-preview-all-orders", []);
         var target = (Array.isArray(all) ? all : []).find(function (order) { return String(order.number) === String(num); });
+        var alreadyMine = !!(target && target.sellerApprovals && target.sellerApprovals[sellerEmail()]);
+        if (alreadyMine) return;
         if (target && Array.isArray(target.items)) {
           var cat = catalog();
           var missing = [];
-          target.items.forEach(function (it) {
+          myOrderItems(target).forEach(function (it) {
             var pid = Number(it.productId || it.id);
             var qty = Math.max(1, Number(it.qty) || 1);
             var found = cat.find(function (p) { return Number(p.id) === pid; });
@@ -1597,7 +1624,9 @@
         all = Array.isArray(all) ? all.map(function (order) {
           if (String(order.number) !== String(num)) return order;
           var now = new Date().toISOString();
-          var next = Object.assign({}, order, { status: "processing", updatedAt: now, sellerApprovedAt: now });
+          var approvals = Object.assign({}, order.sellerApprovals || {});
+          approvals[sellerEmail()] = now;
+          var next = Object.assign({}, order, { status: "processing", updatedAt: now, sellerApprovedAt: order.sellerApprovedAt || now, sellerApprovals: approvals });
           next.timeline = Array.isArray(order.timeline) ? order.timeline.slice() : [];
           next.timeline.push({ status: "processing", message: "Seller approved the order.", date: now });
           return next;
@@ -1608,7 +1637,7 @@
           var cat2 = catalog();
           var changed2 = false;
           var stockNow2 = new Date().toISOString();
-          target.items.forEach(function (it) {
+          myOrderItems(target).forEach(function (it) {
             var pid = Number(it.productId || it.id);
             var qty = Math.max(1, Number(it.qty) || 1);
             var found = cat2.find(function (p) { return Number(p.id) === pid; });
@@ -1640,7 +1669,7 @@
           var catalogList = catalog();
           var changed = false;
           var stockNow = new Date().toISOString();
-          target.items.forEach(function (it) {
+          myOrderItems(target).forEach(function (it) {
             var pid = Number(it.productId || it.id);
             var qty = Math.max(0, Number(it.qty) || 0);
             var found = catalogList.find(function (p) { return Number(p.id) === pid; });

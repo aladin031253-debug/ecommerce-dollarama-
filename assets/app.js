@@ -315,13 +315,40 @@
     notifications = read(NOTIF_KEY, []);
   }
 
-  function productIdFromKey(key) { return Number(String(key).split("|")[0]); }
+  /* Cart keys are "<productId>" or "<productId>|variant". Seller storefront
+     listings add "@@<seller email>" before the optional variant so the same
+     static product bought from different sellers keeps its own price/stock. */
+  function productIdFromKey(key) { return Number(String(key).split("|")[0].split("@@")[0]); }
+  function sellerEmailFromKey(key) {
+    var base = String(key).split("|")[0];
+    var at = base.indexOf("@@");
+    return at === -1 ? "" : base.slice(at + 2).trim().toLowerCase();
+  }
+  function cartKeyFor(id, variant, sellerEmail) {
+    var base = sellerEmail ? id + "@@" + String(sellerEmail).trim().toLowerCase() : String(id);
+    return variant ? base + "|" + variant : base;
+  }
+  function productForKey(key) {
+    var id = productIdFromKey(key);
+    var seller = sellerEmailFromKey(key);
+    if (seller) {
+      var listing = findSellerListing(id, seller);
+      if (listing) return listing;
+    }
+    return PRODUCTS.find(function (item) { return item.id === id; }) || null;
+  }
+  function cartQtyCap(product) {
+    if (!product) return 0;
+    var stock = Number(product.stock) || 0;
+    if (product._sellerListing && stock <= 0) return 99; // On demand: seller sources after the order.
+    return Math.max(0, Math.floor(stock));
+  }
   function cartCount() {
     return Object.keys(cart).reduce(function (sum, key) { return sum + (cart[key].qty || 0); }, 0);
   }
   function cartEntries() {
     return Object.keys(cart).map(function (key) {
-      var product = PRODUCTS.find(function (item) { return item.id === productIdFromKey(key); });
+      var product = productForKey(key);
       if (!product) return null;
       return { key: key, product: product, qty: cart[key].qty, variant: cart[key].variant };
     }).filter(Boolean);
@@ -331,12 +358,16 @@
   }
   function saveCart() { write(CART_KEY, cart); }
 
-  function addToCart(id, quantity, variant) {
-    var product = PRODUCTS.find(function (item) { return item.id === id; });
+  function addToCart(id, quantity, variant, sellerEmail) {
+    var seller = String(sellerEmail || "").trim().toLowerCase();
+    var product = seller ? findSellerListing(Number(id), seller) : null;
+    if (!product && !seller) product = PRODUCTS.find(function (item) { return item.id === Number(id); });
     if (!product) return;
-    var key = variant ? id + "|" + variant : String(id);
+    var cap = cartQtyCap(product);
+    if (cap <= 0) { toast(product.name + " is out of stock."); return; }
+    var key = cartKeyFor(product.id, variant, product._sellerListing ? seller : "");
     var entry = cart[key] || { qty: 0, variant: variant || null };
-    entry.qty = Math.min(product.stock, entry.qty + (quantity || 1));
+    entry.qty = Math.min(cap, entry.qty + (quantity || 1));
     entry.variant = variant || entry.variant || null;
     cart[key] = entry;
     saveCart();
@@ -346,10 +377,11 @@
   }
 
   function setCartQty(key, quantity) {
-    var product = PRODUCTS.find(function (item) { return item.id === productIdFromKey(key); });
-    if (!product) return;
-    if (quantity <= 0) delete cart[key];
-    else cart[key].qty = Math.min(product.stock, quantity);
+    var product = productForKey(key);
+    if (!product) { delete cart[key]; saveCart(); updateBadges(); return; }
+    var cap = cartQtyCap(product);
+    if (quantity <= 0 || cap <= 0) delete cart[key];
+    else cart[key].qty = Math.min(cap, quantity);
     saveCart();
     updateBadges();
     if (document.body.dataset.page === "cart") renderCart();
@@ -517,28 +549,29 @@ function stars(rating) {
   function reviewCountLabel(count) {
     return count + " review" + (count === 1 ? "" : "s");
   }
-  function storefrontProductsVisible() { return currentRole() === "admin"; }
   function productCard(product) {
-    if (!storefrontProductsVisible()) return "";
     var off = discountPercent(product);
     var summary = ratingSummary(product);
+    var href = productHref(product);
+    var onDemand = !!(product._sellerListing && !(Number(product.stock) > 0));
     return '<article class="product-card reveal">' +
       '<div class="product-art" style="--hue:' + product.hue + '">' +
-        '<a class="art-link" href="product.html?id=' + product.id + '" aria-label="View ' + escapeHtml(product.name) + '">' +
+        '<a class="art-link" href="' + href + '" aria-label="View ' + escapeHtml(product.name) + '">' +
           '<img src="' + productImage(product, 1) + '" alt="" loading="lazy" width="600" height="600">' +
         "</a>" +
         (off ? '<span class="badge badge-dark deal-badge">-' + off + "%</span>" : "") +
         '<button class="wish-btn" type="button" data-wish="' + product.id + '" aria-pressed="' + wishlist.has(product.id) + '" aria-label="Save ' + escapeHtml(product.name) + ' to wishlist">' + icon("heart", 14) + "</button>" +
-        '<button class="quick-btn" type="button" data-quick="' + product.id + '" aria-label="Quick view ' + escapeHtml(product.name) + '">' + icon("eye", 14) + "</button>" +
+        '<button class="quick-btn" type="button" data-quick="' + product.id + '"' + (product._sellerListing && product.sellerEmail ? ' data-quick-seller="' + escapeHtml(product.sellerEmail) + '"' : "") + ' aria-label="Quick view ' + escapeHtml(product.name) + '">' + icon("eye", 14) + "</button>" +
       "</div>" +
       '<div class="product-body">' +
         '<p class="product-store">' + escapeHtml(product.store) + "</p>" +
-        '<a class="product-name" href="product.html?id=' + product.id + '">' + escapeHtml(product.name) + "</a>" +
+        '<a class="product-name" href="' + href + '">' + escapeHtml(product.name) + "</a>" +
         '<div class="rating"><span class="stars" aria-hidden="true">' + stars(summary.rating) + "</span><span>" + summary.rating.toFixed(1) + " (" + summary.count + ")</span></div>" +
         '<div class="price-row"><span class="price">' + money(product.price) + "</span>" +
           (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") +
+          (onDemand ? '<span class="badge badge-yellow" style="margin-left:auto">On demand</span>' : "") +
         "</div>" +
-        '<button type="button" class="btn btn-outline btn-sm add-btn" data-add="' + product.id + '">Add to cart</button>' +
+        '<button type="button" class="btn btn-outline btn-sm add-btn" data-add="' + product.id + '"' + (product._sellerListing && product.sellerEmail ? ' data-add-seller="' + escapeHtml(product.sellerEmail) + '"' : "") + '>Add to cart</button>' +
       "</div>" +
     "</article>";
   }
@@ -1171,8 +1204,9 @@ function stars(rating) {
   }
 
   /* ── quick view ──────────────────────────────────── */
-  function openQuickView(id) {
-    var product = PRODUCTS.find(function (item) { return item.id === id; });
+  function openQuickView(id, sellerEmail) {
+    var product = sellerEmail ? findSellerListing(id, sellerEmail) : null;
+    if (!product) product = PRODUCTS.find(function (item) { return item.id === id; });
     if (!product) return;
     var dialog = $("#quick-dialog");
     if (!dialog) {
@@ -1193,22 +1227,23 @@ function stars(rating) {
           '<div class="rating" style="margin-top:.3rem"><span class="stars" aria-hidden="true">' + stars(summary.rating) + "</span><span>" + summary.rating.toFixed(1) + " (" + reviewCountLabel(summary.count) + ")</span></div>" +
           '<div class="pd-price" style="margin-top:.6rem"><span class="now" style="font-size:1.5rem">' + money(product.price) + "</span>" + (product.compareAt ? '<span class="was">' + money(product.compareAt) + "</span>" : "") + "</div>" +
           '<p class="small muted" style="margin-top:.5rem">' + escapeHtml(product.description) + "</p>" +
-          '<p class="small" style="margin-top:.4rem"><span class="badge badge-green">' + product.stock + " in stock</span></p>" +
+          '<p class="small" style="margin-top:.4rem"><span class="badge ' + (product.stock > 0 ? "badge-green" : "badge-yellow") + '">' + (product.stock > 0 ? product.stock + " in stock" : (product._sellerListing ? "On demand" : "Out of stock")) + "</span></p>" +
           '<div class="pd-buy">' +
             '<div class="qty" role="group" aria-label="Quantity"><button type="button" data-quick-qty="-1" aria-label="Decrease quantity">−</button><output id="quick-qty">1</output><button type="button" data-quick-qty="1" aria-label="Increase quantity">+</button></div>' +
             '<button type="button" class="btn btn-dark btn-sm" id="quick-add">Add to cart</button>' +
           "</div>" +
-          '<a class="link-arrow" href="product.html?id=' + product.id + '" style="margin-top:.8rem;display:inline-flex">Full details ' + icon("arrow", 12) + "</a>" +
+          '<a class="link-arrow" href="' + productHref(product) + '" style="margin-top:.8rem;display:inline-flex">Full details ' + icon("arrow", 12) + "</a>" +
         "</div>" +
       "</div>";
+    var maxQty = product._sellerListing && !(Number(product.stock) > 0) ? 99 : Math.max(1, Number(product.stock) || 1);
     $$("[data-quick-qty]", dialog).forEach(function (button) {
       button.addEventListener("click", function () {
-        quantity = Math.max(1, Math.min(product.stock, quantity + Number(button.dataset.quickQty)));
+        quantity = Math.max(1, Math.min(maxQty, quantity + Number(button.dataset.quickQty)));
         $("#quick-qty", dialog).textContent = String(quantity);
       });
     });
     $("#quick-add", dialog).addEventListener("click", function () {
-      addToCart(product.id, quantity);
+      addToCart(product.id, quantity, null, product.sellerEmail || "");
       dialog.close();
     });
     $$("[data-dialog-close]", dialog).forEach(function (button) {
@@ -1241,26 +1276,212 @@ function stars(rating) {
     if (apply) apply.hidden = !signedIn || isSeller;
   }
 
-  var heroStoreCache = null;
-  function heroStores() {
-    if (heroStoreCache) return heroStoreCache;
-    var map = {};
-    (PRODUCTS || []).forEach(function (product) {
-      var slug = product.storeSlug || product.store || "store";
-      var entry = map[slug] || (map[slug] = {
-        name: product.store || "Independent store", slug: slug, count: 0,
-        categories: {}, hue: product.hue || 45, emoji: product.emoji || "S"
-      });
-      entry.count += 1;
-      if (product.category) entry.categories[product.category] = true;
-    });
-    heroStoreCache = Object.keys(map).map(function (key) {
-      var entry = map[key];
-      entry.categoryList = Object.keys(entry.categories).sort();
-      return entry;
-    });
-    return heroStoreCache;
+  /* ── marketplace storefront index (static catalog + seller stores) ──
+     Every seller gets a scoped store profile and catalog (for example
+     dollarama-preview-store-profile@@seller@example.com). Those scopes are
+     synchronized to every device by assets/backend.js. The store search, shop
+     and product pages read them live so seller-created stores such as
+     "Azmat mart" are discoverable and show all of their listed products. */
+  function localJson(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (error) { return fallback; }
   }
+  function scopedStorageEntries(base) {
+    var prefix = base + "@@";
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key || key.indexOf(prefix) !== 0) continue;
+        var email = key.slice(prefix.length).trim().toLowerCase();
+        if (!email || email === "guest") continue;
+        var raw = localStorage.getItem(key);
+        if (raw === null) continue;
+        try { out.push({ email: email, value: JSON.parse(raw) }); } catch (error) { /* ignore corrupt slice */ }
+      }
+    } catch (error) { /* storage may be blocked */ }
+    return out;
+  }
+  function storeSlugify(value) {
+    return String(value || "store").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "store";
+  }
+  function storeHue(value) {
+    var text = String(value || "store");
+    var hash = 0;
+    for (var i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) % 360;
+    return hash;
+  }
+  function categorySlugFor(name, fallback) {
+    var value = String(name || "").trim();
+    if (!value) return fallback || "general";
+    var lower = value.toLowerCase();
+    var found = (CATEGORIES || []).find(function (cat) {
+      return String(cat.slug || "").toLowerCase() === lower || String(cat.name || "").toLowerCase() === lower;
+    });
+    return found ? found.slug : (fallback || storeSlugify(value));
+  }
+  function storeNameForScope(email, profile) {
+    var name = profile && String(profile.name || "").trim();
+    if (name) return name;
+    var application = sellerApplicationFor(email);
+    if (application && String(application.store || "").trim()) return String(application.store).trim();
+    var account = read("dollarama-preview-registered-users", []).find(function (entry) {
+      return String((entry && entry.email) || "").trim().toLowerCase() === email;
+    });
+    if (account) {
+      var accountStore = String(account.storeName || account.store || account.name || "").trim();
+      if (accountStore) return accountStore;
+    }
+    return "Seller store";
+  }
+  function sellerListingProduct(item, store, email) {
+    if (!item || typeof item !== "object") return null;
+    var baseId = Number(item.id);
+    var base = isFinite(baseId) ? (PRODUCTS || []).find(function (product) { return Number(product.id) === baseId; }) : null;
+    var name = String(item.name || (base && base.name) || "").trim();
+    if (!name) return null;
+    var price = Number(item.price);
+    if (!isFinite(price) || price < 0) price = base ? Number(base.price) || 0 : 0;
+    var stock = Number(item.stock);
+    if (!isFinite(stock) || stock < 0) stock = 0;
+    var category = String(item.category || (base && base.category) || "General").trim() || "General";
+    return Object.assign({}, base || {}, {
+      id: isFinite(baseId) ? baseId : (base ? base.id : 0),
+      name: name,
+      price: Math.round(price),
+      compareAt: base && base.compareAt && Number(base.compareAt) > Math.round(price) ? base.compareAt : 0,
+      stock: Math.floor(stock),
+      category: category,
+      categorySlug: categorySlugFor(category, base && base.categorySlug),
+      store: store.name,
+      storeSlug: store.slug,
+      sellerEmail: email,
+      brand: (base && base.brand) || store.name,
+      description: String(item.description || (base && base.description) || "").trim(),
+      colors: (base && base.colors) || [],
+      sizes: (base && base.sizes) || [],
+      rating: (base && Number(base.rating)) || 0,
+      reviews: (base && Number(base.reviews)) || 0,
+      hue: base && isFinite(Number(base.hue)) ? Number(base.hue) : store.hue,
+      emoji: (base && base.emoji) || store.emoji,
+      images: item.image ? [item.image] : ((base && base.images) || []),
+      _storeId: store.id,
+      _sellerListing: true
+    });
+  }
+  function storefrontIndex() {
+    var stores = [];
+    var staticMap = {};
+    (PRODUCTS || []).forEach(function (product) {
+      var slug = product.storeSlug || storeSlugify(product.store);
+      var id = "static:" + slug;
+      var store = staticMap[id];
+      if (!store) {
+        store = staticMap[id] = {
+          id: id, key: id, name: product.store || "Independent store", slug: slug,
+          source: "static", hue: Number(product.hue) || 45, emoji: product.emoji || "S", products: []
+        };
+        stores.push(store);
+      }
+      store.products.push(Object.assign({}, product, { _storeId: id }));
+    });
+    var profiles = {};
+    var catalogs = {};
+    var emails = [];
+    function addEmail(value) {
+      var email = String(value || "").trim().toLowerCase();
+      if (email && emails.indexOf(email) === -1) emails.push(email);
+    }
+    scopedStorageEntries("dollarama-preview-store-profile").forEach(function (entry) {
+      if (entry.value && typeof entry.value === "object" && !Array.isArray(entry.value)) {
+        profiles[entry.email] = entry.value;
+        addEmail(entry.email);
+      }
+    });
+    scopedStorageEntries("dollarama-preview-seller-catalog").forEach(function (entry) {
+      if (Array.isArray(entry.value)) {
+        catalogs[entry.email] = entry.value;
+        addEmail(entry.email);
+      }
+    });
+    function addApprovedApplication(app) {
+      if (!app || typeof app !== "object") return;
+      if (String(app.status || "").toLowerCase() !== "approved") return;
+      addEmail(app.email);
+    }
+    scopedStorageEntries("dollarama-preview-seller-application").forEach(function (entry) {
+      addApprovedApplication(entry.value);
+    });
+    addApprovedApplication(localJson("dollarama-preview-seller-application", null));
+    var legacyApplications = localJson("dollarama-preview-seller-applications", []);
+    if (Array.isArray(legacyApplications)) legacyApplications.forEach(addApprovedApplication);
+
+    emails.forEach(function (email) {
+      var profile = profiles[email] || null;
+      var catalog = catalogs[email] || [];
+      var application = sellerApplicationFor(email);
+      var approved = !!(application && String(application.status || "").toLowerCase() === "approved");
+      if (!profile && !catalog.length && !approved) return;
+      var name = storeNameForScope(email, profile);
+      var store = {
+        id: "seller:" + email, key: "seller:" + email, name: name,
+        slug: "seller-" + storeSlugify(name), source: "seller",
+        sellerEmail: email, ownerEmail: email,
+        tagline: String((profile && profile.tagline) || "").trim(),
+        description: String((profile && profile.description) || "").trim(),
+        hue: storeHue(email || name),
+        emoji: (name.trim().slice(0, 2) || "S").toUpperCase(),
+        products: []
+      };
+      catalog.forEach(function (item) {
+        var listing = sellerListingProduct(item, store, email);
+        if (listing) store.products.push(listing);
+      });
+      stores.push(store);
+    });
+
+    var products = [];
+    stores.forEach(function (store) {
+      var categories = {};
+      store.products.forEach(function (product) {
+        if (product.category) categories[product.category] = true;
+        products.push(product);
+      });
+      store.count = store.products.length;
+      store.categories = categories;
+      store.categoryList = Object.keys(categories).sort();
+      var ratingTotal = store.products.reduce(function (sum, product) { return sum + (Number(product.rating) || 0); }, 0);
+      store.average = store.products.length ? ratingTotal / store.products.length : 0;
+    });
+    return { stores: stores, products: products };
+  }
+  function marketplaceStores() { return storefrontIndex().stores; }
+  function storefrontProducts() { return storefrontIndex().products; }
+  function storesForQuery(query) {
+    var value = String(query || "").trim().toLowerCase();
+    if (!value) return [];
+    return marketplaceStores().filter(function (store) {
+      return String(store.name || "").toLowerCase().indexOf(value) !== -1 ||
+        String(store.slug || "").toLowerCase().indexOf(value) !== -1;
+    });
+  }
+  function findSellerListing(id, sellerEmail) {
+    var email = String(sellerEmail || "").trim().toLowerCase();
+    var pid = Number(id);
+    if (!email) return null;
+    var store = marketplaceStores().find(function (entry) { return entry.source === "seller" && entry.sellerEmail === email; });
+    if (!store) return null;
+    return store.products.find(function (product) { return Number(product.id) === pid; }) || null;
+  }
+  function productHref(product) {
+    var id = product && product.id !== undefined ? product.id : "";
+    var href = "product.html?id=" + encodeURIComponent(id);
+    if (product && product._sellerListing && product.sellerEmail) href += "&seller=" + encodeURIComponent(product.sellerEmail);
+    return href;
+  }
+  function heroStores() { return marketplaceStores(); }
 
   function initHeroSearch() {
     var form = $("#hero-search");
@@ -1280,8 +1501,16 @@ function stars(rating) {
       var query = raw.toLowerCase();
       if (!query) { close(); return; }
       var html = "";
+      function storeRank(store) {
+        var storeName = String(store.name || "").toLowerCase();
+        if (storeName === query) return 0;
+        if (storeName.indexOf(query) === 0) return 1;
+        return 2;
+      }
       var stores = heroStores().filter(function (store) {
-        return store.name.toLowerCase().indexOf(query) !== -1;
+        return String(store.name || "").toLowerCase().indexOf(query) !== -1;
+      }).sort(function (a, b) {
+        return (storeRank(a) - storeRank(b)) || ((b.count || 0) - (a.count || 0)) || String(a.name).localeCompare(String(b.name));
       }).slice(0, 6);
       if (stores.length) {
         html += '<p class="suggest-label">Stores</p>' + stores.map(function (store) {
@@ -1292,12 +1521,12 @@ function stars(rating) {
         }).join("");
       }
       if (currentRole() === "admin") {
-        var products = PRODUCTS.filter(function (product) {
+        var products = storefrontProducts().filter(function (product) {
           return [product.name, product.brand, product.store, product.category].join(" ").toLowerCase().indexOf(query) !== -1;
         }).slice(0, 6);
         if (products.length) {
           html += '<p class="suggest-label">Products</p>' + products.map(function (product) {
-            return '<a class="suggest-item" href="product.html?id=' + product.id + '">' +
+            return '<a class="suggest-item" href="' + productHref(product) + '">' +
               '<img src="' + productImage(product, 1) + '" alt="" width="44" height="44">' +
               '<span class="suggest-text"><span class="suggest-name">' + escapeHtml(product.name) + '</span><span class="suggest-meta">' + escapeHtml(product.store) + " · " + escapeHtml(product.category) + "</span></span>" +
               '<span class="suggest-price">' + money(product.price) + "</span></a>";
@@ -1325,6 +1554,16 @@ function stars(rating) {
     });
     document.addEventListener("click", function (event) {
       if (!form.contains(event.target)) close();
+    });
+    function refreshIfOpen() {
+      if (box.hidden || !input.value.trim()) return;
+      render();
+    }
+    window.addEventListener("drm:sync", refreshIfOpen);
+    window.addEventListener("drm:sync-ready", refreshIfOpen);
+    window.addEventListener("storage", function (event) {
+      var key = event && event.key ? String(event.key) : "";
+      if (!key || key === "dollarama-preview-registered-users" || key.indexOf("dollarama-preview-role-overrides") === 0 || key.indexOf("dollarama-preview-seller-application") === 0 || key.indexOf("dollarama-preview-store-profile") === 0 || key.indexOf("dollarama-preview-seller-catalog") === 0) refreshIfOpen();
     });
   }
 
@@ -1377,24 +1616,53 @@ function stars(rating) {
     var maxInput = $("#shop-max");
     if (!category) return;
 
-    category.innerHTML = '<option value="">All categories</option>' + CATEGORIES.map(function (item) {
-      return '<option value="' + item.slug + '">' + escapeHtml(item.name) + "</option>";
-    }).join("");
-    var brands = Array.from(new Set(PRODUCTS.map(function (product) { return product.brand; }))).sort();
-    if (brand) brand.innerHTML = '<option value="">All brands</option>' + brands.map(function (name) { return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>"; }).join("");
-    var colors = Array.from(new Set(PRODUCTS.reduce(function (list, product) { return list.concat(product.colors || []); }, []))).sort();
-    if (color) color.innerHTML = '<option value="">Any colour</option>' + colors.map(function (name) { return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>"; }).join("");
-    var sizes = Array.from(new Set(PRODUCTS.reduce(function (list, product) { return list.concat(product.sizes || []); }, []))).sort();
-    if (size) size.innerHTML = '<option value="">Any size</option>' + sizes.map(function (name) { return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>"; }).join("");
+    function populateOptions(values) {
+      values = values || {};
+      var all = storefrontProducts();
+      var catMap = {};
+      var catList = [];
+      (CATEGORIES || []).forEach(function (item) {
+        if (!item || !item.slug || catMap[item.slug]) return;
+        catMap[item.slug] = item.name;
+        catList.push({ slug: item.slug, name: item.name });
+      });
+      all.forEach(function (product) {
+        var slug = product.categorySlug || storeSlugify(product.category);
+        if (!slug || catMap[slug]) return;
+        catMap[slug] = product.category || slug;
+        catList.push({ slug: slug, name: product.category || slug });
+      });
+      var currentCategory = values.category !== undefined ? values.category : category.value;
+      category.innerHTML = '<option value="">All categories</option>' + catList.map(function (item) {
+        return '<option value="' + escapeHtml(item.slug) + '">' + escapeHtml(item.name) + "</option>";
+      }).join("");
+      category.value = catMap[currentCategory] ? currentCategory : "";
+
+      function fillSelect(select, placeholder, list, current) {
+        if (!select) return;
+        select.innerHTML = '<option value="">' + placeholder + "</option>" + list.map(function (name) {
+          return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>";
+        }).join("");
+        select.value = list.indexOf(current) !== -1 ? current : "";
+      }
+      var brands = Array.from(new Set(all.map(function (product) { return product.brand; }).filter(Boolean))).sort();
+      fillSelect(brand, "All brands", brands, values.brand !== undefined ? values.brand : (brand ? brand.value : ""));
+      var colors = Array.from(new Set(all.reduce(function (list, product) { return list.concat(product.colors || []); }, []).filter(Boolean))).sort();
+      fillSelect(color, "Any colour", colors, values.color !== undefined ? values.color : (color ? color.value : ""));
+      var sizes = Array.from(new Set(all.reduce(function (list, product) { return list.concat(product.sizes || []); }, []).filter(Boolean))).sort();
+      fillSelect(size, "Any size", sizes, values.size !== undefined ? values.size : (size ? size.value : ""));
+    }
 
     var search = $("#shop-q");
     var sort = $("#shop-sort");
     var wishFilter = $("#wish-filter");
     if (search) search.value = params.get("q") || "";
-    category.value = params.get("cat") || "";
-    if (brand) brand.value = params.get("brand") || "";
-    if (color) color.value = params.get("color") || "";
-    if (size) size.value = params.get("size") || "";
+    populateOptions({
+      category: params.get("cat") || "",
+      brand: params.get("brand") || "",
+      color: params.get("color") || "",
+      size: params.get("size") || ""
+    });
     if (stock) stock.value = params.get("stock") || "";
     if (minInput) minInput.value = params.get("min") || "";
     if (maxInput) maxInput.value = params.get("max") || "";
@@ -1434,6 +1702,24 @@ function stars(rating) {
     var loadMore = $("#load-more");
     if (loadMore) loadMore.addEventListener("click", function () { shopLimit += 8; renderShop(false); });
 
+    // Seller storefront data arrives asynchronously from Supabase; rebuild the
+    // filter lists and results when store profiles / catalogs sync in.
+    var refreshTimer = null;
+    function scheduleRefresh() {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () {
+        refreshTimer = null;
+        populateOptions();
+        renderShop(false);
+      }, 60);
+    }
+    window.addEventListener("drm:sync", scheduleRefresh);
+    window.addEventListener("drm:sync-ready", scheduleRefresh);
+    window.addEventListener("storage", function (event) {
+      var key = event && event.key ? String(event.key) : "";
+      if (!key || key === "dollarama-preview-registered-users" || key.indexOf("dollarama-preview-role-overrides") === 0 || key.indexOf("dollarama-preview-seller-application") === 0 || key.indexOf("dollarama-preview-store-profile") === 0 || key.indexOf("dollarama-preview-seller-catalog") === 0) scheduleRefresh();
+    });
+
     renderShop(true);
   }
 
@@ -1441,16 +1727,18 @@ function stars(rating) {
     var grid = $("#shop-grid");
     if (!grid) return;
     if (reset) shopLimit = 8;
-    if (currentRole() !== "admin") {
+    var rawQuery = (($("#shop-q") || {}).value || "").trim();
+    var query = rawQuery.toLowerCase();
+    var matchedStores = query ? storesForQuery(query) : [];
+    if (currentRole() !== "admin" && !matchedStores.length) {
       grid.innerHTML = "";
       var sk = $("#shop-skeleton"); if (sk) sk.hidden = true;
-      var em = $("#shop-empty"); if (em) { em.hidden = false; em.innerHTML = '<p class="empty-title">Products are not available right now.</p><p class="small muted">Please check back later.</p>'; }
+      var em = $("#shop-empty"); if (em) { em.hidden = false; em.innerHTML = '<p class="empty-title">Products are not available right now.</p><p class="small muted">Please check back later, or search for a store from the home page.</p>'; }
       var cn = $("#shop-count"); if (cn) cn.textContent = "0 products";
       var sh = $("#shop-shown"); if (sh) sh.textContent = "Showing 0 of 0";
       var lm = $("#load-more"); if (lm) lm.hidden = true;
       return;
     }
-    var query = (($("#shop-q") || {}).value || "").trim().toLowerCase();
     var category = (($("#shop-cat") || {}).value || "");
     var brand = (($("#shop-brand") || {}).value || "");
     var color = (($("#shop-color") || {}).value || "");
@@ -1466,9 +1754,14 @@ function stars(rating) {
     var sort = (($("#shop-sort") || {}).value || "featured");
     var wishOnly = ($("#wish-filter") || { getAttribute: function () { return "false"; } }).getAttribute("aria-pressed") === "true";
 
-    var results = PRODUCTS.filter(function (product) {
+    // Static catalogue plus every seller's listed products. A store search
+    // ("shop.html?q=Azmat mart") matches on product.store so all of that
+    // store's listings are shown, including items priced/stocked by the seller.
+    var storeMatchIds = {};
+    matchedStores.forEach(function (store) { storeMatchIds[store.id] = true; });
+    var results = storefrontProducts().filter(function (product) {
       var haystack = [product.name, product.brand, product.store, product.category].join(" ").toLowerCase();
-      return (!query || haystack.indexOf(query) !== -1) &&
+      return (!query || haystack.indexOf(query) !== -1 || storeMatchIds[product._storeId]) &&
         (!category || product.categorySlug === category) &&
         (!brand || product.brand === brand) &&
         (!color || (product.colors || []).indexOf(color) !== -1) &&
@@ -1491,16 +1784,24 @@ function stars(rating) {
     var skeleton = $("#shop-skeleton");
     if (skeleton) skeleton.hidden = true;
     var empty = $("#shop-empty");
-    if (empty) empty.hidden = results.length > 0;
+    if (empty) {
+      empty.innerHTML = results.length === 0 && matchedStores.length
+        ? '<div class="big" aria-hidden="true">🏪</div><h2>No products in this store yet</h2><p>' + escapeHtml(matchedStores[0].name) + " hasn&rsquo;t listed any products that match these filters.</p>"
+        : '<div class="big" aria-hidden="true">404</div><h2>Nothing on this shelf</h2><p>Try a different search or category. Wishlist-only mode hides products you haven&rsquo;t saved.</p><a class="btn btn-outline btn-sm" href="shop.html" style="margin-top:.8rem">Clear filters</a>';
+      empty.hidden = results.length > 0;
+    }
     var count = $("#shop-count");
-    if (count) count.textContent = results.length + " product" + (results.length === 1 ? "" : "s") + (wishOnly ? " in your wishlist" : "");
+    if (count) {
+      var storeLabel = matchedStores.length ? matchedStores[0].name + " · " : "";
+      count.textContent = storeLabel + results.length + " product" + (results.length === 1 ? "" : "s") + (wishOnly ? " in your wishlist" : "");
+    }
     var shown = $("#shop-shown");
     if (shown) shown.textContent = "Showing " + visible.length + " of " + results.length;
     var loadMore = $("#load-more");
     if (loadMore) loadMore.hidden = visible.length >= results.length;
 
     var params = new URLSearchParams();
-    if (query) params.set("q", query);
+    if (rawQuery) params.set("q", rawQuery);
     if (category) params.set("cat", category);
     if (brand) params.set("brand", brand);
     if (color) params.set("color", color);
@@ -1517,7 +1818,13 @@ function stars(rating) {
 
   /* ── product ────────────────────────────────────── */
   function currentProduct() {
-    var id = Number(new URLSearchParams(location.search).get("id"));
+    var params = new URLSearchParams(location.search);
+    var id = Number(params.get("id"));
+    var seller = String(params.get("seller") || "").trim();
+    if (seller) {
+      var listing = findSellerListing(id, seller);
+      if (listing) return listing;
+    }
     return PRODUCTS.find(function (item) { return item.id === id; }) || PRODUCTS[0];
   }
 
@@ -1530,13 +1837,6 @@ function stars(rating) {
   function renderProduct() {
     var mount = $("#product-detail");
     if (!mount || !PRODUCTS.length) return;
-    if (currentRole() !== "admin") {
-      mount.innerHTML = '<div class="empty-state" style="padding:2rem 0"><p class="empty-title">Products are not available right now.</p><p class="small muted">Please check back later.</p></div>';
-      var crumb = $("#crumb-name"); if (crumb) crumb.textContent = "Unavailable";
-      var rel = $("#related-grid"); if (rel) rel.innerHTML = "";
-      var also = $("#also-bought"); if (also) also.innerHTML = "";
-      return;
-    }
     var product = currentProduct();
     recordViewed(product.id);
     var off = discountPercent(product);
@@ -1592,7 +1892,7 @@ function stars(rating) {
             (off ? '<span class="badge badge-green">Save ' + off + "%</span>" : "") +
           "</div>" +
           '<p class="pd-desc">' + escapeHtml(product.description) + "</p>" +
-          '<p class="small" style="margin-top:.5rem"><span class="badge ' + (product.stock > 0 ? "badge-green" : "badge-yellow") + '">' + (product.stock > 0 ? "In stock · " + product.stock + " available" : "Out of stock") + "</span></p>" +
+          '<p class="small" style="margin-top:.5rem"><span class="badge ' + (product.stock > 0 ? "badge-green" : "badge-yellow") + '">' + (product.stock > 0 ? "In stock · " + product.stock + " available" : (product._sellerListing ? "On demand" : "Out of stock")) + "</span></p>" +
           ((product.colors || []).length ? '<div class="variant-group"><p class="variant-label">Colour</p><div class="chip-row" data-variant="color">' + product.colors.map(function (color, index) {
             return '<button type="button" class="chip" data-value="' + escapeHtml(color) + '" aria-pressed="' + (index === 0) + '">' + escapeHtml(color) + "</button>";
           }).join("") + "</div></div>" : "") +
@@ -1616,7 +1916,7 @@ function stars(rating) {
               "<tr><th>Category</th><td>" + escapeHtml(product.category) + "</td></tr>" +
               "<tr><th>SKU</th><td>DRM-" + product.id + "-01</td></tr>" +
               "<tr><th>Sold by</th><td>" + escapeHtml(product.store) + "</td></tr>" +
-              "<tr><th>Stock</th><td>" + product.stock + " available</td></tr>" +
+              "<tr><th>Stock</th><td>" + (product.stock > 0 ? product.stock + " available" : (product._sellerListing ? "On demand" : "Out of stock")) + "</td></tr>" +
               "<tr><th>Shipping</th><td>Tracked, 3–6 business days</td></tr>" +
             "</tbody></table></div></details>" +
             "<details><summary>Shipping &amp; delivery</summary><div class=\"details-body\">Standard delivery is 3–6 business days and free over " + money(SITE.freeShipping || 5000) + "; otherwise " + money(shippingCost(product.price)) + ". Express is 1–3 business days. Each seller ships their own items, so a multi-store order can arrive in separate parcels. Estimated delivery: " + delivery.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ".</div></details>" +
@@ -1627,7 +1927,7 @@ function stars(rating) {
       '<section class="section"><div class="section-head"><div><h2 class="display">Frequently bought together</h2><p>Add the set to your cart in one click.</p></div></div>' +
         '<div class="fbt-card"><div class="fbt-items">' +
           [product].concat(bundle).map(function (item, index) {
-            return '<label class="fbt-item"><input type="checkbox" data-bundle="' + item.id + '"' + (index === 0 ? " checked disabled" : " checked") + ">" +
+            return '<label class="fbt-item"><input type="checkbox" data-bundle="' + item.id + '"' + (index === 0 && item._sellerListing && item.sellerEmail ? ' data-bundle-seller="' + escapeHtml(item.sellerEmail) + '"' : "") + (index === 0 ? " checked disabled" : " checked") + ">" +
               '<img src="' + productImage(item, 1) + '" alt="" width="600" height="600">' +
               '<span><span class="fbt-name">' + escapeHtml(item.name) + '</span><span class="fbt-price">' + money(item.price) + "</span></span></label>" +
               (index < 2 ? '<span class="fbt-plus" aria-hidden="true">+</span>' : "");
@@ -1663,9 +1963,10 @@ function stars(rating) {
 
     var quantity = 1;
     var output = $("#pd-qty");
+    var maxQty = product._sellerListing && !(Number(product.stock) > 0) ? 99 : Math.max(1, Number(product.stock) || 1);
     $$("[data-qty]", mount).forEach(function (button) {
       button.addEventListener("click", function () {
-        quantity = Math.max(1, Math.min(product.stock, quantity + Number(button.dataset.qty)));
+        quantity = Math.max(1, Math.min(maxQty, quantity + Number(button.dataset.qty)));
         output.textContent = String(quantity);
       });
     });
@@ -1691,9 +1992,9 @@ function stars(rating) {
     });
     updateVariantSummary();
 
-    $("#pd-add").addEventListener("click", function () { addToCart(product.id, quantity, selectedVariant()); });
+    $("#pd-add").addEventListener("click", function () { addToCart(product.id, quantity, selectedVariant(), product.sellerEmail || ""); });
     $("#pd-buy").addEventListener("click", function () {
-      addToCart(product.id, quantity, selectedVariant());
+      addToCart(product.id, quantity, selectedVariant(), product.sellerEmail || "");
       location.href = "checkout.html";
     });
     $("#pd-wish").addEventListener("click", function () { toggleWish(product.id); });
@@ -1721,16 +2022,23 @@ function stars(rating) {
     });
 
     var bundleTotal = $("#fbt-total");
+    function bundleProduct(box) {
+      if (box.dataset.bundleSeller) {
+        var listing = findSellerListing(Number(box.dataset.bundle), box.dataset.bundleSeller);
+        if (listing) return listing;
+      }
+      return PRODUCTS.find(function (p) { return p.id === Number(box.dataset.bundle); });
+    }
     function updateBundle() {
       var total = $$("[data-bundle]", mount).filter(function (box) { return box.checked; }).reduce(function (sum, box) {
-        var item = PRODUCTS.find(function (p) { return p.id === Number(box.dataset.bundle); });
+        var item = bundleProduct(box);
         return sum + (item ? item.price : 0);
       }, 0);
       if (bundleTotal) bundleTotal.textContent = money(total);
     }
     $$("[data-bundle]", mount).forEach(function (box) { box.addEventListener("change", updateBundle); });
     $("#fbt-add").addEventListener("click", function () {
-      $$("[data-bundle]", mount).filter(function (box) { return box.checked; }).forEach(function (box) { addToCart(Number(box.dataset.bundle), 1); });
+      $$("[data-bundle]", mount).filter(function (box) { return box.checked; }).forEach(function (box) { addToCart(Number(box.dataset.bundle), 1, null, box.dataset.bundleSeller || ""); });
     });
 
     var selectedRating = 5;
@@ -1791,10 +2099,10 @@ function stars(rating) {
     list.innerHTML = entries.map(function (entry) {
       var product = entry.product;
       return '<li class="cart-item">' +
-        '<a class="cart-art" href="product.html?id=' + product.id + '" aria-label="' + escapeHtml(product.name) + '"><img src="' + productImage(product, 1) + '" alt="" loading="lazy" width="600" height="600"></a>' +
-        '<div><h3><a href="product.html?id=' + product.id + '">' + escapeHtml(product.name) + "</a></h3>" +
+        '<a class="cart-art" href="' + productHref(product) + '" aria-label="' + escapeHtml(product.name) + '"><img src="' + productImage(product, 1) + '" alt="" loading="lazy" width="600" height="600"></a>' +
+        '<div><h3><a href="' + productHref(product) + '">' + escapeHtml(product.name) + "</a></h3>" +
           '<p class="meta">' + escapeHtml(product.store) + " · " + money(product.price) + " each</p>" +
-          (entry.variant ? '<p class="meta">Option: ' + escapeHtml(entry.variant) + ' · <a class="link-inline" href="product.html?id=' + product.id + '">Change</a></p>' : "") +
+          (entry.variant ? '<p class="meta">Option: ' + escapeHtml(entry.variant) + ' · <a class="link-inline" href="' + productHref(product) + '">Change</a></p>' : "") +
           '<div class="row"><div class="qty"><button type="button" data-cart-key="' + escapeHtml(entry.key) + '" data-delta="-1" aria-label="Decrease quantity">−</button><output>' + entry.qty + '</output><button type="button" data-cart-key="' + escapeHtml(entry.key) + '" data-delta="1" aria-label="Increase quantity">+</button></div>' +
             '<button type="button" class="link-danger" data-cart-remove="' + escapeHtml(entry.key) + '">Remove</button></div>' +
         "</div>" +
@@ -2451,11 +2759,11 @@ function stars(rating) {
         return;
       }
       var add = event.target.closest("[data-add]");
-      if (add) { addToCart(Number(add.dataset.add), 1); return; }
+      if (add) { addToCart(Number(add.dataset.add), 1, null, add.dataset.addSeller || ""); return; }
       var wish = event.target.closest("[data-wish]");
       if (wish) { toggleWish(Number(wish.dataset.wish)); return; }
       var quick = event.target.closest("[data-quick]");
-      if (quick) { openQuickView(Number(quick.dataset.quick)); return; }
+      if (quick) { openQuickView(Number(quick.dataset.quick), quick.dataset.quickSeller || ""); return; }
       var signout = event.target.closest("[data-signout]");
       if (signout) { signOut(); return; }
       var close = event.target.closest("[data-dialog-close]");
@@ -2507,6 +2815,8 @@ function stars(rating) {
     toggleWish: toggleWish,
     currentUser: currentUser, setUser: setUser, signOut: signOut, isNewAccount: isNewAccount, clearAccount: clearAccount,
     roleForEmail: roleForEmail, currentRole: currentRole,
+    marketplaceStores: marketplaceStores, storefrontProducts: storefrontProducts,
+    storesForQuery: storesForQuery, productHref: productHref,
     sellerApplicationFor: sellerApplicationFor, isApprovedSeller: sellerApplicationApproved,
     accountFor: accountFor, refreshAccountsFromRemote: refreshAccountsFromRemote,
     createAccount: createAccount, setAccountPassword: setAccountPassword,

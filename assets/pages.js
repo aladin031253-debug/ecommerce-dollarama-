@@ -370,25 +370,16 @@
      Sellers directory + become a seller
      ══════════════════════════════════════════════════ */
   function storeStats() {
-    var map = {};
-    PRODUCTS.forEach(function (product) {
-      var entry = map[product.storeSlug] || (map[product.storeSlug] = {
-        name: product.store, slug: product.storeSlug, count: 0, rating: 0, hue: product.hue,
-        emoji: product.emoji, categories: {}
-      });
-      entry.count += 1;
-      entry.rating += product.rating;
-      entry.categories[product.categorySlug] = true;
-    });
-    return Object.keys(map).map(function (key) {
-      var entry = map[key];
-      entry.average = entry.rating / entry.count;
-      entry.categoryList = Object.keys(entry.categories).map(function (slug) {
-        var category = CATEGORIES.find(function (item) { return item.slug === slug; });
-        return category ? category.name : slug;
-      });
-      return entry;
-    }).sort(function (a, b) { return b.average - a.average; });
+    // Static catalogue stores + seller-created stores (profile + catalog scopes
+    // synced to every device), so stores like "Azmat mart" appear here too.
+    var stores = typeof D.marketplaceStores === "function" ? D.marketplaceStores() : [];
+    return stores.map(function (store) {
+      return {
+        name: store.name, slug: store.slug, count: store.count || 0,
+        average: Number(store.average) || 0, hue: store.hue || 45, emoji: store.emoji || "S",
+        categoryList: (store.categoryList || []).slice()
+      };
+    }).sort(function (a, b) { return (b.average - a.average) || (b.count - a.count) || String(a.name).localeCompare(String(b.name)); });
   }
 
   function renderSellersPage() {
@@ -410,9 +401,9 @@
     function render(list) {
       $("#seller-grid").innerHTML = list.map(function (store) {
         return '<article class="seller-card reveal" style="align-items:flex-start">' +
-          '<span class="seller-avatar" style="--hue:' + store.hue + ';width:2.8rem;height:2.8rem">' + store.emoji + "</span>" +
-          "<span><span class=\"seller-name\">" + escapeHtml(store.name) + '</span><span class="seller-meta">' + store.count + " product" + (store.count === 1 ? "" : "s") + " · " + store.average.toFixed(1) + "★</span>" +
-          '<span class="seller-meta" style="margin-top:.2rem">' + escapeHtml(store.categoryList.slice(0, 3).join(" · ")) + "</span></span>" +
+          '<span class="seller-avatar" style="--hue:' + store.hue + ';width:2.8rem;height:2.8rem">' + escapeHtml(store.emoji) + "</span>" +
+          "<span><span class=\"seller-name\">" + escapeHtml(store.name) + '</span><span class="seller-meta">' + store.count + " product" + (store.count === 1 ? "" : "s") + (store.count ? " · " + store.average.toFixed(1) + "★" : " · New store") + "</span>" +
+          '<span class="seller-meta" style="margin-top:.2rem">' + escapeHtml(store.categoryList.length ? store.categoryList.slice(0, 3).join(" · ") : "No listings yet") + "</span></span>" +
           '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(store.name) + '">Visit</a></article>';
       }).join("") || '<div class="empty-state"><div class="big">🏪</div><h2>No stores match</h2><p>Try another word.</p></div>';
       $("#seller-count").textContent = list.length + " store" + (list.length === 1 ? "" : "s");
@@ -483,9 +474,13 @@
     }
 
     if (existing && existing.status === "approved") {
+      var liveStore = (typeof D.marketplaceStores === "function" ? D.marketplaceStores() : []).find(function (store) {
+        return store.source === "seller" && store.sellerEmail === String(session.email || "").trim().toLowerCase();
+      });
+      var liveStoreName = (liveStore && liveStore.name) || existing.store;
       mount.innerHTML = '<div class="doc-hero"><p class="eyebrow">You&rsquo;re approved</p><h1 class="display">Your store is live</h1>' +
-        "<p>" + escapeHtml(existing.store) + " has been approved. Open your dashboard to add products and manage orders.</p></div>" +
-        '<div class="pill-row" style="margin-top:1rem">' + (role === "seller" || role === "admin" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a>' : "") + '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(existing.store) + '">View storefront</a></div>';
+        "<p>" + escapeHtml(liveStoreName) + " has been approved. Open your dashboard to add products and manage orders.</p></div>" +
+        '<div class="pill-row" style="margin-top:1rem">' + (role === "seller" || role === "admin" ? '<a class="btn btn-dark btn-sm" href="seller-dashboard.html">Open seller dashboard</a>' : "") + '<a class="btn btn-outline btn-sm" href="shop.html?q=' + encodeURIComponent(liveStoreName) + '">View storefront</a></div>';
       return;
     }
 
@@ -1034,7 +1029,14 @@
       paymentStatus: "pending",
       paymentMethod: "cod",
       card: null,
-      items: entries.map(function (entry) { return { productId: entry.product.id, qty: entry.qty, variant: entry.variant }; }),
+      items: entries.map(function (entry) {
+        var product = entry.product;
+        return {
+          productId: product.id, qty: entry.qty, variant: entry.variant,
+          name: product.name, price: product.price, store: product.store,
+          sellerEmail: product.sellerEmail || undefined
+        };
+      }),
       subtotal: totals.subtotal, discount: totals.coupon.discount, shipping: totals.shipping, tax: totals.tax, total: totals.total,
       coupon: totals.coupon.code,
       address: address,
@@ -1045,6 +1047,13 @@
         { status: "placed", message: "Order placed.", date: now }
       ]
     };
+    // A cart made up entirely of one seller's storefront listings is that
+    // seller's order; mixed/static carts stay unassigned for the marketplace.
+    var sellerEmails = entries.map(function (entry) { return entry.product.sellerEmail || ""; });
+    if (sellerEmails.length && sellerEmails.every(function (email) { return email && email === sellerEmails[0]; })) {
+      order.sellerEmail = sellerEmails[0];
+      order.sellerName = entries[0].product.store || sellerEmails[0];
+    }
     var list = localOrders();
     list.unshift(order);
     write(ORDERS_KEY, list);
@@ -1085,7 +1094,11 @@
       '<div class="checkout-grid"><section class="checkout-section"><h2>Order summary</h2>' +
         '<ul class="checkout-lines">' + (order.items || []).map(function (item) {
           var product = productById(item.productId);
-          return product ? '<li><img src="' + D.productImage(product, 1) + '" alt="" width="600" height="600"><span><strong>' + escapeHtml(product.name) + "</strong>" + (item.variant ? "<span>" + escapeHtml(item.variant) + " · </span>" : "") + "<span>Qty " + item.qty + "</span></span><span class=\"price\">" + money(product.price * item.qty) + "</span></li>" : "";
+          if (!product) return "";
+          var itemPrice = Number(item.price);
+          var unitPrice = item.price !== undefined && item.price !== null && isFinite(itemPrice) && itemPrice >= 0 ? itemPrice : product.price;
+          var displayProduct = item.name ? Object.assign({}, product, { name: item.name, store: item.store || product.store }) : product;
+          return '<li><img src="' + D.productImage(displayProduct, 1) + '" alt="" width="600" height="600"><span><strong>' + escapeHtml(displayProduct.name) + "</strong>" + (item.variant ? "<span>" + escapeHtml(item.variant) + " · </span>" : "") + "<span>Qty " + item.qty + "</span></span><span class=\"price\">" + money(unitPrice * item.qty) + "</span></li>";
         }).join("") + "</ul>" +
         '<div style="margin-top:.5rem"><div class="summary-row"><span>Subtotal</span><span>' + money(order.subtotal || orderTotal(order)) + "</span></div>" +
         (order.discount ? '<div class="summary-row" style="color:var(--green)"><span>Coupon' + (order.coupon ? " · " + escapeHtml(order.coupon) : "") + "</span><span>−" + money(order.discount) + "</span></div>" : "") +
@@ -1139,7 +1152,26 @@
     var page = document.body.dataset.page;
     if (page === "categories") renderCategoriesPage();
     if (page === "auth") renderAuthPage();
-    if (page === "sellers") renderSellersPage();
+    if (page === "sellers") {
+      renderSellersPage();
+      // Seller storefronts sync in asynchronously; refresh the directory when
+      // store profiles / catalogs / roles arrive.
+      var sellersTimer = null;
+      var refreshSellers = function () {
+        if (sellersTimer) clearTimeout(sellersTimer);
+        sellersTimer = setTimeout(function () {
+          sellersTimer = null;
+          renderSellersPage();
+          D.reveal();
+        }, 80);
+      };
+      window.addEventListener("drm:sync", refreshSellers);
+      window.addEventListener("drm:sync-ready", refreshSellers);
+      window.addEventListener("storage", function (event) {
+        var key = event && event.key ? String(event.key) : "";
+        if (!key || key === "dollarama-preview-registered-users" || key.indexOf("dollarama-preview-role-overrides") === 0 || key.indexOf("dollarama-preview-seller-application") === 0 || key.indexOf("dollarama-preview-store-profile") === 0 || key.indexOf("dollarama-preview-seller-catalog") === 0) refreshSellers();
+      });
+    }
     if (page === "seller-apply") renderSellerApplyPage();
     if (page === "faq") renderFaqPage();
     if (page === "support") renderSupportPage();
