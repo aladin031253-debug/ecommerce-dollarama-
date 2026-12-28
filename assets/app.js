@@ -2177,9 +2177,8 @@ function stars(rating) {
     var subtotal = cartSubtotal();
     var result = couponResult(subtotal);
     var shipping = result.freeShipping ? 0 : shippingCost(subtotal);
-    var taxable = Math.max(0, subtotal - result.discount);
-    var tax = Math.round(taxable * countryConfig().tax);
-    var total = taxable + tax + shipping;
+    var discounted = Math.max(0, subtotal - result.discount);
+    var total = discounted + shipping;
 
     summary.innerHTML =
       "<h2>Order summary</h2>" +
@@ -2193,11 +2192,10 @@ function stars(rating) {
         '<div class="summary-row"><span>Subtotal</span><span>' + money(subtotal) + "</span></div>" +
         (result.discount ? '<div class="summary-row" style="color:var(--green)"><span>Coupon ' + result.code + "</span><span>−" + money(result.discount) + "</span></div>" : "") +
         '<div class="summary-row"><span>Shipping (' + escapeHtml(countryConfig().label) + ")</span><span>" + (shipping === 0 ? "Free" : money(shipping)) + "</span></div>" +
-        '<div class="summary-row"><span>Estimated tax</span><span>' + money(tax) + "</span></div>" +
         '<div class="summary-row total"><span>Estimated total</span><span>' + money(total) + "</span></div>" +
       "</div>" +
       '<a class="btn btn-primary btn-block" href="checkout.html" style="margin-top:.8rem">Proceed to checkout</a>' +
-      '<p class="checkout-note">' + icon("lock", 11) + " Taxes and shipping are estimates and are confirmed at checkout.</p>";
+      '<p class="checkout-note">' + icon("lock", 11) + " Shipping is estimated and confirmed at checkout.</p>";
 
     $$("[data-cart-key]", list).forEach(function (button) {
       button.addEventListener("click", function () {

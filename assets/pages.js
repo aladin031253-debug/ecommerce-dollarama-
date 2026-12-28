@@ -850,9 +850,8 @@
     var result = D.couponResult(subtotal);
     var shipping = checkoutState.shipping === "express" ? Number(D.SITE.expressShipping || 1499) : D.shippingCost(subtotal);
     if (result.freeShipping && checkoutState.shipping === "standard") shipping = 0;
-    var taxable = Math.max(0, subtotal - result.discount);
-    var tax = Math.round(taxable * D.countryConfig().tax);
-    return { subtotal: subtotal, coupon: result, shipping: shipping, tax: tax, total: taxable + tax + shipping };
+    var discounted = Math.max(0, subtotal - result.discount);
+    return { subtotal: subtotal, coupon: result, shipping: shipping, tax: 0, total: discounted + shipping };
   }
 
   function selectedAddress() {
@@ -959,7 +958,6 @@
           '<div style="margin-top:.5rem"><div class="summary-row"><span>Subtotal</span><span>' + money(totals.subtotal) + "</span></div>" +
           (totals.coupon.discount ? '<div class="summary-row" style="color:var(--green)"><span>Coupon</span><span>−' + money(totals.coupon.discount) + "</span></div>" : "") +
           '<div class="summary-row"><span>Shipping</span><span>' + (totals.shipping === 0 ? "Free" : money(totals.shipping)) + "</span></div>" +
-          '<div class="summary-row"><span>Tax</span><span>' + money(totals.tax) + "</span></div>" +
           '<div class="summary-row total"><span>Total</span><span>' + money(totals.total) + "</span></div></div>" +
           '<p class="checkout-note">' + icon("lock", 11) + " Cash on Delivery (COD) · pay the carrier when your parcel arrives.</p></aside></div>";
 
@@ -1037,7 +1035,7 @@
           sellerEmail: product.sellerEmail || undefined
         };
       }),
-      subtotal: totals.subtotal, discount: totals.coupon.discount, shipping: totals.shipping, tax: totals.tax, total: totals.total,
+      subtotal: totals.subtotal, discount: totals.coupon.discount, shipping: totals.shipping, tax: 0, total: totals.total,
       coupon: totals.coupon.code,
       address: address,
       customer: { name: checkoutState.info.name, email: checkoutState.info.email, phone: checkoutState.info.phone, uid: customerUid },
