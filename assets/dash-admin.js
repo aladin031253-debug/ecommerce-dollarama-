@@ -935,6 +935,13 @@
           '<div class="field"><label class="label" for="assign-qty">Quantity</label><input class="input" id="assign-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>' +
           '<div class="field"><label class="label" for="assign-customer">Customer name <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer" maxlength="80" placeholder="Marketplace order"></div>' +
           '<div class="field"><label class="label" for="assign-customer-email">Customer email <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer-email" type="email" maxlength="120" placeholder="customer@gmail.com"></div>' +
+          '<div class="full" style="margin-top:.2rem"><p class="label" style="margin:0 0 .35rem">Customer address</p></div>' +
+          '<div class="field"><label class="label" for="assign-country">Country</label><input class="input" id="assign-country" maxlength="80" placeholder="Country"></div>' +
+          '<div class="field"><label class="label" for="assign-phone">Phone <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-phone" maxlength="40" placeholder="Phone number"></div>' +
+          '<div class="field full"><label class="label" for="assign-address1">Address line 1</label><input class="input" id="assign-address1" maxlength="120" placeholder="Street address"></div>' +
+          '<div class="field"><label class="label" for="assign-city">City</label><input class="input" id="assign-city" maxlength="80" placeholder="City"></div>' +
+          '<div class="field"><label class="label" for="assign-state">State / Province</label><input class="input" id="assign-state" maxlength="80" placeholder="State or province"></div>' +
+          '<div class="field"><label class="label" for="assign-postal">Postal code</label><input class="input" id="assign-postal" maxlength="30" placeholder="Postal code"></div>' +
           '<div class="field full"><label class="label" for="assign-note">Note to seller <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-note" maxlength="200" placeholder="Delivery instructions or reference"></div>' +
           '<div class="full" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center"><button class="btn btn-dark btn-sm" type="submit">' + icon("send", 13) + ' Send order to seller</button><span class="small muted" id="assign-total"></span></div>' +
         "</form>" +
@@ -1661,7 +1668,17 @@
       if (debited) write(catalogKey, sellerCatalog);
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
       var customerEmail = String(($("#assign-customer-email") && $("#assign-customer-email").value || "")).trim().toLowerCase();
-      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order", email: customerEmail }, customerEmail: customerEmail, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
+      var customerName = ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order";
+      var address = {
+        name: customerName,
+        country: String(($("#assign-country") && $("#assign-country").value || "")).trim(),
+        phone: String(($("#assign-phone") && $("#assign-phone").value || "")).trim(),
+        line1: String(($("#assign-address1") && $("#assign-address1").value || "")).trim(),
+        city: String(($("#assign-city") && $("#assign-city").value || "")).trim(),
+        state: String(($("#assign-state") && $("#assign-state").value || "")).trim(),
+        postal: String(($("#assign-postal") && $("#assign-postal").value || "")).trim()
+      };
+      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: customerName, email: customerEmail, phone: address.phone, country: address.country }, customerEmail: customerEmail, address: address, shippingAddress: address, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], subtotal: total, shipping: 0, tax: 0, discount: 0, total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
       var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
       // Always notify the seller in their own notifications feed.
       try {

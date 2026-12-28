@@ -541,16 +541,44 @@
     return local.slice(0, 2) + "***@" + domain;
   }
 
-  function ordersAmountSummary(orders) {
+  var selectedOrderAmount = null;
+  var orderAmountMap = {};
+
+  function orderAmountData(order) {
+    var mine = sellerOrderTotal(order);
+    var orderItemsTotal = (order.items || []).reduce(function (s, it) {
+      return s + itemPriceCents(it) * (Number(it && it.qty) || 0);
+    }, 0);
+    var sellerOwnsAll = mine > 0 && orderItemsTotal > 0 && mine === orderItemsTotal;
+    var shipping = Number(order.shipping) || 0;
+    var tax = Number(order.tax) || 0;
+    var discount = Number(order.discount) || 0;
+    var total = typeof order.total === "number" ? order.total : Math.max(0, mine - discount) + shipping + tax;
+    var profit = Math.round(mine * (fees().seller / 100));
+    return {
+      number: String(order.number || ""),
+      label: String(order.number || "Order"),
+      subtitle: "Selected order details",
+      subtotal: mine,
+      shipping: shipping,
+      tax: tax,
+      discount: discount,
+      coupon: order && order.coupon ? String(order.coupon) : "",
+      profit: profit,
+      total: total,
+      note: sellerOwnsAll
+        ? "Shipping is based on the customer's country and delivery method."
+        : "Subtotal/profit are for your items. Shipping, tax, coupon and total are order totals."
+    };
+  }
+
+  function ordersAmountData(orders) {
     var subtotal = 0, shipping = 0, tax = 0, discount = 0, total = 0, profit = 0;
     var list = Array.isArray(orders) ? orders : [];
     list.forEach(function (order) {
       var mine = sellerOrderTotal(order);
       subtotal += mine;
-      profit += sellerNet(mine);
-      // Order-level charges (shipping/tax/discount/total) belong to the full
-      // order. Only include them when this seller owns the whole order so
-      // mixed-store orders don't inflate totals.
+      profit += Math.round(mine * (fees().seller / 100));
       var orderItemsTotal = (order.items || []).reduce(function (s, it) {
         return s + itemPriceCents(it) * (Number(it && it.qty) || 0);
       }, 0);
@@ -561,21 +589,57 @@
         discount += Number(order.discount) || 0;
         total += (typeof order.total === "number" ? order.total : Math.max(0, mine - (Number(order.discount) || 0)) + (Number(order.shipping) || 0) + (Number(order.tax) || 0));
       } else {
+        // Mixed order: only count this seller's item subtotal in total.
         total += mine;
       }
     });
-    return '<div class="order-amount-box" style="padding:.85rem .9rem;border:1px solid #e7e1d5;border-radius:12px;background:#fbfaf7;min-width:0">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.55rem">' +
-        '<p style="margin:0;font-size:.82rem;font-weight:800;color:#1f2a24">Order amount</p>' +
-        '<span class="small muted">' + list.length + ' order' + (list.length === 1 ? '' : 's') + '</span>' +
+    return {
+      number: "",
+      label: "Order amount",
+      subtitle: list.length + " order" + (list.length === 1 ? "" : "s"),
+      subtotal: subtotal, shipping: shipping, tax: tax, discount: discount, coupon: "", profit: profit, total: total,
+      note: "Click the eye button on an order to see its details here."
+    };
+  }
+
+  function renderOrderAmountBoxContent(data) {
+    var d = data || { label: "Order amount", subtitle: "", subtotal: 0, shipping: 0, tax: 0, discount: 0, coupon: "", profit: 0, total: 0, note: "" };
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.55rem">' +
+        '<div><p style="margin:0;font-size:.82rem;font-weight:800;color:#1f2a24">' + esc(d.label || "Order amount") + '</p>' +
+        (d.subtitle ? '<p class="small muted" style="margin:.15rem 0 0">' + esc(d.subtitle) + '</p>' : '') + '</div>' +
+        (d.number ? '<button type="button" class="btn btn-ghost btn-sm" id="order-amount-clear">Show all</button>' : '') +
       '</div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Subtotal</span><span>' + money(subtotal) + '</span></div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Shipping</span><span>' + (shipping ? money(shipping) : "Free") + '</span></div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Tax</span><span>' + (tax ? money(tax) : money(0)) + '</span></div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Coupon</span><span>' + (discount ? "−" + money(discount) : money(0)) + '</span></div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:var(--green);font-weight:700">' + money(profit) + '</span></div>' +
-      '<div class="summary-row total" style="font-size:.9rem;margin-top:.3rem;padding-top:.4rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(total) + '</span></div>' +
-      '<p class="small muted" style="margin:.45rem 0 0">Totals for the orders shown.</p>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Subtotal</span><span>' + money(d.subtotal || 0) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Shipping</span><span>' + money(d.shipping || 0) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Tax</span><span>' + money(d.tax || 0) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Coupon' + (d.coupon ? ' (' + esc(d.coupon) + ')' : '') + '</span><span>' + (d.discount ? '−' + money(d.discount) : money(0)) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:var(--green);font-weight:700">' + money(d.profit || 0) + '</span></div>' +
+      '<div class="summary-row total" style="font-size:.9rem;margin-top:.3rem;padding-top:.4rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(d.total || 0) + '</span></div>' +
+      (d.note ? '<p class="small muted" style="margin:.45rem 0 0">' + esc(d.note) + '</p>' : '');
+  }
+
+  function bindOrderAmountBox() {
+    var clear = document.getElementById("order-amount-clear");
+    if (clear) clear.addEventListener("click", function () {
+      selectedOrderAmount = null;
+      var box = document.getElementById("orders-amount-box");
+      if (!box) return;
+      var keys = Object.keys(orderAmountMap);
+      var list = keys.map(function (k) { return orderAmountMap[k]; });
+      var data = { number:"", label:"Order amount", subtitle:list.length + " order" + (list.length===1?"":"s"), subtotal:0,shipping:0,tax:0,discount:0,coupon:"",profit:0,total:0, note:"Click the eye button on an order to see its details here." };
+      list.forEach(function(d){ data.subtotal+=d.subtotal||0; data.shipping+=d.shipping||0; data.tax+=d.tax||0; data.discount+=d.discount||0; data.profit+=d.profit||0; data.total+=d.total||0; });
+      box.innerHTML = renderOrderAmountBoxContent(data);
+      bindOrderAmountBox();
+    });
+  }
+
+  function ordersAmountSummary(orders) {
+    var list = Array.isArray(orders) ? orders : [];
+    orderAmountMap = {};
+    list.forEach(function (order) { orderAmountMap[String(order.number)] = orderAmountData(order); });
+    var data = (selectedOrderAmount && orderAmountMap[selectedOrderAmount]) ? orderAmountMap[selectedOrderAmount] : ordersAmountData(list);
+    return '<div class="order-amount-box" id="orders-amount-box" style="padding:.85rem .9rem;border:1px solid #e7e1d5;border-radius:12px;background:#fbfaf7;min-width:0">' +
+      renderOrderAmountBoxContent(data) +
     '</div>';
   }
 
@@ -591,9 +655,10 @@
         // order.sellerApprovals) and their stock is only deducted on that click.
         var needsApproval = ["pending", "placed", "awaiting_approval", "awaiting_seller_approval"].indexOf(status) !== -1 ||
           (status === "processing" && !!order.sellerApprovals && !alreadyApprovedByMe);
+        var eyeBtn = '<button type="button" class="btn btn-ghost btn-sm" data-order-eye="' + esc(order.number) + '" aria-label="View order details" title="View details">' + icon("eye", 14) + '</button>';
         var actions = needsApproval
-          ? '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>'
-          : '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>';
+          ? eyeBtn + '<button type="button" class="btn btn-outline btn-sm" data-order-approve="' + esc(order.number) + '">Approve</button>'
+          : eyeBtn + '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '">View</a>';
         var customerName = (order.customer && order.customer.name) || order.customerName || "Customer";
         var customerEmail = maskEmail((order.customer && order.customer.email) || order.customerEmail || "");
         return "<tr><td><span class=\"cell-main\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(customerName) + (customerEmail ? " · " + esc(customerEmail) : "") + "</span></td>" +
@@ -1771,6 +1836,32 @@
         renderPanel("withdraw");
       });
     }
+
+    $$("[data-order-eye]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var num = btn.getAttribute("data-order-eye");
+        selectedOrderAmount = (selectedOrderAmount === num) ? null : num;
+        var box = document.getElementById("orders-amount-box");
+        if (box) {
+          var data = (selectedOrderAmount && orderAmountMap[selectedOrderAmount]) ? orderAmountMap[selectedOrderAmount] : ordersAmountData(sellerOrders());
+          // if we're on overview showing a subset, try to use the rendered map's "all" set
+          if (!selectedOrderAmount) {
+            // rebuild aggregate from whatever map is currently rendered
+            var keys = Object.keys(orderAmountMap);
+            var list = keys.map(function (k) { return orderAmountMap[k]; });
+            if (list.length) {
+              data = { number:"", label:"Order amount", subtitle:list.length + " order" + (list.length===1?"":"s"), subtotal:0,shipping:0,tax:0,discount:0,coupon:"",profit:0,total:0, note:"Click the eye button on an order to see its details here." };
+              list.forEach(function(d){ data.subtotal+=d.subtotal||0; data.shipping+=d.shipping||0; data.tax+=d.tax||0; data.discount+=d.discount||0; data.profit+=d.profit||0; data.total+=d.total||0; });
+            }
+          }
+          box.innerHTML = renderOrderAmountBoxContent(data);
+          bindOrderAmountBox();
+        } else {
+          renderPanel((location.hash || "#overview").slice(1) || "overview");
+        }
+      });
+    });
+    bindOrderAmountBox();
 
     $$("[data-order-approve]").forEach(function (btn) {
       btn.addEventListener("click", function () {
