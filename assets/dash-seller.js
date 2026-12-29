@@ -795,9 +795,21 @@
       selectAllBtn.textContent = allOn ? "Deselect all" : "Select all";
     }
   }
+  function clearCatalogTombstones(ids) {
+    try {
+      var email = sellerEmail();
+      if (!email || !window.DRM_BACKEND || typeof window.DRM_BACKEND.clearTombstones !== "function") return;
+      var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(Boolean);
+      if (!list.length) return;
+      window.DRM_BACKEND.clearTombstones(CATALOG_KEY + "@@" + email, list).catch(function () {});
+    } catch (e) {}
+  }
+
   function invAddToStore(ids) {
     var list = catalog();
     var added = 0, skipped = 0;
+    var addedIds = [];
+    var email = sellerEmail();
     (ids || []).forEach(function (pid) {
       pid = Number(pid);
       var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
@@ -811,12 +823,17 @@
         category: product.category,
         image: (product.images && product.images[0]) || "",
         description: product.description || "",
+        sellerEmail: email,
         active: true,
         updatedAt: new Date().toISOString()
       });
+      addedIds.push(product.id);
       added++;
     });
-    if (added) saveCatalog(list);
+    if (added) {
+      clearCatalogTombstones(addedIds);
+      saveCatalog(list);
+    }
     return { added: added, skipped: skipped };
   }
   function invBindLongPress() {
@@ -2058,9 +2075,11 @@
           category: product.category,
           image: (product.images && product.images[0]) || "",
           description: product.description || "",
+          sellerEmail: sellerEmail(),
           active: true,
           updatedAt: new Date().toISOString()
         });
+        clearCatalogTombstones([product.id]);
         saveCatalog(list);
         toast(product.name + " added to your store. Buy stock when you receive an order.");
         renderPanel("source");
@@ -2081,6 +2100,7 @@
         if (existing) {
           existing.stock = Number(existing.stock || 0) + 1;
           existing.price = Number(existing.price || product.price);
+          existing.sellerEmail = existing.sellerEmail || sellerEmail();
           existing.updatedAt = stockAt;
         } else {
           list.push({
@@ -2091,10 +2111,12 @@
             category: product.category,
             image: (product.images && product.images[0]) || "",
             description: product.description || "",
+            sellerEmail: sellerEmail(),
             active: true,
             updatedAt: stockAt
           });
         }
+        clearCatalogTombstones([product.id]);
         saveCatalog(list);
         var spends = spending();
         spends.unshift({ id: Date.now(), productId: pid, name: product.name, qty: 1, cost: cost, date: new Date().toISOString() });
@@ -2201,17 +2223,47 @@
             ? '<a class="btn btn-dark btn-sm" href="seller-apply.html">Become a seller</a>'
             : '<a class="btn btn-dark btn-sm" href="register.html">Create account</a><a class="btn btn-outline btn-sm" href="login.html">Sign in</a>') +
           '<a class="btn btn-outline btn-sm" href="shop.html">Keep shopping</a></div></div>';
-      // If an approval arrives while this page is open, open the dashboard
-      // without making the seller reload.
-      var gateRefresh = function () {
+      // If an approval arrives while this page is open, pull role/application
+      // immediately and open the dashboard without making the seller reload.
+      var gatePoll = null;
+      var gateClosed = false;
+      function cleanupGate() {
+        gateClosed = true;
+        if (gatePoll) { clearInterval(gatePoll); gatePoll = null; }
+        window.removeEventListener("drm:sync", gateRefresh);
+        window.removeEventListener("drm:sync-ready", gateRefresh);
+        window.removeEventListener("storage", gateRefresh);
+        window.removeEventListener("focus", pullApprovalNow);
+        document.removeEventListener("visibilitychange", onGateVis);
+      }
+      function gateRefresh() {
+        if (gateClosed) return;
         var nextRole = D.currentRole();
         if (nextRole !== "seller" && nextRole !== "admin") return;
-        window.removeEventListener("drm:sync", gateRefresh);
-        window.removeEventListener("storage", gateRefresh);
+        cleanupGate();
         renderSellerDashboard();
-      };
+      }
+      function pullApprovalNow() {
+        if (gateClosed || !window.DRM_BACKEND || !window.DRM_BACKEND.pullKeys) return;
+        var keys = ["dollarama-preview-role-overrides", "dollarama-preview-registered-users"];
+        var email = sellerEmail();
+        if (email) keys.push("dollarama-preview-seller-application@@" + email);
+        window.DRM_BACKEND.pullKeys(keys).then(gateRefresh).catch(function () {});
+      }
+      function onGateVis() {
+        if (!document.hidden) pullApprovalNow();
+      }
       window.addEventListener("drm:sync", gateRefresh);
+      window.addEventListener("drm:sync-ready", gateRefresh);
       window.addEventListener("storage", gateRefresh);
+      window.addEventListener("focus", pullApprovalNow);
+      document.addEventListener("visibilitychange", onGateVis);
+      if (sellerEmail()) {
+        pullApprovalNow();
+        gatePoll = setInterval(function () {
+          if (!document.hidden) pullApprovalNow();
+        }, 4000);
+      }
       return;
     }
     var id = (location.hash || "#overview").slice(1);

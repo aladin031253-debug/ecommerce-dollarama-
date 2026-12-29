@@ -2,7 +2,7 @@
    Caches the static HTML/JS/CSS so the admin and seller dashboards can reopen
    and render their cached localStorage data even without a network connection.
    Supabase API calls are never intercepted. */
-const DRM_VERSION = "20261227zt";
+const DRM_VERSION = "20261229a";
 const DRM_CACHE = "drm-shell-" + DRM_VERSION;
 const CORE_PAGES = [
   "./",
@@ -118,8 +118,22 @@ function cacheFirst(request) {
   });
 }
 
+function networkFirstAsset(request) {
+  return fetch(request, { cache: "no-cache" }).then(function (response) {
+    if (response && response.ok && (response.type === "basic" || response.type === "default")) {
+      var copy = response.clone();
+      caches.open(DRM_CACHE).then(function (cache) { cache.put(request, copy); }).catch(function () {});
+    }
+    return response;
+  }).catch(function () {
+    return caches.match(request).then(function (cached) {
+      return cached || caches.match(request, { ignoreSearch: true });
+    });
+  });
+}
+
 function networkFirstPage(request) {
-  return fetch(request).then(function (response) {
+  return fetch(request, { cache: "no-cache" }).then(function (response) {
     if (response && response.ok) {
       var copy = response.clone();
       caches.open(DRM_CACHE).then(function (cache) { cache.put(request, copy); }).catch(function () {});
@@ -148,6 +162,10 @@ self.addEventListener("fetch", function (event) {
   if (url.pathname === "/sw.js" || url.pathname.endsWith("/sw.js")) return;
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));
+    return;
+  }
+  if (url.pathname.endsWith(".js") || url.pathname.endsWith(".css")) {
+    event.respondWith(networkFirstAsset(request));
     return;
   }
   event.respondWith(cacheFirst(request));
