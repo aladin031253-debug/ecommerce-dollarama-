@@ -1005,7 +1005,7 @@
     for (var i = 0; i < upserts.length; i++) {
       var row = upserts[i];
       var size = byteSize(row);
-      if (batch.length && (batchBytes + size > 900000 || batch.length >= 25)) await sendBatch();
+      if (batch.length && (batchBytes + size > 900000 || batch.length >= 100)) await sendBatch();
       batch.push(row);
       batchBytes += size;
     }
@@ -2127,17 +2127,19 @@
   }
 
   async function clearTombstones(actualKey, ids) {
-    await init();
     var p = parseKey(actualKey);
     if (!p) return { ok: false };
     var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(Boolean);
     if (!list.length) return { ok: true };
+    // Clear in-memory and persist immediately (before any await) so a push
+    // queued right after re-adding a product is never skipped as tombstoned.
     list.forEach(function (id) {
       var byScope = tombstones[p.table];
       if (byScope && byScope[p.scope]) delete byScope[p.scope][id];
     });
     saveLocalTombstones();
     queuePendingTombstoneOp({ op: "clear", table: p.table, scope: p.scope, ids: list });
+    await init();
     try { await flushPendingTombstoneOps(); } catch (e) {}
     return { ok: true };
   }

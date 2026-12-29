@@ -658,7 +658,7 @@
     var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     var pendingPayouts = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
-    var pendingLoans = read("dollarama-preview-loan-requests", []).filter(function (loan) { return loan.status === "pending"; }).length;
+    var pendingLoans = read("dollarama-preview-loans", []).filter(function (loan) { return loan.status === "pending"; }).length;
     var pendingRefunds = (state.refunds || []).filter(function (refund) { return refund.status === "requested"; }).length;
     var newOrders = (state.orders || []).filter(function (order) {
       var st = adminOrderStatus(order);

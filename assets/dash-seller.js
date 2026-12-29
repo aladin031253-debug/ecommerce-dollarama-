@@ -806,15 +806,21 @@
   }
 
   function invAddToStore(ids) {
-    var list = catalog();
+    var list = catalog().slice();
+    var seen = {};
+    list.forEach(function (p) { if (p && p.id !== undefined) seen[String(Number(p.id))] = true; });
+    var byId = {};
+    PRODUCTS.forEach(function (p) { if (p && p.id !== undefined) byId[String(Number(p.id))] = p; });
     var added = 0, skipped = 0;
     var addedIds = [];
     var email = sellerEmail();
+    var now = new Date().toISOString();
     (ids || []).forEach(function (pid) {
-      pid = Number(pid);
-      var product = PRODUCTS.find(function (p) { return Number(p.id) === pid; });
+      var key = String(Number(pid));
+      var product = byId[key];
       if (!product) return;
-      if (list.find(function (p) { return Number(p.id) === pid; })) { skipped++; return; }
+      if (seen[key]) { skipped++; return; }
+      seen[key] = true;
       list.push({
         id: product.id,
         name: product.name,
@@ -825,7 +831,7 @@
         description: product.description || "",
         sellerEmail: email,
         active: true,
-        updatedAt: new Date().toISOString()
+        updatedAt: now
       });
       addedIds.push(product.id);
       added++;
