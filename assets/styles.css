@@ -1362,6 +1362,38 @@ body { background: #fafafa; color: var(--charcoal); }
 .site-header .main-nav .mega-panel .mega-all { padding-top: 0.6rem; }
 .site-header-admin .btn-outline { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.7); }
 .site-header-admin .btn-outline:hover { background: #fff; color: var(--green-dark); border-color: #fff; }
+.admin-notif-wrap { position: relative; }
+.site-header-admin .admin-notif-btn { color: #fff; border-radius: 4px; }
+.site-header-admin .admin-notif-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.site-header-admin .admin-notif-btn .icon-badge { background: var(--yellow); color: var(--charcoal); }
+.admin-notif-panel {
+  position: absolute; right: 0; top: calc(100% + 0.55rem); width: min(23rem, calc(100vw - 1.5rem));
+  max-height: min(30rem, 72vh); overflow-y: auto; z-index: 120; padding: 0.55rem;
+  background: #fff; color: var(--charcoal); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.45);
+}
+.admin-notif-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.15rem 0.25rem 0.45rem; border-bottom: 1px solid var(--line); }
+.admin-notif-head strong { font-size: 0.82rem; }
+.admin-notif-list { display: grid; gap: 0.3rem; margin-top: 0.45rem; }
+.admin-notif-item {
+  display: flex; align-items: flex-start; gap: 0.5rem; width: 100%; text-align: left; padding: 0.5rem 0.45rem;
+  border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--charcoal); cursor: pointer;
+}
+.admin-notif-item:hover { background: #eef6f1; }
+.admin-notif-item.unread { background: #fffbe0; border-color: #e7d46a; }
+.admin-notif-copy { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.admin-notif-copy strong { font-size: 0.74rem; }
+.admin-notif-copy span { font-size: 0.66rem; color: var(--muted); overflow-wrap: anywhere; }
+.admin-notif-copy time { font-size: 0.58rem; color: var(--muted); }
+.admin-notif-dot { flex: 0 0 auto; width: 0.5rem; height: 0.5rem; margin-top: 0.25rem; border-radius: 999px; background: var(--green); }
+@media (max-width: 640px) {
+  .site-header-admin .header-inner { position: relative; }
+  .admin-notif-wrap { position: static; }
+  .admin-notif-panel {
+    left: 0.6rem; right: 0.6rem; top: calc(100% + 0.45rem); width: auto;
+    max-height: min(28rem, 68vh);
+  }
+}
 
 /* Buttons, chips and badges */
 .btn {

@@ -114,17 +114,11 @@
     if (!key) return result;
     var orders = read("dollarama-preview-all-orders", []);
     var statusOverrides = read("dollarama-preview-order-status-global", {});
-    var catalog = read("dollarama-preview-seller-catalog@@" + key, []);
     var spending = read("dollarama-preview-seller-spending@@" + key, []);
     var deposits = read("dollarama-preview-deposit-requests", []);
     var adjustments = read("dollarama-preview-balance-adjustments", []);
     var payoutsAll = read("dollarama-preview-all-payouts", []);
     var payoutsScoped = read("dollarama-preview-seller-payouts@@" + key, []);
-    var catalogIds = {};
-    (Array.isArray(catalog) ? catalog : []).forEach(function (item) {
-      var id = Number(item && item.id);
-      if (isFinite(id)) catalogIds[id] = true;
-    });
     function productPrice(id) {
       var pid = Number(id);
       var found = PRODUCTS.find(function (product) { return Number(product.id) === pid; });
@@ -143,10 +137,15 @@
       var assigned = assignedEmail === key;
       if (!assigned && assignedEmail) return; // belongs to another seller
       var items = Array.isArray(order.items) ? order.items : [];
-      var matching = items.filter(function (item) {
-        return assigned || catalogIds[Number(item && item.productId)] === true;
+      // Only credit orders that explicitly belong to this seller: either the
+      // whole order is addressed to them, or individual lines carry their
+      // sellerEmail (mixed-store carts). Untagged marketplace orders must never
+      // be attributed to a seller just because they listed the same catalog
+      // product — that made brand-new sellers appear to have phantom earnings.
+      var matching = assigned ? items.slice() : items.filter(function (item) {
+        return String((item && (item.sellerEmail || item.seller_email)) || "").trim().toLowerCase() === key;
       });
-      if (!assigned && !matching.length) return;
+      if (!matching.length) return;
       // The shared global order-status map is authoritative: admin delivery
       // updates it immediately, even when another device still has an older
       // copy of the order row cached locally.
@@ -1168,6 +1167,10 @@ function stars(rating) {
             '<img src="assets/dollarama-logo.png" alt="DOLLARAMA $1 plus" width="191" height="40">' +
           "</a>" +
           '<div style="margin-left:auto;display:flex;align-items:center;gap:.5rem">' +
+            '<div class="admin-notif-wrap">' +
+              '<button type="button" class="icon-btn admin-notif-btn" id="admin-notif-btn" data-admin-notif-toggle aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon("bell", 20) + '<span class="icon-badge" id="admin-notif-badge" data-admin-notif-badge hidden>0</span></button>' +
+              '<div class="admin-notif-panel" id="admin-notif-panel" role="region" aria-label="Admin notifications" hidden></div>' +
+            '</div>' +
             '<a class="btn btn-outline btn-sm" href="index.html">' + icon("arrow-left", 14) + " Back to store</a>" +
           '</div>' +
         "</div></header>";

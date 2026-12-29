@@ -118,12 +118,11 @@
   /* Which order lines belong to this seller:
      - an order addressed to this seller (order.sellerEmail) → every line;
      - a line tagged with a sellerEmail → only that seller (storefront orders);
-     - an untagged line → the legacy catalog-id match (marketplace orders). */
+     - untagged marketplace lines never belong to a seller. */
   function itemBelongsToSeller(item, ids, assigned) {
     if (assigned) return true;
     var tagged = itemSellerEmail(item);
-    if (tagged) return tagged === sellerEmail();
-    return ids.indexOf(Number(item && item.productId)) !== -1;
+    return !!tagged && tagged === sellerEmail();
   }
   function matchesMyCatalog(order, ids) {
     return (order.items || []).some(function (item) { return itemBelongsToSeller(item, ids, false); });

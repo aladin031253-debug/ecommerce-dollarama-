@@ -32,6 +32,9 @@
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
   var GLOBAL_STATUS_KEY = "dollarama-preview-order-status-global";
   var ORDER_FLOW = ["placed", "processing", "packed", "shipped", "out_for_delivery", "delivered"];
+  var ADMIN_NOTIF_STATE_KEY = "drm-admin-notif-state";
+  var adminNotifState = null;
+  var adminNotifPanelOpen = false;
 
   function proofOfDepositHtml(proof) {
     var images = [];
@@ -692,6 +695,329 @@
     };
   }
 
+  /* ── live admin notifications ─────────────────────
+     The admin bell derives its feed from the same synced sections the
+     dashboard already reads (accounts, applications, orders, requests,
+     tickets, chats, reports) so every device sees new activity without a
+     reload. A small per-browser map remembers which events were already seen
+     so the unread badge only counts activity that arrived after this admin
+     last looked, and newly arriving events raise it immediately. */
+  function adminNotifTime(value) {
+    if (!value) return 0;
+    var t = Date.parse(String(value));
+    return isFinite(t) ? t : 0;
+  }
+  function adminNotifSnippet(text, max) {
+    var str = String(text || "").replace(/\s+/g, " ").trim();
+    var limit = max || 90;
+    return str.length > limit ? str.slice(0, limit - 1) + "…" : str;
+  }
+  function adminOrderEventIso(order) {
+    if (!order) return "";
+    if (order.updatedAt || order.createdAt) return order.updatedAt || order.createdAt;
+    var timeline = Array.isArray(order.timeline) ? order.timeline : [];
+    if (timeline.length && timeline[0] && timeline[0].date) return timeline[0].date;
+    return order.date || "";
+  }
+  function adminNotificationEvents() {
+    var events = [];
+    function push(ev) {
+      if (!ev || !ev.id) return;
+      var isoText = ev.iso === undefined || ev.iso === null ? "" : String(ev.iso);
+      ev.at = adminNotifTime(isoText);
+      ev.atReliable = ev.at > 0 && /T|\d{1,2}:\d{2}/.test(isoText);
+      events.push(ev);
+    }
+    // Newly registered accounts (customers and sellers; company accounts excluded).
+    var registry = read("dollarama-preview-registered-users", []);
+    var seenUsers = {};
+    (Array.isArray(registry) ? registry : []).forEach(function (account) {
+      if (!account || !account.email) return;
+      var email = String(account.email).trim().toLowerCase();
+      if (!email || seenUsers[email]) return;
+      seenUsers[email] = true;
+      if (String(account.role || "").toLowerCase() === "admin") return;
+      push({
+        id: "user:" + email, iso: account.joined || "", icon: "user", panel: "customers",
+        title: "New account registered",
+        body: (account.name || email) + " · " + (account.role || "customer") + (account.store ? " · " + account.store : "")
+      });
+    });
+    // Pending seller applications.
+    (state.applications || []).forEach(function (app) {
+      if (!app || String(app.status || "").toLowerCase() !== "pending") return;
+      var email = String(app.email || "").trim().toLowerCase();
+      push({
+        id: "app:" + (email || app.id), iso: app.date || "", icon: "store", panel: "sellers",
+        title: "Seller application waiting",
+        body: (app.store || "Store") + " · " + (app.applicant || email) + (app.country ? " · " + app.country : "")
+      });
+    });
+    // New orders awaiting attention.
+    var overrides = read(GLOBAL_STATUS_KEY, {});
+    (state.orders || []).forEach(function (order) {
+      if (!order) return;
+      var status = String((overrides && order.number != null ? overrides[order.number] : "") || order.adminStatus || order.status || "").toLowerCase();
+      if (status !== "placed" && status !== "pending") return;
+      var customer = (order.customer && order.customer.name) || order.customerName || "Customer";
+      push({
+        id: "order:" + String(order.number || order.id), iso: adminOrderEventIso(order), icon: "package", panel: "orders",
+        title: "New order " + (order.number || ""),
+        body: customer + " · " + money(orderTotal(order))
+      });
+    });
+    // Pending deposit requests.
+    (read("dollarama-preview-deposit-requests", []) || []).forEach(function (deposit) {
+      if (!deposit || String(deposit.status || "").toLowerCase() !== "pending") return;
+      push({
+        id: "deposit:" + String(deposit.id != null ? deposit.id : (deposit.email || "") + (deposit.date || "")), iso: deposit.date || "", icon: "wallet", panel: "deposits",
+        title: "Deposit request waiting",
+        body: (deposit.name || deposit.email || "Seller") + " · " + adminUsdt(deposit.amount)
+      });
+    });
+    // Pending loan requests.
+    (read("dollarama-preview-loans", []) || []).forEach(function (loan) {
+      if (!loan || String(loan.status || "").toLowerCase() !== "pending") return;
+      var reqCents = Number(loan.amountCents || 0) || Math.round(Number(loan.amount || 0) * 100);
+      push({
+        id: "loan:" + String(loan.id != null ? loan.id : (loan.email || "") + (loan.date || "")), iso: loan.date || "", icon: "wallet", panel: "loans",
+        title: "Loan request waiting",
+        body: (loan.sellerName || loan.store || loan.email || "Seller") + " · " + money(reqCents)
+      });
+    });
+    // Withdrawal requests.
+    (state.payouts || []).forEach(function (payout) {
+      if (!payout || String(payout.status || "").toLowerCase() !== "requested") return;
+      push({
+        id: "payout:" + String(payout.id != null ? payout.id : (payout.email || "") + (payout.date || "")), iso: payout.date || payout.requestedAt || "", icon: "wallet", panel: "payouts",
+        title: "Withdrawal request waiting",
+        body: (payout.store || payout.name || payout.email || "Seller") + " · " + money(payout.amount)
+      });
+    });
+    // Return / refund requests.
+    (state.refunds || []).forEach(function (refund) {
+      if (!refund || String(refund.status || "").toLowerCase() !== "requested") return;
+      push({
+        id: "refund:" + String(refund.id != null ? refund.id : (refund.order || "") + (refund.date || "")), iso: refund.date || "", icon: "refresh", panel: "refunds",
+        title: "Return request waiting",
+        body: (refund.customer || "Customer") + " · " + (refund.order || "") + (refund.reason ? " · " + refund.reason : "")
+      });
+    });
+    // Open support tickets.
+    (state.tickets || []).forEach(function (ticket) {
+      if (!ticket) return;
+      var status = String(ticket.status || "").toLowerCase();
+      if (status !== "open" && status !== "pending") return;
+      push({
+        id: "ticket:" + String(ticket.id != null ? ticket.id : ticket.number || ticket.date || ""), iso: ticket.date || "", icon: "help", panel: "support",
+        title: "Support ticket open",
+        body: (ticket.subject || ticket.number || "Ticket") + (ticket.customer ? " · " + ticket.customer : "")
+      });
+    });
+    // Unread customer service messages, grouped by chat thread.
+    var chatThreads = {};
+    (read(LIVE_CHAT_KEY, []) || []).forEach(function (message) {
+      if (!message || message.role !== "customer" || message.readByAdmin) return;
+      var thread = String(message.thread || message.email || message.name || "chat");
+      var entry = chatThreads[thread];
+      if (!entry) entry = chatThreads[thread] = { count: 0, latest: null, latestAt: -1 };
+      entry.count += 1;
+      var t = adminNotifTime(message.date);
+      if (!entry.latest || t >= entry.latestAt) { entry.latest = message; entry.latestAt = t; }
+    });
+    Object.keys(chatThreads).forEach(function (thread) {
+      var entry = chatThreads[thread];
+      var msg = entry.latest || {};
+      push({
+        id: "chat:" + thread + ":" + String(msg.id != null ? msg.id : entry.latestAt), iso: msg.date || "", icon: "message", panel: "livechat",
+        title: "New customer message" + (entry.count > 1 ? " (" + entry.count + ")" : ""),
+        body: (msg.name || msg.email || "Customer") + ": " + adminNotifSnippet(msg.body || "Sent an attachment")
+      });
+    });
+    // Open reports.
+    (state.reports || []).forEach(function (report) {
+      if (!report || String(report.status || "").toLowerCase() !== "open") return;
+      push({
+        id: "report:" + String(report.id != null ? report.id : (report.target || "") + (report.date || "")), iso: report.date || "", icon: "alert", panel: "reports",
+        title: "New report to review",
+        body: (report.reason || "Report") + (report.target ? " · " + report.target : "")
+      });
+    });
+    events.sort(function (a, b) {
+      if (b.at !== a.at) return b.at - a.at;
+      return String(b.id).localeCompare(String(a.id));
+    });
+    return events;
+  }
+  function loadAdminNotifState(events) {
+    if (adminNotifState) return adminNotifState;
+    try {
+      var parsed = JSON.parse(localStorage.getItem(ADMIN_NOTIF_STATE_KEY) || "null");
+      if (parsed && typeof parsed === "object" && parsed.seen && typeof parsed.seen === "object") {
+        adminNotifState = {
+          seen: parsed.seen,
+          unread: (parsed.unread && typeof parsed.unread === "object") ? parsed.unread : {},
+          baselineAt: Number(parsed.baselineAt) || (Date.now() - 5 * 60 * 1000)
+        };
+        return adminNotifState;
+      }
+    } catch (e) {}
+    // First visit on this browser: existing activity is history. Events that
+    // were already timestamped before this visit (for example old accounts
+    // arriving with the first remote sync) are also treated as history, while
+    // anything that happened recently or arrives later counts as unread.
+    var seen = {};
+    (events || []).forEach(function (ev) { seen[ev.id] = 1; });
+    adminNotifState = { seen: seen, unread: {}, baselineAt: Date.now() - 5 * 60 * 1000 };
+    saveAdminNotifState();
+    return adminNotifState;
+  }
+  function saveAdminNotifState() {
+    if (!adminNotifState) return;
+    try { localStorage.setItem(ADMIN_NOTIF_STATE_KEY, JSON.stringify(adminNotifState)); } catch (e) {}
+  }
+  function adminUnreadCount(events, st) {
+    var count = 0;
+    (events || []).forEach(function (ev) { if (st && st.unread && st.unread[ev.id]) count += 1; });
+    return count;
+  }
+  function renderAdminNotifPanel(events, st, unread) {
+    var panel = document.getElementById("admin-notif-panel");
+    if (!panel) return;
+    panel.hidden = !adminNotifPanelOpen;
+    var btn = document.getElementById("admin-notif-btn");
+    if (btn) btn.setAttribute("aria-expanded", adminNotifPanelOpen ? "true" : "false");
+    if (!adminNotifPanelOpen) return;
+    if (!document.getElementById("admin-panel")) {
+      panel.innerHTML = '<div class="empty-mini" style="padding:.8rem;color:var(--muted)">Unlock the company dashboard to see notifications.</div>';
+      return;
+    }
+    panel.innerHTML =
+      '<div class="admin-notif-head"><strong>Notifications</strong>' +
+        (unread ? '<button type="button" class="btn btn-ghost btn-sm" data-admin-notif-read-all>Mark all read</button>' : "") +
+      "</div>" +
+      '<div class="admin-notif-list">' +
+        (events.length ? events.slice(0, 25).map(function (ev) {
+          var isUnread = !!(st.unread && st.unread[ev.id]);
+          return '<button type="button" class="admin-notif-item' + (isUnread ? " unread" : "") + '" data-admin-notif-open="' + esc(ev.panel || "overview") + '" data-admin-notif-id="' + esc(ev.id) + '">' +
+            '<span class="notif-icon">' + icon(ev.icon || "bell", 14) + "</span>" +
+            '<span class="admin-notif-copy"><strong>' + esc(ev.title || "Notification") + "</strong><span>" + esc(ev.body || "") + "</span>" +
+              (ev.iso || ev.at ? "<time>" + esc(formatDateTime(ev.iso || (ev.at ? new Date(ev.at).toISOString() : ""))) + "</time>" : "") +
+            "</span>" +
+            (isUnread ? '<span class="admin-notif-dot" aria-label="Unread"></span>' : "") +
+          "</button>";
+        }).join("") : '<div class="empty-mini" style="padding:.8rem">No notifications yet.</div>') +
+      "</div>";
+  }
+  function refreshAdminNotifications() {
+    var badge = document.getElementById("admin-notif-badge");
+    var btn = document.getElementById("admin-notif-btn");
+    if (!badge || !btn) return;
+    if (!document.getElementById("admin-panel")) {
+      badge.hidden = true;
+      badge.textContent = "0";
+      btn.setAttribute("aria-label", "Notifications");
+      renderAdminNotifPanel([], { unread: {} }, 0);
+      return;
+    }
+    var events = adminNotificationEvents();
+    var st = loadAdminNotifState(events);
+    var changed = false;
+    var present = {};
+    events.forEach(function (ev) {
+      present[ev.id] = true;
+      if (!st.seen[ev.id]) {
+        st.seen[ev.id] = 1;
+        // Do not flag pre-existing history as brand new just because it
+        // arrived with the first remote sync on a fresh browser.
+        var oldHistory = !!(st.baselineAt && ev.atReliable && ev.at && ev.at < st.baselineAt);
+        if (!oldHistory) st.unread[ev.id] = 1;
+        changed = true;
+      }
+    });
+    // Drop unread flags for events that were resolved or removed.
+    Object.keys(st.unread).forEach(function (id) {
+      if (!present[id]) { delete st.unread[id]; changed = true; }
+    });
+    // Keep the seen map bounded so it never grows forever.
+    var seenKeys = Object.keys(st.seen);
+    if (seenKeys.length > 500) {
+      var keep = {};
+      events.forEach(function (ev) { if (st.seen[ev.id]) keep[ev.id] = 1; });
+      seenKeys.slice(-400).forEach(function (id) { keep[id] = 1; });
+      st.seen = keep;
+      changed = true;
+    }
+    if (changed) saveAdminNotifState();
+    var unread = adminUnreadCount(events, st);
+    badge.textContent = String(unread);
+    badge.hidden = unread === 0;
+    btn.setAttribute("aria-label", unread ? "Notifications, " + unread + " unread" : "Notifications");
+    renderAdminNotifPanel(events, st, unread);
+  }
+  function toggleAdminNotifPanel(force) {
+    adminNotifPanelOpen = typeof force === "boolean" ? force : !adminNotifPanelOpen;
+    refreshAdminNotifications();
+  }
+  function markAdminNotifRead(id, all) {
+    var events = adminNotificationEvents();
+    var st = loadAdminNotifState(events);
+    if (all) st.unread = {};
+    else if (id && st.unread) delete st.unread[id];
+    saveAdminNotifState();
+    var unread = adminUnreadCount(events, st);
+    var badge = document.getElementById("admin-notif-badge");
+    if (badge) { badge.textContent = String(unread); badge.hidden = unread === 0; }
+    renderAdminNotifPanel(events, st, unread);
+  }
+  function openAdminNotifTarget(panelId) {
+    if (!TITLES[panelId] || !document.getElementById("admin-panel")) return;
+    var next = "#" + panelId;
+    if (location.hash === next) {
+      var heading = $(".dash-head h1");
+      if (heading) heading.textContent = TITLES[panelId];
+      renderPanel(panelId);
+      refreshAdminBadges();
+    } else {
+      location.hash = next;
+    }
+  }
+  function wireAdminNotifications() {
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var toggle = target.closest("[data-admin-notif-toggle]");
+      if (toggle) {
+        event.preventDefault();
+        toggleAdminNotifPanel();
+        return;
+      }
+      var readAll = target.closest("[data-admin-notif-read-all]");
+      if (readAll) {
+        event.preventDefault();
+        markAdminNotifRead(null, true);
+        return;
+      }
+      var open = target.closest("[data-admin-notif-open]");
+      if (open) {
+        event.preventDefault();
+        var id = open.getAttribute("data-admin-notif-id") || "";
+        var panelId = open.getAttribute("data-admin-notif-open") || "overview";
+        markAdminNotifRead(id, false);
+        toggleAdminNotifPanel(false);
+        openAdminNotifTarget(panelId);
+        return;
+      }
+      if (adminNotifPanelOpen && !target.closest(".admin-notif-wrap")) toggleAdminNotifPanel(false);
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !adminNotifPanelOpen) return;
+      toggleAdminNotifPanel(false);
+      var btn = document.getElementById("admin-notif-btn");
+      if (btn) btn.focus();
+    });
+  }
+
   function refreshAdminBadges() {
     var counts = adminCounts();
     $$("#admin-content [data-admin-panel]").forEach(function (link) {
@@ -726,6 +1052,7 @@
         badge.remove();
       }
     });
+    try { refreshAdminNotifications(); } catch (err) { console.error("Admin notifications refresh error:", err); }
   }
 
   function sidebar(active) {
@@ -2458,6 +2785,7 @@
       if (link.getAttribute("data-admin-panel") === id) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
+    try { refreshAdminBadges(); } catch (err) {}
   }
 
   function adminBottomNav(active) {
@@ -2695,10 +3023,12 @@
 
   function init() {
     if (document.body.dataset.page === "admin") {
+      wireAdminNotifications();
       var granted = false;
       try { granted = sessionStorage.getItem(GATE_KEY) === "granted"; } catch (storageError) { granted = false; }
       if (D.currentRole() === "admin" || granted) renderAdminPage();
       else renderGate();
+      try { refreshAdminNotifications(); } catch (e) {}
     }
     D.reveal();
   }
