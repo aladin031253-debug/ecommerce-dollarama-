@@ -2052,8 +2052,12 @@
       if (!ids.length) return toast("Select products first. Tap and hold a product (or use Select all).");
       var res = invAddToStore(ids);
       window.__sellerInvSelected = [];
-      if (res.added) toast(res.added + " product" + (res.added === 1 ? "" : "s") + " added to your store." + (res.skipped ? " " + res.skipped + " were already in your store." : ""));
-      else toast("All selected products are already in your store.");
+      if (res.added) {
+        toast(res.added + " product" + (res.added === 1 ? "" : "s") + " added to your store." + (res.skipped ? " " + res.skipped + " were already in your store." : ""));
+        location.hash = "#mystore";
+        return;
+      }
+      toast("All selected products are already in your store.");
       renderPanel("source");
       invBindLongPress();
     });
@@ -2088,7 +2092,7 @@
         clearCatalogTombstones([product.id]);
         saveCatalog(list);
         toast(product.name + " added to your store. Buy stock when you receive an order.");
-        renderPanel("source");
+        location.hash = "#mystore";
       });
     });
 
