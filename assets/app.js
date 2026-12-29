@@ -713,6 +713,66 @@ function stars(rating) {
     do { uid = String(Math.floor(100000 + Math.random() * 900000)); } while (used[uid]);
     return uid;
   }
+  function wipeAccountLocalData(email) {
+    var key = String(email || "").trim().toLowerCase();
+    if (!key) return [];
+    var suffix = "@@" + key;
+    var keys = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k) continue;
+        if (k.slice(-suffix.length) === suffix) keys.push(k);
+      }
+    } catch (e) {}
+    keys.forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+      try { localStorage.removeItem("drm-sync-meta::" + k); } catch (e) {}
+      try { localStorage.removeItem("drm-sync-cursor::" + k); } catch (e) {}
+      try { localStorage.removeItem("drm-sync-cursor::table::" + k); } catch (e) {}
+    });
+    return keys;
+  }
+  async function wipeAccountDataEverywhere(email) {
+    var key = String(email || "").trim().toLowerCase();
+    if (!key) return;
+    var keys = wipeAccountLocalData(key);
+    // also remove any known scoped keys even if not present locally
+    [
+      "dollarama-preview-seller-application@@" + key,
+      "dollarama-preview-seller-catalog@@" + key,
+      "dollarama-preview-store-profile@@" + key,
+      "dollarama-preview-notifications@@" + key,
+      "dollarama-preview-messages@@" + key,
+      "dollarama-preview-seller-messages@@" + key,
+      "dollarama-preview-chat@@" + key,
+      "dollarama-preview-customer-orders@@" + key,
+      "dollarama-preview-seller-spending@@" + key,
+      "dollarama-preview-seller-payouts@@" + key,
+      "dollarama-preview-spending@@" + key,
+      "dollarama-preview-payouts@@" + key,
+      "dollarama-preview-wallet@@" + key,
+      "dollarama-preview-cart@@" + key,
+      "dollarama-preview-wishlist@@" + key,
+      "dollarama-preview-recently-viewed@@" + key,
+      "dollarama-preview-addresses@@" + key
+    ].forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
+    var backend = window.DRM_BACKEND;
+    if (backend && typeof backend.tombstoneDelete === "function") {
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        try {
+          // Best effort: delete common ids for doc/map/array shapes.
+          await backend.tombstoneDelete(k, ["current"]);
+        } catch (e) {}
+      }
+    }
+    // Remove role/balance entries
+    var overrides = read("dollarama-preview-role-overrides", {});
+    if (overrides && typeof overrides === "object" && overrides[key]) { delete overrides[key]; write("dollarama-preview-role-overrides", overrides); }
+    var bals = read("dollarama-preview-balances", {});
+    if (bals && typeof bals === "object" && Object.prototype.hasOwnProperty.call(bals, key)) { delete bals[key]; write("dollarama-preview-balances", bals); }
+  }
   async function createAccount(input) {
     var name = String((input && input.name) || "").trim();
     var email = String((input && input.email) || "").trim().toLowerCase();
@@ -722,6 +782,14 @@ function stars(rating) {
     await refreshAccountsFromRemote();
     if (accountFor(email)) return { ok: false, error: "An account with that email already exists. Sign in instead." };
     // A deliberate new registration re-creates an account that an admin removed.
+    try {
+      var blocks = read("dollarama-preview-account-blocks", {});
+      if (blocks && typeof blocks === "object" && blocks[email] && String(blocks[email].status || "").toLowerCase() === "deleted") {
+        delete blocks[email];
+        write("dollarama-preview-account-blocks", blocks);
+      }
+    } catch (e) {}
+    try { await wipeAccountDataEverywhere(email); } catch (eW) {}
     try { if (window.DRM_BACKEND && window.DRM_BACKEND.clearTombstones) await window.DRM_BACKEND.clearTombstones(REGISTRY_KEY, [email]); } catch (e) {}
     var passwordHash = await hashPassword(password);
     var registry = read(REGISTRY_KEY, []);

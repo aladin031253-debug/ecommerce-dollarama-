@@ -1072,13 +1072,18 @@
 
     if (id === "balances") {
       var adjustments = read(ADJUST_KEY, []);
+      var balMap = (typeof calcBalances === "function" ? calcBalances() : {}) || {};
       var userOptions = state.customers.map(function (user) {
-        return '<option value="' + esc(user.email) + '"' + (balanceTargetEmail && String(user.email).toLowerCase() === String(balanceTargetEmail).toLowerCase() ? " selected" : "") + ">" + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
+        var email = String(user.email || "").toLowerCase();
+        return '<option value="' + esc(user.email) + '" data-balance="' + esc(String(Number((balMap[email] && balMap[email].balance) || 0).toFixed(2))) + '" data-search="' + esc((user.name + " " + user.email + " " + user.role).toLowerCase()) + '"' + (balanceTargetEmail && email === String(balanceTargetEmail).toLowerCase() ? " selected" : "") + ">" + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
       }).join("");
+      var selectedBalEmail = String((balanceTargetEmail || (state.customers[0] && state.customers[0].email) || "")).toLowerCase();
+      var selectedBal = Number((balMap[selectedBalEmail] && balMap[selectedBalEmail].balance) || 0);
       return '<div class="panel"><div class="panel-head"><div><h2>Manual balance adjuster</h2><p>Credit or debit a user wallet.</p></div><span class="badge badge-yellow">' + adjustments.length + " adjustments</span></div>" +
         notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger.", "") +
         '<form id="balance-form" class="form-grid" style="margin-top:.6rem">' +
-          '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + "</select></div>" +
+          '<div class="field"><label class="label" for="balance-user-search">Search user/seller</label><input class="input" id="balance-user-search" placeholder="Search by name or email"></div>' +
+          '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + '</select><p class="small muted" id="balance-user-current" style="margin-top:.35rem">Current balance: <strong>' + money(selectedBal) + '</strong></p></div>' +
           '<div class="field"><label class="label" for="balance-amount">Amount (USD)</label><input class="input" id="balance-amount" inputmode="decimal" placeholder="25.00 or -10.00"></div>' +
           '<div class="field full"><label class="label" for="balance-note">Reason</label><input class="input" id="balance-note" maxlength="200" placeholder="Goodwill credit, correction, refund…"></div>' +
           '<div class="field"><button class="btn btn-dark btn-sm" type="submit">Apply adjustment</button></div>' +
@@ -1400,7 +1405,45 @@
         log("Seller application " + action, app.store || app.email); save(); toast("Application " + action + "."); renderPanel(id);
       });
     });
-    $$("#admin-panel [data-user-view]").forEach(function (btn) {
+    function applyUserFilters() {
+      var q = String((document.getElementById("admin-user-search") || {}).value || "").trim().toLowerCase();
+      var roleBtn = document.querySelector('#admin-panel [data-user-role][aria-pressed="true"]');
+      var statusBtn = document.querySelector('#admin-panel [data-user-status][aria-pressed="true"]');
+      var role = roleBtn ? roleBtn.getAttribute('data-user-role') : 'all';
+      var suspendedOnly = !!(statusBtn && statusBtn.getAttribute('data-user-status') === 'suspended');
+      $("#admin-users-table tbody tr[data-user-row]").forEach(function (row) {
+        var hay = String(row.getAttribute('data-user-row') || '').toLowerCase();
+        var rowRole = String(row.getAttribute('data-role') || '').toLowerCase();
+        var rowStatus = String(row.getAttribute('data-status') || '').toLowerCase();
+        var ok = (!q || hay.indexOf(q) !== -1);
+        if (ok && role && role !== 'all') ok = rowRole === role;
+        if (ok && suspendedOnly) ok = rowStatus === 'suspended';
+        row.style.display = ok ? '' : 'none';
+      });
+    }
+    var userSearch = document.getElementById('admin-user-search');
+    if (userSearch) userSearch.addEventListener('input', applyUserFilters);
+    $('#admin-panel [data-user-role]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        $('#admin-panel [data-user-role]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        var susp = document.querySelector('#admin-panel [data-user-status="suspended"]');
+        if (susp) susp.setAttribute('aria-pressed', 'false');
+        applyUserFilters();
+      });
+    });
+    $('#admin-panel [data-user-status]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pressed = btn.getAttribute('aria-pressed') === 'true';
+        $('#admin-panel [data-user-status]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+        btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+        if (!pressed) {
+          $('#admin-panel [data-user-role]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-user-role') === 'all' ? 'true' : 'false'); });
+        }
+        applyUserFilters();
+      });
+    });
+    applyUserFilters();
+    $("#admin-panel [data-user-view]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var uid = btn.getAttribute("data-user-view");
         var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
@@ -1502,6 +1545,7 @@
         if (email) blocks[email] = { status: "deleted", at: new Date().toISOString(), reason: "deleted" };
         write("dollarama-preview-account-blocks", blocks);
         var appKeys = [];
+        var scopedKeys = [];
         if (email) {
           var overrides = read("dollarama-preview-role-overrides", {});
           if (overrides[email]) { delete overrides[email]; write("dollarama-preview-role-overrides", overrides); }
@@ -1510,7 +1554,9 @@
           try {
             for (var i = 0; i < localStorage.length; i++) {
               var k = localStorage.key(i);
-              if (!k || k.indexOf(APPLICATION_KEY) !== 0) continue;
+              if (!k) continue;
+              if (k.indexOf("@@" + email) !== -1) scopedKeys.push(k);
+              if (k.indexOf(APPLICATION_KEY) !== 0) continue;
               if (k === APPLICATION_KEY + "@@" + email) { appKeys.push(k); continue; }
               try {
                 var appVal = JSON.parse(localStorage.getItem(k));
@@ -1518,6 +1564,26 @@
               } catch (e) {}
             }
           } catch (e) {}
+          // Ensure common scoped keys are wiped even if not present locally.
+          [
+            "dollarama-preview-seller-application@@" + email,
+            "dollarama-preview-seller-catalog@@" + email,
+            "dollarama-preview-store-profile@@" + email,
+            "dollarama-preview-notifications@@" + email,
+            "dollarama-preview-messages@@" + email,
+            "dollarama-preview-seller-messages@@" + email,
+            "dollarama-preview-chat@@" + email,
+            "dollarama-preview-customer-orders@@" + email,
+            "dollarama-preview-seller-spending@@" + email,
+            "dollarama-preview-seller-payouts@@" + email,
+            "dollarama-preview-spending@@" + email,
+            "dollarama-preview-payouts@@" + email,
+            "dollarama-preview-wallet@@" + email,
+            "dollarama-preview-cart@@" + email,
+            "dollarama-preview-wishlist@@" + email,
+            "dollarama-preview-recently-viewed@@" + email,
+            "dollarama-preview-addresses@@" + email
+          ].forEach(function (k) { if (scopedKeys.indexOf(k) === -1) scopedKeys.push(k); });
         }
         var backend = window.DRM_BACKEND;
         if (email && backend && typeof backend.tombstoneDelete === "function") {
@@ -1526,10 +1592,21 @@
           appKeys.forEach(function (appKey) {
             try { jobs.push(backend.tombstoneDelete(appKey, ["current"])); } catch (e) {}
           });
+          scopedKeys.forEach(function (k) {
+            try { jobs.push(backend.tombstoneDelete(k, ["current"])); } catch (e) {}
+          });
+          // Also clear role/balance map entries on remote.
+          try { jobs.push(backend.tombstoneDelete("dollarama-preview-role-overrides", [email])); } catch (e) {}
+          try { jobs.push(backend.tombstoneDelete("dollarama-preview-balances", [email])); } catch (e) {}
           try { await Promise.all(jobs); } catch (e) {}
         }
         // Never leave a stale seller-application mirror behind, even without the backend helper.
         appKeys.forEach(function (appKey) { try { localStorage.removeItem(appKey); } catch (e) {} });
+        scopedKeys.forEach(function (k) {
+          try { localStorage.removeItem(k); } catch (e) {}
+          try { localStorage.removeItem("drm-sync-meta::" + k); } catch (e) {}
+          try { localStorage.removeItem("drm-sync-cursor::" + k); } catch (e) {}
+        });
         log("User deleted", user.email); save(); toast("User account deleted."); renderPanel(id);
         if (backend && typeof backend.pullAll === "function") {
           try { backend.pullAll().catch(function () {}); } catch (e) {}
@@ -1759,6 +1836,34 @@
     });
     // balance
     var balanceForm = $("#balance-form");
+    var balanceSearch = $("#balance-user-search");
+    var balanceUserSel = $("#balance-user");
+    var balanceCurrent = $("#balance-user-current");
+    function updateBalanceCurrent() {
+      if (!balanceUserSel || !balanceCurrent) return;
+      var opt = balanceUserSel.options[balanceUserSel.selectedIndex];
+      var bal = opt ? Number(opt.getAttribute('data-balance') || 0) : 0;
+      balanceCurrent.innerHTML = 'Current balance: <strong>' + money(bal) + '</strong>';
+    }
+    function filterBalanceUsers() {
+      if (!balanceUserSel) return;
+      var q = String((balanceSearch && balanceSearch.value) || '').trim().toLowerCase();
+      var firstVisible = null;
+      Array.prototype.forEach.call(balanceUserSel.options, function (opt) {
+        var hay = String(opt.getAttribute('data-search') || opt.textContent || '').toLowerCase();
+        var show = !q || hay.indexOf(q) !== -1;
+        opt.hidden = !show;
+        opt.style.display = show ? '' : 'none';
+        if (show && !firstVisible) firstVisible = opt;
+      });
+      if (balanceUserSel.selectedOptions[0] && balanceUserSel.selectedOptions[0].hidden && firstVisible) {
+        balanceUserSel.value = firstVisible.value;
+      }
+      updateBalanceCurrent();
+    }
+    if (balanceSearch) balanceSearch.addEventListener('input', filterBalanceUsers);
+    if (balanceUserSel) balanceUserSel.addEventListener('change', updateBalanceCurrent);
+    filterBalanceUsers();
     if (balanceForm) balanceForm.addEventListener("submit", function (event) {
       event.preventDefault();
       var balanceUser = $("#balance-user");
