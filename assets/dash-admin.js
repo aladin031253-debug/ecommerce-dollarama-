@@ -587,7 +587,7 @@
     var seen = {};
     var list = [];
     function add(name, email, store) {
-      var key = String(email || "").toLowerCase();
+      var key = String(email || "").trim().toLowerCase();
       if (!key || seen[key]) return;
       seen[key] = true;
       list.push({ name: name || store || key, email: key, store: store || name || key });
@@ -602,7 +602,7 @@
   }
 
   function sellerInventoryItems(sellerEmail) {
-    var email = String(sellerEmail || "").toLowerCase();
+    var email = String(sellerEmail || "").trim().toLowerCase();
     if (!email) return [];
     // Seller products are stored per-seller (scoped catalog key).
     var scoped = read("dollarama-preview-seller-catalog@@" + email, null);
@@ -923,21 +923,30 @@
 
     if (id === "sendorder") {
       var sellers = adminSellers();
-      // Pull seller catalogs so admin sees up-to-date inventory on any device.
+      // Pull seller catalogs once when opening Send order so admin sees up-to-date inventory on any device.
       if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys && sellers.length) {
-        var catalogKeys = sellers.map(function (s) { return "dollarama-preview-seller-catalog@@" + String(s.email || "").toLowerCase(); }).filter(Boolean);
-        if (catalogKeys.length) window.DRM_BACKEND.pullKeys(catalogKeys).then(function (res) {
-          if (res && res.changed && res.changed.length && panel === "sendorder") renderPanel("sendorder");
-        }).catch(function () {});
+        var nowPull = Date.now();
+        var catalogKeys = sellers.map(function (s) { return "dollarama-preview-seller-catalog@@" + String(s.email || "").trim().toLowerCase(); }).filter(Boolean);
+        var pullSig = catalogKeys.join("|");
+        if (catalogKeys.length && (window.__adminSendOrderPullSig !== pullSig || nowPull - (window.__adminSendOrderPullAt || 0) > 5000)) {
+          window.__adminSendOrderPullSig = pullSig;
+          window.__adminSendOrderPullAt = nowPull;
+          window.DRM_BACKEND.pullKeys(catalogKeys).then(function (res) {
+            var activePanel = (location.hash || "#overview").slice(1);
+            if (!TITLES[activePanel]) activePanel = "overview";
+            if (res && res.changed && res.changed.length && activePanel === "sendorder") renderPanel("sendorder");
+          }).catch(function () {});
+        }
       }
-      var selectedSeller = sellers[0] || null;
+      var selectedSeller = sellers.find(function (s) { return s.email === window.__adminAssignSellerEmail; }) || sellers[0] || null;
+      if (selectedSeller) window.__adminAssignSellerEmail = selectedSeller.email;
       var items = selectedSeller ? sellerInventoryItems(selectedSeller.email) : [];
       var sentOrders = state.orders.filter(function (order) { return order.sellerEmail; });
       return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Choose a product from the selected seller\'s store. The seller is credited after delivery.</p></div></div>' +
         (!sellers.length ? notice("No registered sellers yet. Only registered sellers can be selected.", "warn") : "") +
         '<form id="assign-order-form" class="form-grid">' +
           '<div class="field"><label class="label" for="assign-seller">Seller</label><select class="select" id="assign-seller"' + (!sellers.length ? " disabled" : "") + ">" +
-            (sellers.length ? sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") : '<option value="">No registered sellers</option>') +
+            (sellers.length ? sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '"' + (selectedSeller && seller.email === selectedSeller.email ? " selected" : "") + '>' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") : '<option value="">No registered sellers</option>') +
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-item">Product</label><select class="select" id="assign-item"' + (!items.length ? " disabled" : "") + ">" +
             (items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "on demand") + ")</option>"; }).join("") : '<option value="">No products listed in this seller\'s store</option>') +
@@ -1611,14 +1620,18 @@
       var items = sellerInventoryItems(assignSeller.value);
       assignItem.innerHTML = items.length ? items.map(function (product) {
         var stock = Math.max(0, Number(product.stock) || 0);
-        return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (stock > 0 ? stock + " in stock" : "out of stock") + ")</option>";
-      }).join("") : '<option value="">No items in this seller\'s inventory</option>';
+        return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (stock > 0 ? stock + " in stock" : "on demand") + ")</option>";
+      }).join("") : '<option value="">No products listed in this seller\'s store</option>';
       assignItem.disabled = !items.length;
       if (assignQty) {
         var first = items[0];
-        var max = first ? Math.max(1, Number(first.stock) || 1) : 1;
-        assignQty.max = String(max);
-        if (Number(assignQty.value) > max) assignQty.value = String(max);
+        var firstStock = first ? Math.max(0, Number(first.stock) || 0) : 0;
+        if (firstStock > 0) {
+          assignQty.max = String(firstStock);
+          if (Number(assignQty.value) > firstStock) assignQty.value = String(firstStock);
+        } else {
+          assignQty.removeAttribute("max");
+        }
         if (!Number(assignQty.value) || Number(assignQty.value) < 1) assignQty.value = "1";
       }
       updateAssignTotal();
@@ -1642,7 +1655,8 @@
       assignTotal.textContent = "Order total: " + money(total) + " · Seller receives: " + money(sellerNetCents(total)) + " after commissions." + (maxStock > 0 ? " (Max: " + maxStock + ")" : "");
     }
     if (assignSeller) assignSeller.addEventListener("change", function () {
-      var email = String(assignSeller.value || "").toLowerCase();
+      var email = String(assignSeller.value || "").trim().toLowerCase();
+      window.__adminAssignSellerEmail = email;
       if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys && email) {
         window.DRM_BACKEND.pullKeys(["dollarama-preview-seller-catalog@@" + email]).then(function () { refreshAssignItems(); }).catch(function () { refreshAssignItems(); });
       } else {
@@ -1655,11 +1669,12 @@
     var assignForm = $("#assign-order-form");
     if (assignForm) assignForm.addEventListener("submit", function (event) {
       event.preventDefault();
-      var sellerEmail = assignSeller ? assignSeller.value : "";
+      var sellerEmail = String(assignSeller ? assignSeller.value : "").trim().toLowerCase();
       var seller = adminSellers().find(function (s) { return s.email === sellerEmail; });
       var items = sellerInventoryItems(sellerEmail);
-      var product = items.find(function (p) { return String(p.id) === String(assignItem.value); });
-      var qty = Math.max(1, Math.floor(Number(assignQty.value) || 1));
+      var selectedItemVal = assignItem ? assignItem.value : "";
+      var product = items.find(function (p) { return String(p.id) === String(selectedItemVal); });
+      var qty = Math.max(1, Math.floor(Number(assignQty && assignQty.value) || 1));
       if (!seller) return toast("Select a registered seller.");
       if (!product) return toast("Select an item from this seller's inventory.");
       var maxStock = Math.max(0, Number(product.stock) || 0);
@@ -1668,31 +1683,46 @@
         if (assignQty) assignQty.value = String(maxStock);
         toast("Quantity limited to seller stock (" + maxStock + ").");
       }
-      // debit seller inventory
-      var catalogKey = "dollarama-preview-seller-catalog@@" + String(sellerEmail || "").toLowerCase();
-      var sellerCatalog = read(catalogKey, null);
-      if (!Array.isArray(sellerCatalog)) sellerCatalog = [];
-      var debited = false;
-      var stockNow = new Date().toISOString();
-      sellerCatalog = sellerCatalog.map(function (item) {
-        if (String(item.id) === String(product.id)) {
-          debited = true;
-          var nextStock = Math.max(0, (Number(item.stock) || 0) - qty);
-          return Object.assign({}, item, { stock: nextStock, updatedAt: stockNow });
-        }
-        return item;
-      });
-      if (debited) write(catalogKey, sellerCatalog);
+      // Stock is checked and deducted once when the seller approves the order in
+      // their Seller dashboard (avoids blocking approval or double-deducting).
+      var now = new Date().toISOString();
+      var orderId = Date.now();
       var total = Math.round(Number(product.price || 0) * qty); // price is cents
       var customerEmail = String(($("#assign-customer-email") && $("#assign-customer-email").value || "")).trim().toLowerCase();
       var customerName = ($("#assign-customer") && $("#assign-customer").value.trim()) || "Marketplace order";
       var country = String(($("#assign-country") && $("#assign-country").value || "")).trim();
+      var note = String(($("#assign-note") && $("#assign-note").value || "")).trim();
       var address = { name: customerName, country: country };
-      var order = { id: Date.now(), number: "DRM-" + Date.now().toString().slice(-6), date: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "pending", adminStatus: "pending", sellerEmail: seller.email, sellerName: seller.store || seller.name, customer: { name: customerName, email: customerEmail, country: country }, customerEmail: customerEmail, address: address, shippingAddress: address, items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "" }], subtotal: total, shipping: 0, tax: 0, discount: 0, total: total, timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval.", date: new Date().toISOString() }] };
-      var all = read("dollarama-preview-all-orders", []); all.unshift(order); write("dollarama-preview-all-orders", all); state.orders.unshift(order);
+      var order = {
+        id: orderId,
+        number: "DRM-" + String(orderId).slice(-6),
+        date: now,
+        updatedAt: now,
+        status: "pending",
+        adminStatus: "pending",
+        sellerEmail: seller.email,
+        sellerName: seller.store || seller.name,
+        customer: { name: customerName, email: customerEmail, country: country },
+        customerEmail: customerEmail,
+        address: address,
+        shippingAddress: address,
+        notes: note,
+        items: [{ productId: product.id, name: product.name, qty: qty, price: product.price, image: product.image || "", sellerEmail: seller.email }],
+        subtotal: total,
+        shipping: 0,
+        tax: 0,
+        discount: 0,
+        total: total,
+        timeline: [{ status: "pending", message: "Order sent to seller. Awaiting seller approval." + (note ? " Note: " + note : ""), date: now }]
+      };
+      var all = read("dollarama-preview-all-orders", []);
+      if (!Array.isArray(all)) all = [];
+      all.unshift(order);
+      write("dollarama-preview-all-orders", all);
+      state.orders.unshift(order);
       // Always notify the seller in their own notifications feed.
       try {
-        var sellerNotifyKey = "dollarama-preview-notifications@@" + String(seller.email || "").toLowerCase();
+        var sellerNotifyKey = "dollarama-preview-notifications@@" + String(seller.email || "").trim().toLowerCase();
         var sellerNotes = read(sellerNotifyKey, []);
         if (!Array.isArray(sellerNotes)) sellerNotes = [];
         var notifyId = Number(order.id) + 1;
@@ -1701,8 +1731,8 @@
           id: notifyId,
           type: "order",
           title: "New order received",
-          body: "Order " + order.number + " for " + qty + " × " + (product.name || "item") + " was sent to your store. Approve or reject it from your Seller dashboard.",
-          date: new Date().toISOString(),
+          body: "Order " + order.number + " for " + qty + " × " + (product.name || "item") + " was sent to your store." + (note ? " Note: " + note : "") + " Approve or reject it from your Seller dashboard.",
+          date: now,
           read: false,
           order: order.number,
           href: "seller-dashboard.html#orders"

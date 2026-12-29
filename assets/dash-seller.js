@@ -1967,8 +1967,10 @@
           return next;
         }) : all;
         write("dollarama-preview-all-orders", all);
-        // restore stock for rejected order
-        if (target && Array.isArray(target.items)) {
+        // Only restore stock if this seller had previously approved the order
+        // (stock is deducted on seller approval, not when admin sends the order).
+        var wasApprovedByMe = !!(target && target.sellerApprovals && target.sellerApprovals[sellerEmail()]);
+        if (wasApprovedByMe && target && Array.isArray(target.items)) {
           var catalogList = catalog();
           var changed = false;
           var stockNow = new Date().toISOString();
@@ -2177,7 +2179,7 @@
 
   function pullSellerOrders() {
     if (!(window.DRM_BACKEND && window.DRM_BACKEND.pullKeys)) return Promise.resolve();
-    return window.DRM_BACKEND.pullKeys(["dollarama-preview-all-orders", "dollarama-preview-notifications@@" + sellerEmail()]).then(function (res) {
+    return window.DRM_BACKEND.pullKeys(["dollarama-preview-all-orders", "dollarama-preview-order-status-global", "dollarama-preview-notifications@@" + sellerEmail()]).then(function (res) {
       if (res && res.changed && res.changed.length) {
         var next = (location.hash || "#overview").slice(1);
         if (!TITLES[next]) next = "overview";
