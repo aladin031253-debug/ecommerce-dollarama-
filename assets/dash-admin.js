@@ -487,7 +487,9 @@
   }
   // Persist only when hydration actually added/changed something (avoids
   // write loops between open admin tabs).
-  if (JSON.stringify(state) !== __beforeHydrate) write(STATE_KEY, state);
+  var __hydratedChanged = JSON.stringify(state) !== __beforeHydrate;
+  if (__hydratedChanged) write(STATE_KEY, state);
+  return __hydratedChanged;
   }
   hydrateState();
   function save(extra) {
@@ -2390,9 +2392,21 @@
     // devices), so refreshing here never fights the admin's own clicks.
     window.addEventListener("drm:sync", function () { queueAdminRefresh(); });
     window.addEventListener("drm:sync-ready", function () { liveAdminRefresh(); });
-    // Keep request/message badges live even if a sync event is missed.
-    setInterval(function () { if ($("#admin-panel")) { hydrateState(); refreshAdminBadges(); } }, 5000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden && $("#admin-panel")) { hydrateState(); refreshAdminBadges(); } });
+    // Keep request/message badges live even if a sync event is missed, and
+    // re-render whenever hydration picked up new data (e.g. a newly registered
+    // customer appearing in Users & customers).
+    setInterval(function () {
+      if (!$("#admin-panel")) return;
+      var changed = hydrateState();
+      refreshAdminBadges();
+      if (changed) queueAdminRefresh();
+    }, 5000);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden || !$("#admin-panel")) return;
+      var changed = hydrateState();
+      refreshAdminBadges();
+      if (changed) queueAdminRefresh();
+    });
     window.addEventListener("hashchange", function () {
       var next = (location.hash || "#overview").slice(1);
       if (!TITLES[next]) next = "overview";
