@@ -2092,7 +2092,9 @@
         clearCatalogTombstones([product.id]);
         saveCatalog(list);
         toast(product.name + " added to your store. Buy stock when you receive an order.");
-        location.hash = "#mystore";
+        // Single add: stay on Buy products so seller can keep adding one by one.
+        renderPanel("source");
+        invBindLongPress();
       });
     });
 
