@@ -604,20 +604,18 @@
   function sellerInventoryItems(sellerEmail) {
     var email = String(sellerEmail || "").toLowerCase();
     if (!email) return [];
-    // Seller catalogs are stored per-seller (scoped key). Read the raw scoped key
-    // so it works for the admin account no matter which seller is selected.
+    // Seller products are stored per-seller (scoped catalog key).
     var scoped = read("dollarama-preview-seller-catalog@@" + email, null);
     var legacy = null;
     try { legacy = JSON.parse(localStorage.getItem("dollarama-preview-seller-catalog")); } catch (e) {}
     var list = Array.isArray(scoped) ? scoped : (Array.isArray(legacy) ? legacy : []);
-    // Keep items that belong to this seller's catalog.
     var filtered = list.filter(function (item) {
       if (!item) return false;
       if (item.sellerEmail) return String(item.sellerEmail).toLowerCase() === email;
       return true;
     });
-    // If no scoped catalog exists yet, fall back to listed storefront products.
-    if (!filtered.length && !scoped && !legacy) {
+    // Fallback: if no catalog products found, show storefront products that match this seller's store.
+    if (!filtered.length) {
       filtered = D.PRODUCTS.filter(function (product) {
         var seller = adminSellers().find(function (s) { return s.email === email; });
         if (!seller) return false;
@@ -935,14 +933,14 @@
       var selectedSeller = sellers[0] || null;
       var items = selectedSeller ? sellerInventoryItems(selectedSeller.email) : [];
       var sentOrders = state.orders.filter(function (order) { return order.sellerEmail; });
-      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Assign an item from the selected seller\'s inventory. The seller is credited after delivery.</p></div></div>' +
+      return '<div class="panel"><div class="panel-head"><div><h2>Send order to a seller</h2><p>Choose a product from the selected seller\'s store. The seller is credited after delivery.</p></div></div>' +
         (!sellers.length ? notice("No registered sellers yet. Only registered sellers can be selected.", "warn") : "") +
         '<form id="assign-order-form" class="form-grid">' +
           '<div class="field"><label class="label" for="assign-seller">Seller</label><select class="select" id="assign-seller"' + (!sellers.length ? " disabled" : "") + ">" +
             (sellers.length ? sellers.map(function (seller) { return '<option value="' + esc(seller.email) + '">' + esc(seller.store) + " · " + esc(seller.email) + "</option>"; }).join("") : '<option value="">No registered sellers</option>') +
           "</select></div>" +
-          '<div class="field"><label class="label" for="assign-item">Item</label><select class="select" id="assign-item"' + (!items.length ? " disabled" : "") + ">" +
-            (items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "on demand") + ")</option>"; }).join("") : '<option value="">No items in this seller\'s inventory</option>') +
+          '<div class="field"><label class="label" for="assign-item">Product</label><select class="select" id="assign-item"' + (!items.length ? " disabled" : "") + ">" +
+            (items.length ? items.map(function (product) { return '<option value="' + esc(String(product.id)) + '">' + esc(product.name) + " — " + money(product.price) + " (" + (Number(product.stock) > 0 ? Number(product.stock) + " in stock" : "on demand") + ")</option>"; }).join("") : '<option value="">No products listed in this seller\'s store</option>') +
           "</select></div>" +
           '<div class="field"><label class="label" for="assign-qty">Quantity</label><input class="input" id="assign-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>' +
           '<div class="field"><label class="label" for="assign-customer">Customer name <span class="font-normal muted">(optional)</span></label><input class="input" id="assign-customer" maxlength="80" placeholder="Marketplace order"></div>' +
