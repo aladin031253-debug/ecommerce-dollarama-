@@ -350,7 +350,7 @@
      (so an admin approval/update isn't reverted by a stale remote pull). When
      timestamps tie (or are missing), use the last confirmed remote copy
      (prevKnown) to tell a stale local cache apart from a pending local edit. */
-  function unionValue(spec, remoteValue, localValue, localExists, prevKnown) {
+  function unionValue(spec, remoteValue, localValue, localExists, prevKnown, pendingDeletes) {
     if (!localExists) return remoteValue;
     if (spec.kind === "doc") {
       if (remoteValue === undefined) return localValue;
@@ -378,11 +378,18 @@
       var lv = (localValue && typeof localValue === "object" && !Array.isArray(localValue)) ? localValue : {};
       Object.keys(rv).forEach(function (k) { out[k] = rv[k]; });
       Object.keys(lv).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = lv[k]; });
+      // Drop remote keys that were explicitly deleted locally (pending delete).
+      Object.keys(rv).forEach(function (k) {
+        if (Object.prototype.hasOwnProperty.call(lv, k)) return;
+        if (pendingDeletes && pendingDeletes[k]) { delete out[k]; return; }
+        // If local never knew this key existed, keep remote.
+      });
       // For conflicting map entries (both objects with timestamps and primitives
       // like order_status_global), prefer newer timestamp; otherwise use prevKnown
       // so a stale remote pull cannot revert a pending local admin edit.
       Object.keys(rv).forEach(function (k) {
         if (!Object.prototype.hasOwnProperty.call(lv, k)) return;
+        if (pendingDeletes && pendingDeletes[k]) { delete out[k]; return; }
         var localStamp = itemStamp(lv[k]);
         var remoteStamp = itemStamp(rv[k]);
         if (localStamp > remoteStamp) { out[k] = lv[k]; return; }
@@ -415,6 +422,7 @@
     remoteArr.forEach(function (item) {
       var id = idForValue(spec, item);
       if (Object.prototype.hasOwnProperty.call(byId, id)) return;
+      if (pendingDeletes && pendingDeletes[id]) return; // explicit local delete
       byId[id] = item;
       order.push(id);
     });
@@ -1381,7 +1389,7 @@
     if (!local.exists) remoteChanged = true;
     else if (stableStringify(remoteValue) !== stableStringify(localValue)) remoteChanged = true;
 
-    var unioned = unionValue(spec, remoteValue, localValue, local.exists || prevKnown !== null, prevKnown);
+    var unioned = unionValue(spec, remoteValue, localValue, local.exists || prevKnown !== null, prevKnown, pendingDeleteIds[actualKey] || null);
     setKnown(actualKey, remote.known);
     if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
     else if (remoteChanged || localTombChanged) changed.push(actualKey);
@@ -1561,7 +1569,7 @@
         var prevKnown = getKnown(actualKey);
         var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
         var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
-        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
+        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown, pendingDeleteIds[actualKey] || null);
         setKnown(actualKey, remote.known);
         if (setLocalIfChanged(actualKey, unioned)) changed.push(actualKey);
         else if (remoteChanged || localTombChanged) changed.push(actualKey);
@@ -1675,7 +1683,7 @@
         var prevKnown = getKnown(actualKey);
         var localValue = stripRemovedRemote(spec, local.value, prevKnown, remote.known);
         var remoteChanged = !local.exists || stableStringify(remote.value) !== stableStringify(localValue);
-        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown);
+        var unioned = unionValue(spec, remote.value, localValue, local.exists || prevKnown !== null, prevKnown, pendingDeleteIds[actualKey] || null);
         setKnown(actualKey, remote.known);
         if (setLocalIfChanged(actualKey, unioned) && changed.indexOf(actualKey) === -1) changed.push(actualKey);
         else if (remoteChanged && changed.indexOf(actualKey) === -1) changed.push(actualKey);
