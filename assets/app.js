@@ -694,17 +694,42 @@ function stars(rating) {
     if (!Array.isArray(registry)) registry = [];
     return registry.find(function (account) { return String((account && account.email) || "").trim().toLowerCase() === key; }) || null;
   }
-  async function refreshAccountsFromRemote() {
-    try {
-      if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) await window.DRM_BACKEND.pullKeys([REGISTRY_KEY]);
-    } catch (error) { /* offline: use the local registry */ }
-    // Fallback: if registry is still empty/missing account, try a full pull once.
-    try {
-      if (window.DRM_BACKEND && window.DRM_BACKEND.pullAll) {
-        var reg = read(REGISTRY_KEY, []);
-        if (!Array.isArray(reg) || !reg.length) await window.DRM_BACKEND.pullAll();
-      }
-    } catch (error2) { /* ignore */ }
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        resolve({ timedOut: true });
+      }, ms);
+      Promise.resolve(promise).then(function (value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value === undefined ? { ok: true } : value);
+      }, function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ failed: true });
+      });
+    });
+  }
+  /* Pull the shared registry (and account blocks) from the backend.
+     When options.timeoutMs is given the wait is capped so a slow or
+     unreachable backend never blocks sign-in/registration: the request keeps
+     running in the background and the local cache is used right away. */
+  async function refreshAccountsFromRemote(options) {
+    options = options || {};
+    var timeoutMs = Number(options.timeoutMs) || 0;
+    var keysToPull = [REGISTRY_KEY, "dollarama-preview-account-blocks"];
+    var work = (async function () {
+      try {
+        if (window.DRM_BACKEND && window.DRM_BACKEND.pullKeys) await window.DRM_BACKEND.pullKeys(keysToPull);
+      } catch (error) { /* offline: use the local registry */ }
+    })();
+    if (timeoutMs > 0) { await withTimeout(work, timeoutMs); return; }
+    await work;
   }
   function newAccountUid(registry) {
     var used = {};
@@ -733,7 +758,8 @@ function stars(rating) {
     });
     return keys;
   }
-  async function wipeAccountDataEverywhere(email) {
+  async function wipeAccountDataEverywhere(email, options) {
+    options = options || {};
     var key = String(email || "").trim().toLowerCase();
     if (!key) return;
     var keys = wipeAccountLocalData(key);
@@ -758,12 +784,14 @@ function stars(rating) {
       "dollarama-preview-addresses@@" + key
     ].forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
     var backend = window.DRM_BACKEND;
-    if (backend && typeof backend.tombstoneDelete === "function") {
+    if (!options.localOnly && backend && typeof backend.tombstoneDelete === "function") {
       for (var i = 0; i < keys.length; i++) {
         var k = keys[i];
         try {
-          // Best effort: delete common ids for doc/map/array shapes.
-          await backend.tombstoneDelete(k, ["current"]);
+          // Best effort: delete common ids for doc/map/array shapes. During
+          // registration the remote cleanup is queued (persisted locally) and
+          // flushed in the background so it never slows the sign-up form.
+          await backend.tombstoneDelete(k, ["current"], options.deferRemote ? { deferFlush: true } : undefined);
         } catch (e) {}
       }
     }
@@ -779,18 +807,47 @@ function stars(rating) {
     var password = String((input && input.password) || "");
     var policy = passwordPolicyProblem(password, email);
     if (policy) return { ok: false, error: policy };
-    await refreshAccountsFromRemote();
     if (accountFor(email)) return { ok: false, error: "An account with that email already exists. Sign in instead." };
+    // On a brand-new device with no cached registry, check the shared one for
+    // an existing account with this email — but cap the wait so a slow network
+    // can never stall registration.
+    var localRegistry = read(REGISTRY_KEY, []);
+    if (!Array.isArray(localRegistry) || !localRegistry.length) {
+      await refreshAccountsFromRemote({ timeoutMs: 1800 });
+      if (accountFor(email)) return { ok: false, error: "An account with that email already exists. Sign in instead." };
+    }
     // A deliberate new registration re-creates an account that an admin removed.
+    // Clear the deleted block locally and on the server (queued in the
+    // background) so the fresh account is never mistaken for the deleted one.
+    var hadDeletedBlock = false;
     try {
       var blocks = read("dollarama-preview-account-blocks", {});
       if (blocks && typeof blocks === "object" && blocks[email] && String(blocks[email].status || "").toLowerCase() === "deleted") {
         delete blocks[email];
         write("dollarama-preview-account-blocks", blocks);
+        hadDeletedBlock = true;
       }
     } catch (e) {}
-    try { await wipeAccountDataEverywhere(email); } catch (eW) {}
-    try { if (window.DRM_BACKEND && window.DRM_BACKEND.clearTombstones) await window.DRM_BACKEND.clearTombstones(REGISTRY_KEY, [email]); } catch (e) {}
+    if (hadDeletedBlock) {
+      try {
+        var backendBlocks = window.DRM_BACKEND;
+        if (backendBlocks && typeof backendBlocks.removeEntries === "function") {
+          var blockRemovePromise = backendBlocks.removeEntries("dollarama-preview-account-blocks", [email], { deferFlush: true });
+          if (blockRemovePromise && typeof blockRemovePromise.catch === "function") blockRemovePromise.catch(function () {});
+        }
+      } catch (eRemoveBlock) {}
+    }
+    // Wipe any stale local data for this email synchronously. Remote cleanup
+    // of a previously deleted account is handled by the admin delete flow; a
+    // fresh registration only needs the shared registry tombstone cleared.
+    try { await wipeAccountDataEverywhere(email, { localOnly: true }); } catch (eW) {}
+    try {
+      var backendClear = window.DRM_BACKEND;
+      if (backendClear && typeof backendClear.clearTombstones === "function") {
+        var clearPromise = backendClear.clearTombstones(REGISTRY_KEY, [email], { deferFlush: true });
+        if (clearPromise && typeof clearPromise.catch === "function") clearPromise.catch(function () {});
+      }
+    } catch (e) {}
     var passwordHash = await hashPassword(password);
     var registry = read(REGISTRY_KEY, []);
     if (!Array.isArray(registry)) registry = [];
@@ -801,14 +858,19 @@ function stars(rating) {
     };
     registry.push(account);
     write(REGISTRY_KEY, registry);
-    // Try to upload the new account before the page redirects; if the backend
-    // is temporarily unreachable the queued push is retried automatically.
-    try { if (window.DRM_BACKEND && window.DRM_BACKEND.flushPush) await window.DRM_BACKEND.flushPush(); } catch (ePush) {}
+    // Kick off the upload right away, but don't hold the button hostage to a
+    // slow connection: if it hasn't finished quickly the queued write is
+    // pushed by the next page's bootstrap (and the background request itself
+    // keeps running where the browser allows it).
+    try {
+      var backendPush = window.DRM_BACKEND;
+      if (backendPush && backendPush.flushPush) await withTimeout(backendPush.flushPush(), 1400);
+    } catch (ePush) {}
     return { ok: true, account: account };
   }
   async function setAccountPassword(email, password) {
     var key = String(email || "").trim().toLowerCase();
-    await refreshAccountsFromRemote();
+    await refreshAccountsFromRemote({ timeoutMs: 2000 });
     var registry = read(REGISTRY_KEY, []);
     if (!Array.isArray(registry)) registry = [];
     if (!registry.some(function (account) { return String((account && account.email) || "").toLowerCase() === key; })) return null;
@@ -821,15 +883,27 @@ function stars(rating) {
   }
   async function verifyAccountPassword(email, password) {
     var key = String(email || "").trim().toLowerCase();
-    await refreshAccountsFromRemote();
-    var blockMap0 = read("dollarama-preview-account-blocks", {});
-    var preBlock = blockMap0 && typeof blockMap0 === "object" ? blockMap0[key] : null;
-    var preBlocked = String((preBlock && preBlock.status) || "").toLowerCase();
-    if (preBlocked === "suspended" || preBlocked === "deleted") return { ok: false, reason: "suspended", blockStatus: preBlocked };
+    function blockedNow() {
+      var blockMap = read("dollarama-preview-account-blocks", {});
+      var block = blockMap && typeof blockMap === "object" ? blockMap[key] : null;
+      var status = String((block && block.status) || "").toLowerCase();
+      return (status === "suspended" || status === "deleted") ? status : "";
+    }
+    var preBlocked = blockedNow();
+    if (preBlocked) return { ok: false, reason: "suspended", blockStatus: preBlocked };
     var account = accountFor(key);
+    var refreshed = false;
+    async function pullAccounts(ms) {
+      if (refreshed) return;
+      refreshed = true;
+      try { await refreshAccountsFromRemote({ timeoutMs: ms }); } catch (e) {}
+    }
     if (!account) {
-      // one more direct pull attempt for cross-device/new session cases
-      try { if (window.DRM_BACKEND && window.DRM_BACKEND.pullAll) await window.DRM_BACKEND.pullAll(); } catch (e) {}
+      // Not cached on this device yet (new device / fresh browser): do one
+      // bounded remote lookup instead of blocking on a full sync.
+      await pullAccounts(4000);
+      var refreshedBlock = blockedNow();
+      if (refreshedBlock) return { ok: false, reason: "suspended", blockStatus: refreshedBlock };
       account = accountFor(key);
     }
     var ownerEmail = String((SITE && SITE.ownerEmail) || "").toLowerCase();
@@ -889,9 +963,7 @@ function stars(rating) {
       }
       return { ok: false, reason: "not_found" };
     }
-    var blockMap = read("dollarama-preview-account-blocks", {});
-    var block = blockMap && typeof blockMap === "object" ? blockMap[key] : null;
-    var blockedStatus = String((block && block.status) || account.status || "").toLowerCase();
+    var blockedStatus = blockedNow() || String(account.status || "").toLowerCase();
     if (blockedStatus === "suspended" || blockedStatus === "deleted") return { ok: false, reason: "suspended", blockStatus: blockedStatus };
     if (!account.passwordHash) {
       // Account created before passwords were stored: the first sign-in sets it.
@@ -901,13 +973,31 @@ function stars(rating) {
       if (!claimHash) return { ok: false, reason: "error" };
       return { ok: true, claimed: true, account: Object.assign({}, account, { passwordHash: claimHash }) };
     }
+    // Fast path: verify against the locally cached account immediately. The
+    // shared registry is only re-fetched when the local check fails (password
+    // changed on another device) or when the account wasn't cached at all.
     var valid = await verifyPasswordHash(password, account.passwordHash);
+    if (!valid && !refreshed) {
+      await pullAccounts(3200);
+      var refreshedBlock2 = blockedNow();
+      if (refreshedBlock2) return { ok: false, reason: "suspended", blockStatus: refreshedBlock2 };
+      var freshAccount = accountFor(key);
+      if (freshAccount && freshAccount.passwordHash && freshAccount.passwordHash !== account.passwordHash) {
+        account = freshAccount;
+        valid = await verifyPasswordHash(password, account.passwordHash);
+      }
+    }
     if (!valid) return { ok: false, reason: "wrong_password" };
+    // Refresh registry + account blocks in the background so remote suspensions
+    // or profile edits arrive without delaying the sign-in itself.
+    if (!refreshed) {
+      try { refreshAccountsFromRemote().catch(function () {}); } catch (eRefresh) {}
+    }
     return { ok: true, account: account };
   }
   async function resetAccountPassword(email, password) {
     var key = String(email || "").trim().toLowerCase();
-    await refreshAccountsFromRemote();
+    await refreshAccountsFromRemote({ timeoutMs: 3000 });
     var account = accountFor(key);
     if (!account) return { ok: false, error: "We couldn't find an account with that email address." };
     var policy = passwordPolicyProblem(password, key);

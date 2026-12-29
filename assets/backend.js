@@ -545,13 +545,19 @@
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, timeoutMs) : null;
     var res;
+    var bodyText = options.body !== undefined ? JSON.stringify(options.body) : undefined;
+    var fetchOptions = {
+      method: options.method || "GET",
+      headers: headers,
+      body: bodyText,
+      signal: controller ? controller.signal : undefined
+    };
+    // Small writes can outlive the page that queued them (e.g. creating an
+    // account and immediately redirecting). Fetch keepalive lets the request
+    // finish during navigation; larger payloads use a normal request.
+    if (options.keepalive && bodyText && bodyText.length < 60000) fetchOptions.keepalive = true;
     try {
-      res = await fetch(base + "/rest/v1/" + path, {
-        method: options.method || "GET",
-        headers: headers,
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: controller ? controller.signal : undefined
-      });
+      res = await fetch(base + "/rest/v1/" + path, fetchOptions);
     } catch (err) {
       if (timer) clearTimeout(timer);
       if (err && (err.name === "AbortError" || /aborted|timeout/i.test(String(err.message || "")))) {
@@ -940,7 +946,10 @@
       if (!list.length) return;
       var m = await detectMode();
       if (m !== "tables") return;
-      var remaining = [];
+      function opSig(op) {
+        return JSON.stringify([op.op, op.table, String(op.scope || ""), (op.ids || []).map(String).sort()]);
+      }
+      var succeeded = {};
       for (var i = 0; i < list.length; i++) {
         var op = list[i];
         try {
@@ -969,12 +978,41 @@
               var clrRes = await rest("kv_store?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: clearRows });
               if (clrRes && clrRes.error) throw clrRes.error;
             }
+          } else if (op.op === "remove") {
+            // One-off row removal (no tombstone): the row disappears remotely,
+            // but a later legitimate row with the same id can still be synced.
+            for (var r = 0; r < op.ids.length; r += 40) {
+              var remChunk = op.ids.slice(r, r + 40);
+              var remIn = remChunk.map(function (id) { return encodeURIComponent(id); }).join(",");
+              var remRes = await rest(op.table + "?scope=eq." + encodeURIComponent(op.scope) + "&id=in.(" + remIn + ")", { method: "DELETE", prefer: "return=minimal" });
+              if (remRes && remRes.error) throw remRes.error;
+            }
           }
-        } catch (e) {
-          remaining.push(op);
-        }
+          succeeded[opSig(op)] = true;
+        } catch (e) { /* leave this op queued for retry */ }
       }
-      writePendingTombstoneOps(remaining);
+      // Re-read instead of writing a stale snapshot: ops queued while this
+      // flush was running (e.g. several cleanup deletes from one action) must
+      // never be dropped. Only remove the ops that actually succeeded.
+      var latest = readPendingTombstoneOps();
+      var keep = latest.filter(function (op) { return !succeeded[opSig(op)]; });
+      writePendingTombstoneOps(keep);
+      // Removals that reached the server no longer need to be hidden from
+      // pulls; future updates for the same ids (e.g. a new suspension) work.
+      var removeCleared = false;
+      latest.forEach(function (op) {
+        if (op.op !== "remove" || !succeeded[opSig(op)]) return;
+        (TABLE_BASES[op.table] || []).forEach(function (base) {
+          var actualKey = actualKeyFor(base, op.scope);
+          var dels = pendingDeleteIds[actualKey];
+          if (!dels) return;
+          (op.ids || []).forEach(function (id) {
+            if (dels[String(id)]) { delete dels[String(id)]; removeCleared = true; }
+          });
+          if (!Object.keys(dels).length) delete pendingDeleteIds[actualKey];
+        });
+      });
+      if (removeCleared) savePendingDeleteIds();
     })().catch(function () {}).then(function () { tombstoneFlushBusy = null; });
     return tombstoneFlushBusy;
   }
@@ -1195,7 +1233,7 @@
       var sending = batch;
       batch = [];
       batchBytes = 0;
-      var res = await rest(spec.table + "?on_conflict=scope,id", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: sending });
+      var res = await rest(spec.table + "?on_conflict=scope,id", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: sending, keepalive: true });
       if (res && res.error) throw res.error;
     }
     for (var i = 0; i < upserts.length; i++) {
@@ -2325,7 +2363,8 @@
 
   /* Permanently delete rows from a section and remember them as tombstones so
      stale tabs/devices can never re-upload them. Works for arrays and docs. */
-  async function tombstoneDelete(actualKey, ids) {
+  async function tombstoneDelete(actualKey, ids, options) {
+    options = options || {};
     var p = parseKey(actualKey);
     if (!p) return { ok: false };
     var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(function (id) { return id !== "" && id !== "undefined" && id !== "null"; });
@@ -2361,6 +2400,14 @@
     });
     setKnown(actualKey, nextKnown);
     queuePendingTombstoneOp({ op: "delete", table: p.table, scope: p.scope, ids: list });
+    if (options.deferFlush) {
+      // Op is persisted locally; let the normal sync loop / next flush send it.
+      try {
+        var self = init().then(function () { return flushPendingTombstoneOps(); }).catch(function () {});
+        if (self && typeof self.catch === "function") self.catch(function () {});
+      } catch (eDefer) {}
+      return { ok: true, ids: list, deferred: true };
+    }
     await init();
     try { await flushPendingTombstoneOps(); } catch (e) {
       log("Remote delete queued (" + p.table + ")", e && e.message ? e.message : e);
@@ -2368,20 +2415,86 @@
     return { ok: true, ids: list };
   }
 
-  async function clearTombstones(actualKey, ids) {
+  /* Remove specific map/array entries without recording a tombstone. Entries
+     are hidden from pulls immediately (pendingDeleteIds), removed locally and
+     deleted remotely through the durable pending-op queue. Used for one-off
+     account blocks so a re-registered email can sync normally afterwards. */
+  async function removeEntries(actualKey, ids, options) {
+    options = options || {};
+    var p = parseKey(actualKey);
+    if (!p) return { ok: false };
+    var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(Boolean);
+    if (!list.length) return { ok: true, ids: [] };
+    var local = readLocal(actualKey);
+    if (local.exists) {
+      if (p.spec.kind === "map" && local.value && typeof local.value === "object" && !Array.isArray(local.value)) {
+        var nextMap = {};
+        var mapChanged = false;
+        Object.keys(local.value).forEach(function (k) {
+          if (list.indexOf(String(k)) !== -1) { mapChanged = true; return; }
+          nextMap[k] = local.value[k];
+        });
+        if (mapChanged) setLocalIfChanged(actualKey, nextMap);
+      } else if (p.spec.kind === "array" && Array.isArray(local.value)) {
+        var nextArr = local.value.filter(function (item) { return list.indexOf(String(idForValue(p.spec, item))) === -1; });
+        if (nextArr.length !== local.value.length) setLocalIfChanged(actualKey, nextArr);
+      }
+    }
+    var dels = pendingDeleteIds[actualKey] || {};
+    list.forEach(function (id) { dels[id] = true; });
+    pendingDeleteIds[actualKey] = dels;
+    savePendingDeleteIds();
+    bumpSliceRev(actualKey, p.table);
+    var prevKnown = getKnown(actualKey);
+    var nextKnown = {};
+    Object.keys(prevKnown).forEach(function (id) {
+      if (list.indexOf(String(id)) === -1) nextKnown[id] = prevKnown[id];
+    });
+    setKnown(actualKey, nextKnown);
+    queuePendingTombstoneOp({ op: "remove", table: p.table, scope: p.scope, ids: list });
+    if (options.deferFlush) {
+      try {
+        var self = init().then(function () { return flushPendingTombstoneOps(); }).catch(function () {});
+        if (self && typeof self.catch === "function") self.catch(function () {});
+      } catch (eDefer) {}
+      return { ok: true, ids: list, deferred: true };
+    }
+    await init();
+    try { await flushPendingTombstoneOps(); } catch (e) {
+      log("Remote remove queued (" + p.table + ")", e && e.message ? e.message : e);
+    }
+    return { ok: true, ids: list };
+  }
+
+  async function clearTombstones(actualKey, ids, options) {
+    options = options || {};
     var p = parseKey(actualKey);
     if (!p) return { ok: false };
     var list = (Array.isArray(ids) ? ids : [ids]).map(function (id) { return String(id); }).filter(Boolean);
     if (!list.length) return { ok: true };
     // Clear in-memory and persist immediately (before any await) so a push
     // queued right after re-adding a product is never skipped as tombstoned.
+    var hadTombstone = false;
     list.forEach(function (id) {
+      if (tombGet(p.spec.table, p.scope, id)) hadTombstone = true;
       var byScope = tombstones[p.table];
       if (byScope && byScope[p.scope]) delete byScope[p.scope][id];
     });
     saveLocalTombstones();
     bumpSliceRev(actualKey, p.table);
+    // Brand-new rows for an id that never had a tombstone (e.g. a normal
+    // registration) don't need a remote "cleared" marker written first. When
+    // the tombstone cache hasn't been loaded yet, keep the marker to be safe.
+    if (!hadTombstone && tombstonesLoaded) return { ok: true, skipped: true };
     queuePendingTombstoneOp({ op: "clear", table: p.table, scope: p.scope, ids: list });
+    if (options.deferFlush) {
+      // Op is persisted locally; let the normal sync loop / next flush send it.
+      try {
+        var selfClear = init().then(function () { return flushPendingTombstoneOps(); }).catch(function () {});
+        if (selfClear && typeof selfClear.catch === "function") selfClear.catch(function () {});
+      } catch (eDeferClear) {}
+      return { ok: true, deferred: true };
+    }
     await init();
     try { await flushPendingTombstoneOps(); } catch (e) {}
     return { ok: true };
@@ -2424,6 +2537,7 @@
     getMode: getMode,
     getStatus: function () { return { restricted: !!backendRestricted, mode: mode }; },
     tombstoneDelete: tombstoneDelete,
+    removeEntries: removeEntries,
     clearTombstones: clearTombstones,
     // exports for tests / debugging
     _tables: TABLES,

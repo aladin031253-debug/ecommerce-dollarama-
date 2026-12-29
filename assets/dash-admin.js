@@ -417,8 +417,12 @@
       if (account.joined) existing.joined = account.joined;
       existing.orders = Math.max(Number(existing.orders) || 0, Number(account.orders) || 0);
       existing.spent = Math.max(Number(existing.spent) || 0, Number(account.spent) || 0);
+      // Never copy credential hashes into the admin cache/doc.
+      if (Object.prototype.hasOwnProperty.call(existing, "passwordHash")) delete existing.passwordHash;
     } else {
-      state.customers.push(Object.assign({ store: null }, account));
+      var customerCopy = Object.assign({ store: null }, account);
+      if (Object.prototype.hasOwnProperty.call(customerCopy, "passwordHash")) delete customerCopy.passwordHash;
+      state.customers.push(customerCopy);
     }
   });
   var sessionUser = read(D.keys.user, null);
