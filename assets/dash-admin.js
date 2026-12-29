@@ -1464,6 +1464,14 @@
         var reg = read("dollarama-preview-registered-users", []);
         reg = Array.isArray(reg) ? reg.map(function (u) { return String(u.email||"").toLowerCase()===email ? Object.assign({}, u, { status: user.status }) : u; }) : reg;
         write("dollarama-preview-registered-users", reg);
+        var blocks = read("dollarama-preview-account-blocks", {});
+        if (!blocks || typeof blocks !== "object" || Array.isArray(blocks)) blocks = {};
+        if (user.status === "suspended") {
+          blocks[email] = { status: "suspended", at: new Date().toISOString(), reason: "suspended" };
+        } else {
+          delete blocks[email];
+        }
+        write("dollarama-preview-account-blocks", blocks);
         log("User " + user.status, user.email); save(); toast(user.status === "suspended" ? "User suspended." : "User activated."); renderPanel(id);
       });
     });
@@ -1489,6 +1497,10 @@
           return String(u.id) !== String(uid) && String(u.email || "").trim().toLowerCase() !== email;
         });
         write("dollarama-preview-registered-users", reg);
+        var blocks = read("dollarama-preview-account-blocks", {});
+        if (!blocks || typeof blocks !== "object" || Array.isArray(blocks)) blocks = {};
+        if (email) blocks[email] = { status: "deleted", at: new Date().toISOString(), reason: "deleted" };
+        write("dollarama-preview-account-blocks", blocks);
         var appKeys = [];
         if (email) {
           var overrides = read("dollarama-preview-role-overrides", {});
@@ -1518,7 +1530,7 @@
         }
         // Never leave a stale seller-application mirror behind, even without the backend helper.
         appKeys.forEach(function (appKey) { try { localStorage.removeItem(appKey); } catch (e) {} });
-        log("User deleted", user.email); save(); renderPanel(id);
+        log("User deleted", user.email); save(); toast("User account deleted."); renderPanel(id);
         if (backend && typeof backend.pullAll === "function") {
           try { backend.pullAll().catch(function () {}); } catch (e) {}
         }

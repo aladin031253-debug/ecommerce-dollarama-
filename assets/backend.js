@@ -53,6 +53,7 @@
     /* Shared / global sections */
     "dollarama-preview-registered-users": { table: "app_users", kind: "array", ids: ["email", "id"] },
     "dollarama-preview-role-overrides": { table: "role_overrides", kind: "map" },
+    "dollarama-preview-account-blocks": { table: "account_blocks", kind: "map" },
     "dollarama-preview-seller-application": { table: "seller_applications", kind: "doc", id: "current" },
     "dollarama-preview-all-orders": { table: "orders", kind: "array", ids: ["number", "id"] },
     "dollarama-preview-all-payouts": { table: "payouts", kind: "array", ids: ["id"] },

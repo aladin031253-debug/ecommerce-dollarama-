@@ -754,6 +754,10 @@ function stars(rating) {
   async function verifyAccountPassword(email, password) {
     var key = String(email || "").trim().toLowerCase();
     await refreshAccountsFromRemote();
+    var blockMap0 = read("dollarama-preview-account-blocks", {});
+    var preBlock = blockMap0 && typeof blockMap0 === "object" ? blockMap0[key] : null;
+    var preBlocked = String((preBlock && preBlock.status) || "").toLowerCase();
+    if (preBlocked === "suspended" || preBlocked === "deleted") return { ok: false, reason: "suspended", blockStatus: preBlocked };
     var account = accountFor(key);
     if (!account) {
       // one more direct pull attempt for cross-device/new session cases
@@ -817,7 +821,10 @@ function stars(rating) {
       }
       return { ok: false, reason: "not_found" };
     }
-    if (String(account.status || "").toLowerCase() === "suspended") return { ok: false, reason: "suspended" };
+    var blockMap = read("dollarama-preview-account-blocks", {});
+    var block = blockMap && typeof blockMap === "object" ? blockMap[key] : null;
+    var blockedStatus = String((block && block.status) || account.status || "").toLowerCase();
+    if (blockedStatus === "suspended" || blockedStatus === "deleted") return { ok: false, reason: "suspended", blockStatus: blockedStatus };
     if (!account.passwordHash) {
       // Account created before passwords were stored: the first sign-in sets it.
       var claimPolicy = passwordPolicyProblem(password, key);
@@ -855,8 +862,17 @@ function stars(rating) {
   function enforceSessionStatus() {
     var u = currentUser();
     if (!u || !u.email) return;
-    var acc = accountFor(u.email);
-    if (acc && String(acc.status || "").toLowerCase() === "suspended") {
+    var email = String(u.email || "").trim().toLowerCase();
+    var acc = accountFor(email);
+    var blockMap = read("dollarama-preview-account-blocks", {});
+    var block = blockMap && typeof blockMap === "object" ? blockMap[email] : null;
+    var blockedStatus = String((block && block.status) || (acc && acc.status) || "").toLowerCase();
+    // Deleted: if registry has loaded (has entries) and this account is gone, treat as blocked.
+    var reg = read(REGISTRY_KEY, []);
+    var registryLoaded = Array.isArray(reg) && reg.length > 0;
+    var missingFromRegistry = registryLoaded && !acc;
+    var isBlocked = blockedStatus === "suspended" || blockedStatus === "deleted" || missingFromRegistry;
+    if (isBlocked) {
       user = null;
       try { localStorage.removeItem(USER_KEY); } catch (e) {}
       try { sessionStorage.setItem("dollarama-auth-notice", "suspended"); } catch (e) {}

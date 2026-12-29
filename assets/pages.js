@@ -332,7 +332,7 @@
 
     var suspendedNotice = new URLSearchParams(location.search).get("suspended") === "1";
     try { if (sessionStorage.getItem("dollarama-auth-notice") === "suspended") { suspendedNotice = true; sessionStorage.removeItem("dollarama-auth-notice"); } } catch (e) {}
-    if (suspendedNotice) toast("This account is suspended. Contact support for help.");
+    if (suspendedNotice) toast("Your account has been suspended. Please contact our helpline for assistance.");
 
     $("#login-form").addEventListener("submit", async function (event) {
       event.preventDefault();
@@ -351,7 +351,7 @@
       setAuthBusy(form, false);
       if (!result || !result.ok) {
         if (result && result.reason === "not_found") return toast("No account found for that email. Create an account first.");
-        if (result && result.reason === "suspended") return toast("This account is suspended. Contact support for help.");
+        if (result && result.reason === "suspended") return toast("Your account has been suspended. Please contact our helpline for assistance.");
         if (result && result.reason === "policy") return toast(result.message || "Use a stronger password.");
         if (result && result.reason === "error") return toast("Couldn't sign in right now. Check your connection and try again.");
         return toast("Incorrect password. Try again or use Forgot password.");
