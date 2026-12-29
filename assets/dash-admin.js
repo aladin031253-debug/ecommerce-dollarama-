@@ -23,6 +23,10 @@
   var activeChatThread = null;
   var chatMobileShowThread = false;
   var balanceTargetEmail = null;
+  var balanceSearchQuery = "";
+  var userFilterRole = "all";
+  var userFilterSuspended = false;
+  var userFilterQuery = "";
   var APPLICATION_KEY = "dollarama-preview-seller-application";
   var TICKETS_KEY = "dollarama-preview-tickets";
   var ORDER_STATUS_KEY = "dollarama-preview-order-status";
@@ -815,13 +819,13 @@
           [["Customers", customerCount, "users"], ["Sellers", sellerCount, "store"], ["Company", adminCount, "shield"], ["Suspended", suspendedCount, "ban"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
-        '<div class="field" style="max-width:24rem">' + icon("search", 14) + '<label class="sr-only" for="admin-user-search">Search users</label><input class="input" id="admin-user-search" placeholder="Search name, email or store…" style="padding-left:2.2rem"></div>' +
+        '<div class="field" style="max-width:24rem">' + icon("search", 14) + '<label class="sr-only" for="admin-user-search">Search users</label><input class="input" id="admin-user-search" placeholder="Search name, email or store…" value="' + esc(userFilterQuery) + '" style="padding-left:2.2rem"></div>' +
         '<div class="pill-row" style="margin:.55rem 0">' +
-          '<button type="button" class="chip" data-user-role="all" aria-pressed="true">All roles</button>' +
-          '<button type="button" class="chip" data-user-role="customer" aria-pressed="false">Customers</button>' +
-          '<button type="button" class="chip" data-user-role="seller" aria-pressed="false">Sellers</button>' +
-          '<button type="button" class="chip" data-user-role="admin" aria-pressed="false">Company</button>' +
-          '<button type="button" class="chip" data-user-status="suspended" aria-pressed="false">Suspended only</button>' +
+          '<button type="button" class="chip" data-user-role="all" aria-pressed="' + (userFilterRole === "all" ? "true" : "false") + '">All roles</button>' +
+          '<button type="button" class="chip" data-user-role="customer" aria-pressed="' + (userFilterRole === "customer" ? "true" : "false") + '">Customers</button>' +
+          '<button type="button" class="chip" data-user-role="seller" aria-pressed="' + (userFilterRole === "seller" ? "true" : "false") + '">Sellers</button>' +
+          '<button type="button" class="chip" data-user-role="admin" aria-pressed="' + (userFilterRole === "admin" ? "true" : "false") + '">Company</button>' +
+          '<button type="button" class="chip" data-user-status="suspended" aria-pressed="' + (userFilterSuspended ? "true" : "false") + '">Suspended only</button>' +
           '<span class="small muted" id="admin-user-shown" style="margin-left:auto"></span>' +
         "</div>" +
         '<div class="table-wrap"><table class="data-table" id="admin-users-table"><thead><tr><th>User</th><th>UID</th><th>Role</th><th>Orders</th><th>Spent</th><th>Funds</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
@@ -1072,17 +1076,25 @@
 
     if (id === "balances") {
       var adjustments = read(ADJUST_KEY, []);
-      var balMap = (typeof calcBalances === "function" ? calcBalances() : {}) || {};
+      var walletCents = function (email) {
+        try {
+          if (D && typeof D.walletSummary === "function") {
+            var w = D.walletSummary(email);
+            return Number((w && w.wallet) || 0);
+          }
+        } catch (e) {}
+        return 0;
+      };
       var userOptions = state.customers.map(function (user) {
         var email = String(user.email || "").toLowerCase();
-        return '<option value="' + esc(user.email) + '" data-balance="' + esc(String(Number((balMap[email] && balMap[email].balance) || 0).toFixed(2))) + '" data-search="' + esc((user.name + " " + user.email + " " + user.role).toLowerCase()) + '"' + (balanceTargetEmail && email === String(balanceTargetEmail).toLowerCase() ? " selected" : "") + ">" + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
+        return '<option value="' + esc(user.email) + '" data-balance="' + esc(String(Math.round(walletCents(user.email)))) + '" data-search="' + esc((user.name + " " + user.email + " " + user.role).toLowerCase()) + '"' + (balanceTargetEmail && email === String(balanceTargetEmail).toLowerCase() ? " selected" : "") + ">" + esc(user.name) + " · " + esc(user.email) + " (" + esc(user.role) + ")</option>";
       }).join("");
       var selectedBalEmail = String((balanceTargetEmail || (state.customers[0] && state.customers[0].email) || "")).toLowerCase();
-      var selectedBal = Number((balMap[selectedBalEmail] && balMap[selectedBalEmail].balance) || 0);
+      var selectedBal = walletCents(selectedBalEmail);
       return '<div class="panel"><div class="panel-head"><div><h2>Manual balance adjuster</h2><p>Credit or debit a user wallet.</p></div><span class="badge badge-yellow">' + adjustments.length + " adjustments</span></div>" +
         notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger.", "") +
         '<form id="balance-form" class="form-grid" style="margin-top:.6rem">' +
-          '<div class="field"><label class="label" for="balance-user-search">Search user/seller</label><input class="input" id="balance-user-search" placeholder="Search by name or email"></div>' +
+          '<div class="field"><label class="label" for="balance-user-search">Search user/seller</label><input class="input" id="balance-user-search" placeholder="Search by name or email" value="' + esc(balanceSearchQuery) + '"></div>' +
           '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + '</select><p class="small muted" id="balance-user-current" style="margin-top:.35rem">Current balance: <strong>' + money(selectedBal) + '</strong></p></div>' +
           '<div class="field"><label class="label" for="balance-amount">Amount (USD)</label><input class="input" id="balance-amount" inputmode="decimal" placeholder="25.00 or -10.00"></div>' +
           '<div class="field full"><label class="label" for="balance-note">Reason</label><input class="input" id="balance-note" maxlength="200" placeholder="Goodwill credit, correction, refund…"></div>' +
@@ -1406,12 +1418,16 @@
       });
     });
     function applyUserFilters() {
+      if (!document.getElementById("admin-users-table")) return;
       var q = String((document.getElementById("admin-user-search") || {}).value || "").trim().toLowerCase();
       var roleBtn = document.querySelector('#admin-panel [data-user-role][aria-pressed="true"]');
       var statusBtn = document.querySelector('#admin-panel [data-user-status][aria-pressed="true"]');
       var role = roleBtn ? roleBtn.getAttribute('data-user-role') : 'all';
       var suspendedOnly = !!(statusBtn && statusBtn.getAttribute('data-user-status') === 'suspended');
-      $("#admin-users-table tbody tr[data-user-row]").forEach(function (row) {
+      userFilterQuery = q; userFilterRole = role; userFilterSuspended = suspendedOnly;
+      var visible = 0, total = 0;
+      $$("#admin-users-table tbody tr[data-user-row]").forEach(function (row) {
+        total++;
         var hay = String(row.getAttribute('data-user-row') || '').toLowerCase();
         var rowRole = String(row.getAttribute('data-role') || '').toLowerCase();
         var rowStatus = String(row.getAttribute('data-status') || '').toLowerCase();
@@ -1419,31 +1435,38 @@
         if (ok && role && role !== 'all') ok = rowRole === role;
         if (ok && suspendedOnly) ok = rowStatus === 'suspended';
         row.style.display = ok ? '' : 'none';
+        if (ok) visible++;
       });
+      var countEl = document.getElementById('admin-user-shown');
+      if (countEl) countEl.textContent = 'Showing ' + visible + ' of ' + total;
     }
     var userSearch = document.getElementById('admin-user-search');
     if (userSearch) userSearch.addEventListener('input', applyUserFilters);
-    $('#admin-panel [data-user-role]').forEach(function (btn) {
+    $$('#admin-panel [data-user-role]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        $('#admin-panel [data-user-role]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        $$('#admin-panel [data-user-role]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
         var susp = document.querySelector('#admin-panel [data-user-status="suspended"]');
         if (susp) susp.setAttribute('aria-pressed', 'false');
+        userFilterRole = btn.getAttribute('data-user-role') || 'all';
+        userFilterSuspended = false;
         applyUserFilters();
       });
     });
-    $('#admin-panel [data-user-status]').forEach(function (btn) {
+    $$('#admin-panel [data-user-status]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var pressed = btn.getAttribute('aria-pressed') === 'true';
-        $('#admin-panel [data-user-status]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+        $$('#admin-panel [data-user-status]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
         btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+        userFilterSuspended = !pressed;
         if (!pressed) {
-          $('#admin-panel [data-user-role]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-user-role') === 'all' ? 'true' : 'false'); });
+          $$('#admin-panel [data-user-role]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-user-role') === 'all' ? 'true' : 'false'); });
+          userFilterRole = 'all';
         }
         applyUserFilters();
       });
     });
     applyUserFilters();
-    $("#admin-panel [data-user-view]").forEach(function (btn) {
+    $$("#admin-panel [data-user-view]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var uid = btn.getAttribute("data-user-view");
         var user = state.customers.find(function (u) { return String(u.id) === String(uid); });
@@ -1847,17 +1870,38 @@
     }
     function filterBalanceUsers() {
       if (!balanceUserSel) return;
+      if (!balanceUserSel.__allOptions) {
+        balanceUserSel.__allOptions = Array.prototype.map.call(balanceUserSel.options, function (opt) {
+          return {
+            value: opt.value,
+            text: opt.textContent,
+            balance: opt.getAttribute('data-balance') || '0',
+            search: String(opt.getAttribute('data-search') || opt.textContent || '').toLowerCase()
+          };
+        });
+      }
+      var all = balanceUserSel.__allOptions;
       var q = String((balanceSearch && balanceSearch.value) || '').trim().toLowerCase();
-      var firstVisible = null;
-      Array.prototype.forEach.call(balanceUserSel.options, function (opt) {
-        var hay = String(opt.getAttribute('data-search') || opt.textContent || '').toLowerCase();
-        var show = !q || hay.indexOf(q) !== -1;
-        opt.hidden = !show;
-        opt.style.display = show ? '' : 'none';
-        if (show && !firstVisible) firstVisible = opt;
-      });
-      if (balanceUserSel.selectedOptions[0] && balanceUserSel.selectedOptions[0].hidden && firstVisible) {
-        balanceUserSel.value = firstVisible.value;
+      balanceSearchQuery = q;
+      var prev = balanceUserSel.value;
+      var matches = all.filter(function (o) { return !q || o.search.indexOf(q) !== -1; });
+      balanceUserSel.innerHTML = '';
+      if (!matches.length) {
+        var none = document.createElement('option');
+        none.value = '';
+        none.textContent = 'No matching users';
+        balanceUserSel.appendChild(none);
+      } else {
+        matches.forEach(function (o) {
+          var el = document.createElement('option');
+          el.value = o.value;
+          el.textContent = o.text;
+          el.setAttribute('data-balance', o.balance);
+          el.setAttribute('data-search', o.search);
+          balanceUserSel.appendChild(el);
+        });
+        if (matches.some(function (o) { return o.value === prev; })) balanceUserSel.value = prev;
+        else balanceUserSel.value = matches[0].value;
       }
       updateBalanceCurrent();
     }
