@@ -515,6 +515,7 @@
     return overrides[order.number] || order.adminStatus || order.status;
   }
   function applyOrderStatus(number, status, message) {
+    var now = new Date().toISOString();
     var overrides = read(GLOBAL_STATUS_KEY, {});
     overrides[number] = status;
     write(GLOBAL_STATUS_KEY, overrides);
@@ -522,7 +523,7 @@
     scoped[number] = status;
     write(ORDER_STATUS_KEY, scoped);
     state.orders = newestFirst(state.orders).map(function (order) {
-      return order.number === number ? Object.assign({}, order, { adminStatus: status }) : order;
+      return order.number === number ? Object.assign({}, order, { status: status, adminStatus: status, updatedAt: now }) : order;
     });
     syncGlobalOrderStatus(number, status, message);
   }
@@ -571,7 +572,7 @@
     write(ORDER_STATUS_KEY, scoped);
     state.orders = state.orders.map(function (order) {
       if (!numbers[order.number]) return order;
-      return Object.assign({}, order, { adminStatus: "delivered" });
+      return Object.assign({}, order, { status: "delivered", adminStatus: "delivered", updatedAt: now });
     });
     write("dollarama-preview-all-orders", read("dollarama-preview-all-orders", []).map(function (order) {
       if (!numbers[order.number]) return order;
@@ -1524,13 +1525,14 @@
     $$("#admin-panel [data-order-save]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var number = btn.getAttribute("data-order-save");
-        var sel = document.querySelector('[data-order-select="' + CSS.escape(number) + '"]');
+        var escNum = (window.CSS && typeof window.CSS.escape === "function") ? window.CSS.escape(number) : String(number).replace(/["\\]/g, "\\$&");
+        var sel = document.querySelector('[data-order-select="' + escNum + '"]');
         if (!sel) return;
         var order = (state.orders || []).find(function (o) { return o && o.number === number; });
         var next = sel.value;
         var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
         var waitingSeller = !!(order && order.sellerEmail && !sellerApproved);
-        var forward = ["confirmed", "processing", "shipped", "delivered"].indexOf(next) >= 0;
+        var forward = ["confirmed", "processing", "packed", "shipped", "out_for_delivery", "delivered"].indexOf(next) >= 0;
         if (waitingSeller && forward) return toast("Seller must approve this order before admin can process it.");
         applyOrderStatus(number, next, "Order marked " + next.replace(/_/g,' ') + " by company.");
         log("Order status updated", number + " -> " + next); save(); toast("Order updated."); renderPanel(id);

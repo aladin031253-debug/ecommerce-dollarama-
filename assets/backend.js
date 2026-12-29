@@ -351,10 +351,33 @@
       var lv = (localValue && typeof localValue === "object" && !Array.isArray(localValue)) ? localValue : {};
       Object.keys(rv).forEach(function (k) { out[k] = rv[k]; });
       Object.keys(lv).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = lv[k]; });
-      // For map entries that are objects with same id-like key, prefer newer timestamp.
+      // For conflicting map entries (both objects with timestamps and primitives
+      // like order_status_global), prefer newer timestamp; otherwise use prevKnown
+      // so a stale remote pull cannot revert a pending local admin edit.
       Object.keys(rv).forEach(function (k) {
         if (!Object.prototype.hasOwnProperty.call(lv, k)) return;
-        if (itemStamp(lv[k]) > itemStamp(rv[k])) out[k] = lv[k];
+        var localStamp = itemStamp(lv[k]);
+        var remoteStamp = itemStamp(rv[k]);
+        if (localStamp > remoteStamp) { out[k] = lv[k]; return; }
+        if (remoteStamp > localStamp) { out[k] = rv[k]; return; }
+        var localSig = stableStringify(lv[k]);
+        var remoteSig = stableStringify(rv[k]);
+        if (localSig === remoteSig) { out[k] = lv[k]; return; }
+        var prevSig = prevKnown && Object.prototype.hasOwnProperty.call(prevKnown, k)
+          ? String(prevKnown[k] || "").replace(/@-?\d+$/, "")
+          : null;
+        if (prevSig === null) {
+          out[k] = rv[k];
+        } else if (localSig === prevSig) {
+          // Local is untouched old remote value -> accept remote update.
+          out[k] = rv[k];
+        } else if (remoteSig === prevSig) {
+          // Remote unchanged, local edited -> keep local so the edit can be pushed.
+          out[k] = lv[k];
+        } else {
+          // Both sides changed without timestamps: keep local.
+          out[k] = lv[k];
+        }
       });
       return out;
     }
