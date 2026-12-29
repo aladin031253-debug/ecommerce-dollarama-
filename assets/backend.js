@@ -841,15 +841,21 @@
       for (var i = 0; i < list.length; i++) {
         var op = list[i];
         try {
-          var inList = op.ids.map(function (id) { return encodeURIComponent(id); }).join(",");
           if (op.op === "delete") {
             await recordTombstones(op.table, op.scope, op.ids, true, true);
-            var delRes = await rest(op.table + "?scope=eq." + encodeURIComponent(op.scope) + "&id=in.(" + inList + ")", { method: "DELETE", prefer: "return=minimal" });
-            if (delRes && delRes.error) throw delRes.error;
+            for (var d = 0; d < op.ids.length; d += 40) {
+              var delChunk = op.ids.slice(d, d + 40);
+              var inList = delChunk.map(function (id) { return encodeURIComponent(id); }).join(",");
+              var delRes = await rest(op.table + "?scope=eq." + encodeURIComponent(op.scope) + "&id=in.(" + inList + ")", { method: "DELETE", prefer: "return=minimal" });
+              if (delRes && delRes.error) throw delRes.error;
+            }
           } else if (op.op === "clear") {
-            var inKeys = op.ids.map(function (id) { return encodeURIComponent(tombKeyFor(op.table, op.scope, id)); }).join(",");
-            var clrRes = await rest("kv_store?key=in.(" + inKeys + ")", { method: "DELETE", prefer: "return=minimal" });
-            if (clrRes && clrRes.error) throw clrRes.error;
+            for (var c = 0; c < op.ids.length; c += 40) {
+              var clrChunk = op.ids.slice(c, c + 40);
+              var inKeys = clrChunk.map(function (id) { return encodeURIComponent(tombKeyFor(op.table, op.scope, id)); }).join(",");
+              var clrRes = await rest("kv_store?key=in.(" + inKeys + ")", { method: "DELETE", prefer: "return=minimal" });
+              if (clrRes && clrRes.error) throw clrRes.error;
+            }
           }
         } catch (e) {
           remaining.push(op);
