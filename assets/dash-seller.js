@@ -560,7 +560,7 @@
     var shipping = Number(order.shipping) || basicShippingCost();
     var tax = Number(order.tax) || 0;
     var discount = Number(order.discount) || 0;
-    var total = typeof order.total === "number" ? order.total : Math.max(0, mine - discount) + shipping + tax;
+    var total = Math.max(0, mine - discount) + shipping + tax;
     var profit = Math.round(mine * (fees().seller / 100));
     var customer = (order && order.customer) || {};
     var address = (order && (order.address || order.shippingAddress)) || {};
