@@ -294,6 +294,13 @@
     var assigned = isAssignedToMe(order);
     return order.items.filter(function (item) { return itemBelongsToSeller(item, ids, assigned); });
   }
+  function sellerOrderProductLabel(order) {
+    var items = sellerItems(order);
+    if (!items.length) return "";
+    return items.map(function (item) {
+      return item.name + " ×" + item.qty;
+    }).join(", ");
+  }
   function payouts() {
     var stored = read(PAYOUT_KEY, null);
     var list = Array.isArray(stored) ? stored : [];
@@ -577,6 +584,7 @@
       profit: profit,
       total: total,
       note: "",
+      items: sellerItems(order),
       customer: {
         name: String(customer.name || order.customerName || "Customer"),
         email: String(customer.email || order.customerEmail || ""),
@@ -619,6 +627,11 @@
         (d.subtitle ? '<p class="small muted" style="margin:.15rem 0 0">' + esc(d.subtitle) + '</p>' : '') + '</div>' +
         (d.number ? '<button type="button" class="btn btn-ghost btn-sm" id="order-amount-clear">Show all</button>' : '') +
       '</div>' +
+      (Array.isArray(d.items) && d.items.length ? '<div style="display:grid;gap:.25rem;margin:0 0 .55rem;padding:.45rem .55rem;border:1px solid #eee8dc;border-radius:8px;background:#fff">' +
+        d.items.map(function (item) {
+          return '<div style="display:flex;justify-content:space-between;gap:.5rem;font-size:.72rem"><span style="min-width:0;overflow-wrap:anywhere">' + esc(item.name) + ' <span class="muted">×' + item.qty + '</span></span><span style="white-space:nowrap;font-weight:700">' + money((Number(item.price) || 0) * (Number(item.qty) || 0)) + '</span></div>';
+        }).join("") +
+      '</div>' : "") +
       '<div class="summary-row" style="font-size:.8rem"><span>Subtotal</span><span>' + money(d.subtotal || 0) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Shipping</span><span>' + money(d.shipping || 0) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Tax</span><span>' + money(d.tax || 0) + '</span></div>' +
@@ -634,6 +647,7 @@
     if (old) old.remove();
     var c = (data && data.customer) || {};
     var rows = [
+      ["Items", (data && Array.isArray(data.items) && data.items.length) ? data.items.map(function (item) { return item.name + " ×" + item.qty; }).join(", ") : ""],
       ["Name", c.name],
       ["Email", c.email],
       ["Phone", c.phone],
@@ -709,9 +723,13 @@
           : '<a class="btn btn-ghost btn-sm" href="track.html?order=' + encodeURIComponent(order.number) + '" style="padding:.28rem .45rem;font-size:.72rem">View</a>';
         var customerName = (order.customer && order.customer.name) || order.customerName || "Customer";
         var customerEmail = maskEmail((order.customer && order.customer.email) || order.customerEmail || "");
+        var productLabel = sellerOrderProductLabel(order);
+        var productCell = productLabel
+          ? '<span class="cell-sub" style="white-space:normal;overflow-wrap:anywhere" title="' + esc(productLabel + " · " + customerName + (customerEmail ? " · " + customerEmail : "")) + '">' + esc(productLabel) + "</span>"
+          : '<span class="cell-sub">' + esc(customerName) + (customerEmail ? " · " + esc(customerEmail) : "") + "</span>";
         return '<tr class="' + (isSelected ? 'order-row-selected' : '') + '">' +
           '<td style="padding:.45rem .3rem">' + eyeBtn + '</td>' +
-          "<td style=\"padding:.45rem .35rem\"><span class=\"cell-main\" style=\"font-size:.74rem\">" + esc(order.number) + '</span><span class="cell-sub">' + esc(customerName) + (customerEmail ? " · " + esc(customerEmail) : "") + "</span></td>" +
+          "<td style=\"padding:.45rem .35rem\"><span class=\"cell-main\" style=\"font-size:.74rem\">" + esc(order.number) + "</span>" + productCell + "</td>" +
           '<td style="padding:.45rem .35rem;white-space:nowrap">' + formatDate(order.date) + "</td>" +
           '<td style="padding:.45rem .35rem">' + sellerUnits(order) + "</td>" +
           '<td style="padding:.45rem .35rem">' + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : status === "cancelled" || status === "rejected" ? "badge-red" : "badge-yellow") + "</td>" +
