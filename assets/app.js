@@ -3093,7 +3093,19 @@ function stars(rating) {
           window.location.reload();
         });
         navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
-          try { if (reg && reg.update) reg.update(); } catch (e3) {}
+          if (!reg) return;
+          var checkForUpdate = function () {
+            if (document.hidden) return;
+            try { if (reg.update) reg.update(); } catch (e3) {}
+            try { if (reg.waiting && reg.waiting.postMessage) reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e4) {}
+          };
+          checkForUpdate();
+          // Dashboards often stay open for hours. Poll for a new deployment so a
+          // stale tab picks up the latest JS automatically instead of showing
+          // old calculations next to another device's updated dashboard.
+          setInterval(checkForUpdate, 30000);
+          document.addEventListener("visibilitychange", function () { if (!document.hidden) checkForUpdate(); });
+          window.addEventListener("focus", checkForUpdate);
         }).catch(function () {});
       });
     } catch (e) {}

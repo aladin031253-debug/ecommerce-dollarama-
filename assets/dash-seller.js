@@ -31,6 +31,8 @@
   var analyticsRange = 7;
   var activeSellerThread = null;
   var sellerChatMobile = false;
+  var sellerInvQuery = "";
+  var myStoreCategory = "all";
 
   function proofOfDepositHtml(proof) {
     var images = [];
@@ -985,12 +987,6 @@
         renderPanel(panelId);
       });
     });
-    $$("[data-mystore-jump]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var target = document.getElementById("mystore-cat-" + btn.getAttribute("data-mystore-jump"));
-        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    });
   }
 
   function panel(id) {
@@ -1059,7 +1055,15 @@
       categories.sort(function(a,b){ return a.localeCompare(b); });
       var selectedCat = (window.__sellerInvCat || "all");
       if (selectedCat !== "all" && categories.indexOf(selectedCat) === -1) selectedCat = "all";
-      var filtered = D.PRODUCTS.filter(function (product) { return selectedCat === "all" || (product.category || "Other") === selectedCat; });
+      var query = String(sellerInvQuery || "").trim();
+      var queryTerms = query.toLowerCase().split(/\s+/).filter(Boolean);
+      function matchesSearch(product) {
+        if (!queryTerms.length) return true;
+        var haystack = [product.name, product.store, product.category, product.brand, product.description].join(" ").toLowerCase();
+        return queryTerms.every(function (term) { return haystack.indexOf(term) !== -1; });
+      }
+      var categoryProducts = D.PRODUCTS.filter(function (product) { return selectedCat === "all" || (product.category || "Other") === selectedCat; });
+      var filtered = categoryProducts.filter(matchesSearch);
       var groups = {};
       filtered.forEach(function (product) {
         var cat = product.category || "Other";
@@ -1073,21 +1077,28 @@
       var allFilteredSelected = filtered.length > 0 && filtered.every(function (p) { return selectedPids.indexOf(Number(p.id)) !== -1; });
       var ownedMap = {};
       catalog().forEach(function (item) { ownedMap[Number(item.id)] = item; });
+      var hasActiveFilters = !!queryTerms.length || selectedCat !== "all";
       return '<div class="panel"><div class="panel-head"><div><h2>Buy products</h2><p>Wallet balance: ' + money(wallet) + "</p></div><a class=\"btn btn-outline btn-sm\" href=\"#earnings\">" + icon("wallet", 13) + " Add funds</a></div>" +
         notice("Only sellers get this price: every item listed in the store is " + sourceRate.resaleDiscount + "% off retail, so you pay " + resalePayPct + "% of the retail price to resell it from your own storefront. Purchases are paid from your wallet and appear in your product catalogue, ready to list.", "") +
         '<div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.8rem 0 .4rem">' +
-          '<label class="field" style="min-width:220px;flex:1 1 220px;margin:0"><span class="label">Category</span><select class="input" id="seller-inv-cat">' +
+          '<label class="field" style="min-width:250px;flex:2 1 250px;margin:0"><span class="label">Search products</span>' +
+            '<span class="seller-search-box">' + icon("search", 15) +
+              '<input class="input" id="seller-inv-search" type="search" placeholder="Search by product name, store or category…" value="' + esc(query) + '" autocomplete="off" spellcheck="false">' +
+            '</span></label>' +
+          '<label class="field" style="min-width:200px;flex:1 1 200px;margin:0"><span class="label">Category</span><select class="input" id="seller-inv-cat">' +
             '<option value="all"' + (selectedCat === "all" ? " selected" : "") + '>All categories (' + D.PRODUCTS.length + ')</option>' +
             categories.map(function(cat){ var count = D.PRODUCTS.filter(function(p){ return (p.category||"Other")===cat; }).length; return '<option value="' + esc(cat) + '"' + (selectedCat === cat ? " selected" : "") + '>' + esc(cat) + ' (' + count + ')</option>'; }).join("") +
           '</select></label>' +
-          '<p class="small muted" style="margin:0 0 .45rem">Showing ' + filtered.length + ' products</p>' +
+          '<p class="small muted" id="seller-inv-showing" style="margin:0 0 .45rem">Showing ' + filtered.length + ' of ' + D.PRODUCTS.length + ' products</p>' +
           '<div class="pill-row" style="margin-left:auto;gap:.4rem">' +
-            '<button type="button" class="btn btn-outline btn-sm" id="seller-inv-select-all">' + (allFilteredSelected ? "Deselect all" : "Select all") + '</button>' +
+            '<button type="button" class="btn btn-outline btn-sm" id="seller-inv-select-all"' + (filtered.length ? "" : " disabled") + '>' + (allFilteredSelected ? "Deselect all" : "Select all") + '</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" id="seller-inv-clear">Clear</button>' +
             '<button type="button" class="btn btn-dark btn-sm" id="seller-inv-add-selected"' + (selectedPids.length ? "" : " disabled") + '>' + icon("box", 13) + ' Add to store for all</button>' +
           '</div>' +
         '</div>' +
-        '<p class="small muted" id="seller-inv-selected-count" style="margin:0 0 .5rem">' + (selectedPids.length ? selectedPids.length + " selected" : "Tap and hold a product to select it, or use Select all.") + '</p>' +
+        '<p class="small muted" id="seller-inv-selected-count" style="margin:0 0 .5rem">' + (selectedPids.length ? selectedPids.length + " selected" : "Tap and hold a product to select it, or use Select all.") +
+          (hasActiveFilters ? ' <button type="button" class="btn btn-ghost btn-sm" id="seller-inv-reset-filters" style="padding:.15rem .45rem;font-size:.7rem">Reset filters</button>' : "") + '</p>' +
+        (filtered.length ? "" : '<div class="empty-mini" style="padding:1.2rem">No products match your search or category. Try a different search term or reset the filters.</div>') +
         groupNames.map(function(cat){
           var items = groups[cat];
           return '<div class="inv-cat-group" style="margin-top:.9rem">' +
@@ -1120,16 +1131,24 @@
         (myGroups[myCat] = myGroups[myCat] || []).push(product);
       });
       var myCats = Object.keys(myGroups).sort(function (a, b) { return a.localeCompare(b); });
+      if (myStoreCategory !== "all" && myCats.indexOf(myStoreCategory) === -1) myStoreCategory = "all";
+      var shownCats = myStoreCategory === "all" ? myCats : myCats.filter(function (cat) { return cat === myStoreCategory; });
+      var shownCount = shownCats.reduce(function (sum, cat) { return sum + myGroups[cat].length; }, 0);
       return '<div class="panel"><div class="panel-head"><div><h2>' + esc(myStore.name || "My store") + '</h2><p>' + myItems.length + " product" + (myItems.length === 1 ? "" : "s") + " in " + myCats.length + " categor" + (myCats.length === 1 ? "y" : "ies") + "</p></div>" +
           '<div class="pill-row"><a class="btn btn-dark btn-sm" href="#source">' + icon("box", 13) + ' Buy products</a></div></div>' +
         sellerProductFormHtml() +
         (myItems.length
-          ? '<div class="pill-row" style="flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .7rem">' +
-              myCats.map(function (cat, index) {
-                return '<button type="button" class="chip" data-mystore-jump="' + index + '">' + esc(cat) + " (" + myGroups[cat].length + ")</button>";
-              }).join("") +
+          ? '<div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.2rem 0 .7rem">' +
+              '<label class="field" style="min-width:240px;flex:1 1 240px;margin:0"><span class="label">Category</span>' +
+                '<select class="input" id="mystore-category" aria-label="Filter your store products by category">' +
+                  '<option value="all"' + (myStoreCategory === "all" ? " selected" : "") + '>All categories (' + myItems.length + ' products)</option>' +
+                  myCats.map(function (cat) {
+                    return '<option value="' + esc(cat) + '"' + (myStoreCategory === cat ? " selected" : "") + '>' + esc(cat) + ' (' + myGroups[cat].length + ')</option>';
+                  }).join("") +
+                '</select></label>' +
+              '<p class="small muted" id="mystore-showing" style="margin:0 0 .45rem">Showing ' + shownCount + ' of ' + myItems.length + ' product' + (myItems.length === 1 ? "" : "s") + '</p>' +
             "</div>" +
-            myCats.map(function (cat, index) {
+            shownCats.map(function (cat, index) {
               var groupItems = myGroups[cat].slice().sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
               return '<div class="inv-cat-group" id="mystore-cat-' + index + '" style="margin-top:.9rem">' +
                 '<h3 style="margin:0 0 .45rem;font-size:.95rem;display:flex;align-items:center;gap:.45rem"><span>' + esc(cat) + '</span><span class="badge">' + groupItems.length + "</span></h3>" +
@@ -1138,7 +1157,7 @@
             }).join("")
           : '<div class="empty-mini" style="padding:1.2rem">Your store has no products yet. Add products from Buy products to see them grouped by category here.</div>') +
         "</div>" +
-        notice("Products in your store are grouped by category. Use Edit to update price, stock or category.", "");
+        notice("Choose a category from the bar above to see only its products. Use Edit to update price, stock or category.", "");
     }
 
     if (id === "earnings") {
@@ -2018,6 +2037,34 @@
 
     var invCat = document.getElementById("seller-inv-cat");
     if (invCat) invCat.addEventListener("change", function () { window.__sellerInvCat = invCat.value || "all"; renderPanel("source"); });
+
+    var invSearch = document.getElementById("seller-inv-search");
+    if (invSearch) invSearch.addEventListener("input", function () {
+      sellerInvQuery = invSearch.value || "";
+      var caret = null;
+      try { caret = invSearch.selectionStart; } catch (e) {}
+      renderPanel("source");
+      var again = document.getElementById("seller-inv-search");
+      if (again) {
+        again.focus();
+        try { if (caret !== null) again.setSelectionRange(caret, caret); } catch (e) {}
+      }
+    });
+
+    var invResetFilters = document.getElementById("seller-inv-reset-filters");
+    if (invResetFilters) invResetFilters.addEventListener("click", function () {
+      sellerInvQuery = "";
+      window.__sellerInvCat = "all";
+      renderPanel("source");
+    });
+
+    var mystoreCat = document.getElementById("mystore-category");
+    if (mystoreCat) mystoreCat.addEventListener("change", function () {
+      myStoreCategory = mystoreCat.value || "all";
+      renderPanel("mystore");
+      var againCat = document.getElementById("mystore-category");
+      if (againCat) againCat.focus();
+    });
 
     invBindLongPress();
     $$("[data-inv-check]").forEach(function (cb) {

@@ -2,7 +2,7 @@
    Caches the static HTML/JS/CSS so the admin and seller dashboards can reopen
    and render their cached localStorage data even without a network connection.
    Supabase API calls are never intercepted. */
-const DRM_VERSION = "20261229k";
+const DRM_VERSION = "20261231b";
 const DRM_CACHE = "drm-shell-" + DRM_VERSION;
 const CORE_PAGES = [
   "./",
@@ -87,6 +87,10 @@ self.addEventListener("install", function (event) {
       }));
     }).then(function () { return self.skipWaiting(); })
   );
+});
+
+self.addEventListener("message", function (event) {
+  if (event && event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", function (event) {

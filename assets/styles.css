@@ -1395,6 +1395,14 @@ body { background: #fafafa; color: var(--charcoal); }
   }
 }
 
+/* Seller Buy products search box */
+.seller-search-box { position: relative; display: block; }
+.seller-search-box > svg {
+  position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none;
+}
+.seller-search-box .input { width: 100%; padding-left: 2.15rem; }
+
 /* Buttons, chips and badges */
 .btn {
   border-radius: 4px;
