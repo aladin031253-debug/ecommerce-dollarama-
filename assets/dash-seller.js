@@ -245,10 +245,15 @@
     return matchesMyCatalog(order, catalogIds());
   }
   function itemPriceCents(item) {
+    if (typeof D.orderItemPriceCents === "function") return D.orderItemPriceCents(item);
     var itemPrice = Number(item && item.price);
     if (item && item.price !== undefined && item.price !== null && item.price !== "" && isFinite(itemPrice) && itemPrice > 0) return itemPrice;
-    var product = productById(item && item.productId);
+    var product = productById(item && (item.productId !== undefined && item.productId !== null && item.productId !== "" ? item.productId : item.id));
     return product ? Number(product.price || 0) : 0;
+  }
+  function orderBreakdown(order) {
+    if (typeof D.orderSellerBreakdown === "function") return D.orderSellerBreakdown(order, sellerEmail());
+    return null;
   }
   function orderTimeValue(order) {
     var t = Date.parse(order && (order.updatedAt || order.date || order.createdAt || ""));
@@ -261,6 +266,8 @@
   }
   function sellerOrderTotal(order) {
     if (isAssignedToOther(order)) return 0;
+    var b = orderBreakdown(order);
+    if (b) return b.matched ? b.gross : 0;
     var ids = catalogIds();
     var assigned = isAssignedToMe(order);
     return (order.items || []).reduce(function (sum, item) {
@@ -283,10 +290,11 @@
     return (order.items || []).filter(function (item) {
       return itemBelongsToSeller(item, ids, assigned);
     }).map(function (item) {
-      var product = productById(item.productId);
+      var pid = (item.productId !== undefined && item.productId !== null && item.productId !== "") ? item.productId : item.id;
+      var product = productById(pid);
       return {
-        productId: item.productId,
-        name: item.name || (product ? product.name : ("Product #" + item.productId)),
+        productId: pid,
+        name: item.name || (product ? product.name : ("Product #" + pid)),
         qty: Number(item.qty || 1),
         price: itemPriceCents(item)
       };
@@ -491,8 +499,10 @@
   function unitsSoldFor(productId) {
     return paidSellerOrders().filter(function (order) { return orderStatus(order) === "delivered"; })
       .reduce(function (sum, order) {
-        return sum + (order.items || []).filter(function (item) { return item.productId === productId; })
-          .reduce(function (inner, item) { return inner + item.qty; }, 0);
+        return sum + (order.items || []).filter(function (item) {
+          var pid = (item && item.productId !== undefined && item.productId !== null && item.productId !== "") ? item.productId : (item && item.id);
+          return Number(pid) === Number(productId);
+        }).reduce(function (inner, item) { return inner + (Number(item.qty) || 0); }, 0);
       }, 0);
   }
   function earnings() {
@@ -501,13 +511,14 @@
     var gross = paid.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
     var rate = fees();
     var summary = (typeof D.walletSummary === "function" ? D.walletSummary(sellerEmail()) : null) || {
-      deposits: 0, adjustments: 0, deliveredGross: 0, deliveredNet: 0, commissionEarned: 0,
-      reserved: 0, withdrawn: 0, spent: 0, wallet: 0
+      deposits: 0, adjustments: 0, deliveredGross: 0, deliveredNet: 0, deliveredCost: 0, deliveredProfit: 0,
+      commissionEarned: 0, reserved: 0, withdrawn: 0, spent: 0, wallet: 0
     };
     var net = Math.round(gross * rate.netRate);
-    var pending = Math.max(0, Math.round((gross - summary.deliveredGross) * rate.netRate));
+    var pending = Math.max(0, Math.round(Math.max(0, gross - summary.deliveredGross) * rate.netRate));
     return {
-      gross: gross, net: net, deliveredNet: summary.deliveredNet, deposits: summary.deposits, pending: pending,
+      gross: gross, net: net, deliveredNet: summary.deliveredNet, deliveredProfit: summary.deliveredProfit || 0,
+      deposits: summary.deposits, pending: pending,
       reserved: summary.reserved, spent: summary.spent, adjustments: summary.adjustments,
       available: summary.wallet,
       delivered: delivered.length, orderCount: paid.length, unitsSold: unitsSold(paid),
@@ -568,19 +579,25 @@
   }
 
   function orderAmountData(order) {
+    var b = orderBreakdown(order);
     var mine = sellerOrderTotal(order);
-    var shipping = Number(order.shipping) || basicShippingCost();
-    var tax = Number(order.tax) || 0;
-    var discount = Number(order.discount) || 0;
-    var total = Math.max(0, mine - discount) + shipping + tax;
-    var profit = Math.round(mine * (fees().seller / 100));
+    var shippingRaw = Number(order && order.shipping);
+    var taxRaw = Number(order && order.tax);
+    var discountRaw = Number(order && order.discount);
+    var shipping = b ? b.shipping : ((order && order.shipping !== undefined && order.shipping !== null && order.shipping !== "" && isFinite(shippingRaw) && shippingRaw >= 0) ? shippingRaw : basicShippingCost());
+    var tax = b ? b.tax : (isFinite(taxRaw) && taxRaw > 0 ? taxRaw : 0);
+    var discount = b ? b.discount : (isFinite(discountRaw) && discountRaw > 0 ? discountRaw : 0);
+    var subtotal = b ? b.subtotal : mine;
+    var total = b ? b.total : (Math.max(0, subtotal - discount) + shipping + tax);
+    // Real profit after company commission and the resale cost of the sold units.
+    var profit = b ? b.profit : Math.round(mine * (fees().seller / 100));
     var customer = (order && order.customer) || {};
     var address = (order && (order.address || order.shippingAddress)) || {};
     return {
       number: String(order.number || ""),
       label: String(order.number || "Order"),
       subtitle: "Selected order details",
-      subtotal: mine,
+      subtotal: subtotal,
       shipping: shipping,
       tax: tax,
       discount: discount,
@@ -640,7 +657,7 @@
       '<div class="summary-row" style="font-size:.8rem"><span>Shipping</span><span>' + money(d.shipping || 0) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Tax</span><span>' + money(d.tax || 0) + '</span></div>' +
       '<div class="summary-row" style="font-size:.8rem"><span>Coupon' + (d.coupon ? ' (' + esc(d.coupon) + ')' : '') + '</span><span>' + (d.discount ? '−' + money(d.discount) : money(0)) + '</span></div>' +
-      '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:var(--green);font-weight:700">' + money(d.profit || 0) + '</span></div>' +
+      '<div class="summary-row" style="font-size:.8rem"><span>Profit</span><span style="color:' + ((d.profit || 0) < 0 ? "var(--red)" : "var(--green)") + ';font-weight:700">' + money(d.profit || 0) + '</span></div>' +
       '<div class="summary-row total" style="font-size:.9rem;margin-top:.3rem;padding-top:.4rem;border-top:1px solid #e7e1d5"><span>Total</span><span>' + money(d.total || 0) + '</span></div>' +
       (d.number ? '<button type="button" class="btn btn-outline btn-sm" id="order-customer-view" style="margin-top:.7rem;width:100%;justify-content:center">' + icon("user", 14) + ' View customer details</button>' : '') +
       (d.note ? '<p class="small muted" style="margin:.45rem 0 0">' + esc(d.note) + '</p>' : '');
@@ -1017,9 +1034,10 @@
       var orders = sellerOrders();
       var low = catalog().filter(function (product) { return product.stock > 0 && product.stock <= 10; });
       return '<div class="stat-grid">' +
-        [["Revenue (commission, delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"]].map(function (stat) {
+        [["Profit (delivered)", money(stats.deliveredProfit || 0), "chart"], ["Commission target (delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
+        '<p class="small muted" style="margin:.55rem .1rem 0;line-height:1.45">Profit is delivered-order sales after company commission and the actual Buy-products cost. Wallet amount is cash only: approved deposits + delivered sales − stock purchases − adjustments − withdrawals.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + '</a></div>' +
           (orders.length
             ? '<div class="orders-layout"><div class="orders-layout-table">' + ordersTable(orders.slice(0, 3)) + '</div><div class="orders-layout-summary">' + ordersAmountSummary(orders) + '</div></div>'
@@ -1391,7 +1409,22 @@
       var deliveredGross = delivered.reduce(function (sum, order) { return sum + sellerOrderTotal(order); }, 0);
       var rate = fees();
       var net = sellerNet(gross);
-      var commissionEarned = Math.round(deliveredGross * (Number(rate.seller || 0) / 100));
+      var deliveredEconomics = delivered.reduce(function (acc, order) {
+        var b = orderBreakdown(order);
+        if (b && b.matched) {
+          acc.gross += b.gross;
+          acc.net += b.net;
+          acc.cost += b.cost;
+          acc.profit += b.profit;
+        } else {
+          var orderGross = sellerOrderTotal(order);
+          acc.gross += orderGross;
+          acc.net += sellerNet(orderGross);
+          acc.profit += sellerNet(orderGross);
+        }
+        return acc;
+      }, { gross: 0, net: 0, cost: 0, profit: 0 });
+      var commissionEarned = Math.round(deliveredEconomics.gross * (Number(rate.seller || 0) / 100));
       var units = unitsSold(paid);
       var avg = paid.length ? Math.round(gross / paid.length) : 0;
       var byProduct = {};
@@ -1411,7 +1444,7 @@
           '<button type="button" class="chip" data-analytics-range="30" aria-pressed="' + (rangeDays === 30 ? "true" : "false") + '">Last 30 days</button>' +
         '</div></div>' +
         '<div class="stat-grid">' +
-          [["Commission earned (delivered)", money(commissionEarned), "chart"], ["Gross sales (period)", money(gross), "wallet"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"], ["Avg. order value", money(avg), "tag"]].map(function (stat) {
+          [["Net profit (delivered)", money(deliveredEconomics.profit), "chart"], ["Commission target (delivered)", money(commissionEarned), "chart"], ["Gross sales (period)", money(gross), "wallet"], ["Paid orders", String(paid.length), "package"], ["Delivered orders", String(delivered.length), "truck"], ["Units sold", String(units), "box"], ["Avg. order value", money(avg), "tag"]].map(function (stat) {
             return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
           }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:.6rem">Showing last ' + rangeDays + ' days. Pending/processing in this period: <strong>' + pending.length + '</strong>. All-time paid orders: <strong>' + allPaid.length + '</strong>.</p>' +

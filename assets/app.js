@@ -110,20 +110,169 @@
     return settings;
   }
 
+  /* ── order economics shared by wallet, seller and admin dashboards ── */
+  function orderProduct(id) {
+    var pid = Number(id);
+    if (!isFinite(pid)) return null;
+    for (var i = 0; i < PRODUCTS.length; i++) {
+      if (Number(PRODUCTS[i].id) === pid) return PRODUCTS[i];
+    }
+    return null;
+  }
+  function orderItemPriceCents(item) {
+    if (!item) return 0;
+    var raw = item.price;
+    if (raw !== undefined && raw !== null && raw !== "") {
+      var price = Number(raw);
+      if (isFinite(price) && price > 0) return price;
+    }
+    var product = orderProduct(item.productId !== undefined && item.productId !== null && item.productId !== "" ? item.productId : item.id);
+    return product ? Number(product.price || 0) : 0;
+  }
+  /* Weighted-average cost (cents per unit) the seller actually paid in Buy
+     products. Spending rows are the same rows walletSummary subtracts, so order
+     profit uses the real purchase cost instead of assuming the current resale
+     discount applied to every historical order. */
+  function sellerPurchaseCostIndex(email) {
+    var key = String(email || "").trim().toLowerCase();
+    var index = {};
+    if (!key) return index;
+    var rows = read("dollarama-preview-seller-spending@@" + key, []);
+    (Array.isArray(rows) ? rows : []).forEach(function (row) {
+      if (!row) return;
+      var pidRaw = row.productId !== undefined && row.productId !== null && row.productId !== "" ? row.productId : row.product_id;
+      var pid = Number(pidRaw);
+      if (!isFinite(pid)) return;
+      var qty = Math.max(1, Number(row.qty) || 1);
+      var cash = Number(row.cost);
+      if (!isFinite(cash) || cash <= 0) return;
+      var entry = index[pid] || { units: 0, cash: 0 };
+      entry.units += qty;
+      entry.cash += cash;
+      index[pid] = entry;
+    });
+    return index;
+  }
+  function sellerUnitCostCents(email, item, costIndex, resaleRate) {
+    var pidRaw = item && (item.productId !== undefined && item.productId !== null && item.productId !== "" ? item.productId : item.id);
+    var pid = Number(pidRaw);
+    if (isFinite(pid) && costIndex) {
+      var purchased = costIndex[pid];
+      if (purchased && purchased.units > 0) return Math.max(0, Math.round(purchased.cash / purchased.units));
+    }
+    var product = orderProduct(pidRaw);
+    if (product) {
+      var rate = isFinite(Number(resaleRate)) ? Number(resaleRate) : 0.8;
+      return Math.max(0, Math.round(Number(product.price || 0) * rate));
+    }
+    var itemCost = Number(item && item.cost);
+    return isFinite(itemCost) && itemCost > 0 ? Math.round(itemCost) : 0;
+  }
+
+  /* Everything a seller earns/costs from one order (cents):
+     - only the seller's own lines count (assigned order → all lines, otherwise
+       only lines tagged with their sellerEmail);
+     - the seller's share of any order-level coupon discount is deducted, while
+       shipping and tax are never treated as seller revenue;
+     - resale cost uses the seller's actual Buy-products purchase price, with
+       the current resale price as fallback for older/missing purchase rows;
+     - profit = net revenue after company commission − resale cost. */
+  function orderSellerBreakdown(order, email, options) {
+    var key = String(email || "").trim().toLowerCase();
+    var result = {
+      email: key, assigned: false, matched: false, items: [], subtotal: 0, discount: 0,
+      gross: 0, net: 0, cost: 0, profit: 0, shipping: 0, tax: 0, total: 0
+    };
+    if (!order || !key) return result;
+    var commission = commissionSettings();
+    var netRate = Math.max(0, (100 - (Number(commission.admin) || 0)) / 100);
+    var resaleRate = Math.max(0, (100 - (Number(commission.resaleDiscount) || 0)) / 100);
+    var assignedEmail = String(order.sellerEmail || order.seller_email || "").trim().toLowerCase();
+    result.assigned = assignedEmail === key;
+    if (assignedEmail && !result.assigned) return result; // belongs to another seller
+    var items = Array.isArray(order.items) ? order.items : [];
+    var matching = result.assigned ? items.slice() : items.filter(function (item) {
+      return String((item && (item.sellerEmail || item.seller_email)) || "").trim().toLowerCase() === key;
+    });
+    if (!matching.length) return result;
+    result.matched = true;
+    result.items = matching;
+    var orderSubtotal = items.reduce(function (sum, item) {
+      return sum + orderItemPriceCents(item) * (Number(item && item.qty) || 0);
+    }, 0);
+    var sellerSubtotal = matching.reduce(function (sum, item) {
+      return sum + orderItemPriceCents(item) * (Number(item && item.qty) || 0);
+    }, 0);
+    if (!orderSubtotal) {
+      var explicitSubtotal = Number(order.subtotal);
+      if (isFinite(explicitSubtotal) && explicitSubtotal > 0) orderSubtotal = explicitSubtotal;
+    }
+    if (!sellerSubtotal && result.assigned) {
+      // Legacy rows that only stored the order total: reconstruct the item
+      // subtotal from total minus shipping/tax plus discount so shipping and
+      // tax are never credited to the seller.
+      var orderTotalNum = Number(order.total);
+      if (isFinite(orderTotalNum) && orderTotalNum > 0) {
+        var shipRaw = Number(order.shipping);
+        var taxRaw = Number(order.tax);
+        var discRaw = Number(order.discount);
+        sellerSubtotal = Math.max(0, orderTotalNum
+          - (isFinite(shipRaw) ? shipRaw : 0)
+          - (isFinite(taxRaw) ? taxRaw : 0)
+          + (isFinite(discRaw) && discRaw > 0 ? discRaw : 0));
+        if (!orderSubtotal) orderSubtotal = sellerSubtotal;
+      }
+    }
+    var discountRaw = Number(order.discount);
+    var discount = isFinite(discountRaw) && discountRaw > 0 ? discountRaw : 0;
+    var discountShare = 0;
+    if (discount > 0 && sellerSubtotal > 0) {
+      if (result.assigned || !orderSubtotal || matching.length === items.length) {
+        discountShare = Math.min(sellerSubtotal, discount);
+      } else {
+        discountShare = Math.min(sellerSubtotal, Math.round(discount * sellerSubtotal / orderSubtotal));
+      }
+    }
+    var gross = Math.max(0, sellerSubtotal - discountShare);
+    var costIndex = options && options.costIndex ? options.costIndex : sellerPurchaseCostIndex(key);
+    var cost = matching.reduce(function (sum, item) {
+      var qty = Number(item && item.qty) || 0;
+      var unitCost = sellerUnitCostCents(key, item, costIndex, resaleRate);
+      return sum + unitCost * qty;
+    }, 0);
+    var net = Math.round(gross * netRate);
+    var share = (orderSubtotal > 0 && matching.length !== items.length) ? Math.min(1, sellerSubtotal / orderSubtotal) : 1;
+    var shippingRaw = Number(order.shipping);
+    var taxRaw2 = Number(order.tax);
+    var shipping = isFinite(shippingRaw) && shippingRaw > 0 ? shippingRaw : 0;
+    var tax = isFinite(taxRaw2) && taxRaw2 > 0 ? taxRaw2 : 0;
+    result.subtotal = sellerSubtotal;
+    result.discount = discountShare;
+    result.gross = gross;
+    result.net = net;
+    result.cost = cost;
+    result.profit = net - cost;
+    result.shipping = Math.round(shipping * share);
+    result.tax = Math.round(tax * share);
+    result.total = result.gross + result.shipping + result.tax;
+    return result;
+  }
+
   /* Single source of truth for an account's wallet amount (cents).
      Used by the seller dashboard (overview / funds / withdraw) and by the
      admin Users & customers table so all three always show the same number.
      Wallet = approved deposits + delivered sales (net of company commission)
-     + balance adjustments - reserved/paid withdrawals - inventory purchases,
-     applied in chronological order and floored at $0 after each event so a
-     later credit is never swallowed by old negative debt. */
+     + balance adjustments - reserved/paid withdrawals - inventory purchases.
+     It is the exact sum of the funds ledger, so a debit larger than the
+     current balance carries over as a negative balance instead of silently
+     forgiving debt and inflating later credits. */
   function walletSummary(email) {
     var key = String(email || "").trim().toLowerCase();
     var commission = commissionSettings();
-    var netRate = Math.max(0, (100 - (Number(commission.admin) || 0)) / 100);
     var sellerRate = Math.max(0, (Number(commission.seller) || 0) / 100);
     var result = {
       email: key, deposits: 0, adjustments: 0, deliveredGross: 0, deliveredNet: 0,
+      deliveredCost: 0, deliveredProfit: 0,
       commissionEarned: 0, reserved: 0, withdrawn: 0, spent: 0, wallet: 0, raw: 0
     };
     if (!key) return result;
@@ -134,11 +283,7 @@
     var adjustments = read("dollarama-preview-balance-adjustments", []);
     var payoutsAll = read("dollarama-preview-all-payouts", []);
     var payoutsScoped = read("dollarama-preview-seller-payouts@@" + key, []);
-    function productPrice(id) {
-      var pid = Number(id);
-      var found = PRODUCTS.find(function (product) { return Number(product.id) === pid; });
-      return found ? Number(found.price || 0) : 0;
-    }
+    var costIndex = sellerPurchaseCostIndex(key);
     function stampOf(value, fallback) {
       var time = Date.parse(String(value || ""));
       if (isFinite(time)) return time;
@@ -148,38 +293,26 @@
     var events = [];
     (Array.isArray(orders) ? orders : []).forEach(function (order) {
       if (!order) return;
-      var assignedEmail = String(order.sellerEmail || order.seller_email || "").trim().toLowerCase();
-      var assigned = assignedEmail === key;
-      if (!assigned && assignedEmail) return; // belongs to another seller
-      var items = Array.isArray(order.items) ? order.items : [];
       // Only credit orders that explicitly belong to this seller: either the
       // whole order is addressed to them, or individual lines carry their
       // sellerEmail (mixed-store carts). Untagged marketplace orders must never
       // be attributed to a seller just because they listed the same catalog
       // product — that made brand-new sellers appear to have phantom earnings.
-      var matching = assigned ? items.slice() : items.filter(function (item) {
-        return String((item && (item.sellerEmail || item.seller_email)) || "").trim().toLowerCase() === key;
-      });
-      if (!matching.length) return;
+      var b = orderSellerBreakdown(order, key, { costIndex: costIndex });
+      if (!b.matched) return;
       // The shared global order-status map is authoritative: admin delivery
       // updates it immediately, even when another device still has an older
       // copy of the order row cached locally.
       var overrideStatus = statusOverrides && order.number != null ? statusOverrides[order.number] : "";
       var status = String(overrideStatus || order.status || order.adminStatus || "").toLowerCase();
       if (status !== "delivered") return;
-      var gross = matching.reduce(function (sum, item) {
-        var qty = Number(item && item.qty) || 0;
-        var price = Number(item && item.price);
-        if (!isFinite(price) || price <= 0) price = productPrice(item && item.productId);
-        return sum + price * qty;
-      }, 0);
-      if (assigned && !gross && isFinite(Number(order.total))) gross = Number(order.total);
-      if (gross <= 0) return;
-      var net = Math.round(gross * netRate);
-      result.deliveredGross += gross;
-      result.deliveredNet += net;
-      events.push({ at: stampOf(order.date, order.id), id: String(order.number || order.id || ""), delta: net });
+      if (b.gross <= 0) return;
+      result.deliveredGross += b.gross;
+      result.deliveredNet += b.net;
+      result.deliveredCost += b.cost;
+      events.push({ at: stampOf(order.date, order.id), id: String(order.number || order.id || ""), delta: b.net });
     });
+    result.deliveredProfit = result.deliveredNet - result.deliveredCost;
     result.commissionEarned = Math.round(result.deliveredGross * sellerRate);
     (Array.isArray(deposits) ? deposits : []).forEach(function (item) {
       if (!item || String(item.email || "").trim().toLowerCase() !== key) return;
@@ -232,12 +365,11 @@
       if (a.at !== b.at) return a.at - b.at;
       return String(a.id).localeCompare(String(b.id));
     });
-    var balance = 0, raw = 0;
+    var raw = 0;
     events.forEach(function (ev) {
       raw += ev.delta;
-      balance = Math.max(0, balance + ev.delta);
     });
-    result.wallet = balance;
+    result.wallet = raw;
     result.raw = raw;
     return result;
   }
@@ -3059,6 +3191,9 @@ function stars(rating) {
     discountPercent: discountPercent, productImage: productImage, productCard: productCard,
     toast: toast, read: read, write: write,
     commissionSettings: commissionSettings, saveCommissionSettings: saveCommissionSettings,
+    orderItemPriceCents: orderItemPriceCents,
+    sellerPurchaseCostIndex: sellerPurchaseCostIndex,
+    orderSellerBreakdown: orderSellerBreakdown,
     walletSummary: walletSummary,
     walletAmount: function (email) { return walletSummary(email).wallet; },
     keys: {

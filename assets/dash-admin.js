@@ -392,7 +392,8 @@
   function orderTotal(order) {
     if (typeof order.total === "number") return order.total;
     return (order.items || []).reduce(function (sum, item) {
-      var product = productById(item.productId);
+      if (typeof D.orderItemPriceCents === "function") return sum + D.orderItemPriceCents(item) * (Number(item && item.qty) || 0);
+      var product = productById(item && (item.productId !== undefined && item.productId !== null && item.productId !== "" ? item.productId : item.id));
       return sum + (product ? product.price * item.qty : 0);
     }, 0);
   }
@@ -703,6 +704,56 @@
   function sellerNetCents(total) {
     return Math.round(total * feeSummary().net / 100);
   }
+  /* Seller credit for one order, using the same breakdown as the seller's
+     wallet (own lines only, coupon discount applied, shipping/tax excluded).
+     Mixed-store orders can carry a different sellerEmail on each line. */
+  function orderSellerEmails(order) {
+    var emails = [];
+    function add(value) {
+      var email = String(value || "").trim().toLowerCase();
+      if (email && emails.indexOf(email) === -1) emails.push(email);
+    }
+    if (order) {
+      add(order.sellerEmail || order.seller_email);
+      (Array.isArray(order.items) ? order.items : []).forEach(function (item) {
+        add(item && (item.sellerEmail || item.seller_email));
+      });
+    }
+    return emails;
+  }
+  function orderSellerBreakdowns(order) {
+    if (!order || typeof D.orderSellerBreakdown !== "function") return [];
+    return orderSellerEmails(order).map(function (email) {
+      return D.orderSellerBreakdown(order, email);
+    }).filter(function (b) { return b && b.matched; });
+  }
+  function orderSellerNetCents(order) {
+    if (!order) return 0;
+    if (typeof D.orderSellerBreakdown === "function") {
+      return orderSellerBreakdowns(order).reduce(function (sum, b) {
+        return sum + (Number(b.net) || 0);
+      }, 0);
+    }
+    var email = String(order.sellerEmail || order.seller_email || "").trim().toLowerCase();
+    return email ? sellerNetCents(orderTotal(order)) : 0;
+  }
+  function sellerEconomicsForOrders(orders, includeOrder) {
+    var totals = { orders: 0, gross: 0, net: 0, cost: 0, profit: 0, commissionTarget: 0 };
+    (Array.isArray(orders) ? orders : []).forEach(function (order) {
+      if (!order || (includeOrder && !includeOrder(order))) return;
+      var breakdowns = orderSellerBreakdowns(order);
+      if (!breakdowns.length) return;
+      totals.orders += 1;
+      breakdowns.forEach(function (b) {
+        totals.gross += Number(b.gross) || 0;
+        totals.net += Number(b.net) || 0;
+        totals.cost += Number(b.cost) || 0;
+        totals.profit += Number(b.profit) || 0;
+      });
+    });
+    totals.commissionTarget = Math.round(totals.gross * feeSummary().seller / 100);
+    return totals;
+  }
   function markAllOrdersDelivered() {
     var pending = state.orders.filter(function (order) {
       var st = adminOrderStatus(order);
@@ -724,7 +775,7 @@
       numbers[order.number] = true;
       overrides[order.number] = "delivered";
       scoped[order.number] = "delivered";
-      if (order.sellerEmail) credited += sellerNetCents(orderTotal(order));
+      if (order.sellerEmail) credited += orderSellerNetCents(order);
     });
     write(GLOBAL_STATUS_KEY, overrides);
     write(ORDER_STATUS_KEY, scoped);
@@ -1258,7 +1309,14 @@
     var customers = state.customers;
     var sellerAccounts = customers.filter(function (user) { return user.role === "seller"; });
     var activeSellers = sellerAccounts.length;
-    var revenue = state.orders.reduce(function (sum, order) { return sum + orderTotal(order); }, 0);
+    var revenue = state.orders.reduce(function (sum, order) {
+      var st = adminOrderStatus(order);
+      if (st === "cancelled" || st === "refunded") return sum;
+      return sum + orderTotal(order);
+    }, 0);
+    var deliveredSellerTotals = sellerEconomicsForOrders(state.orders, function (order) {
+      return adminOrderStatus(order) === "delivered";
+    });
     var pendingWithdrawals = state.payouts.filter(function (payout) { return payout.status === "requested"; });
     var fee = feeSummary();
 
@@ -1268,8 +1326,9 @@
         ["Active sellers", activeSellers, "store"],
         ["Orders", state.orders.length, "package"],
         ["Gross revenue", money(revenue), "chart"],
-        ["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
-        ["Company commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
+        ["Seller sales (delivered)", money(deliveredSellerTotals.gross), "chart"],
+        ["Seller profit (delivered)", money(deliveredSellerTotals.profit), "chart"],
+        ["Company commission (" + fee.admin + "%, delivered)", money(Math.max(0, deliveredSellerTotals.gross - deliveredSellerTotals.net)), "wallet"],
         ["Withdraw requests", pendingWithdrawals.length, "wallet"],
         ["Pending applications", state.applications.filter(function (a) { return a.status === "pending"; }).length, "clock"],
         ["Refund requests", state.refunds.filter(function (r) { return r.status === "requested"; }).length, "refresh"],
@@ -1417,7 +1476,7 @@
           var deliveryHtml = deliveryParts.length ? '<span class="small">' + deliveryParts.join("<br>") + "</span>" : '<span class="muted">—</span>';
           var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
           var waitingSeller = !!order.sellerEmail && !sellerApproved && status !== "cancelled" && status !== "refunded" && status !== "delivered";
-          return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + (order.items || []).reduce(function (s, i) { return s + i.qty; }, 0) + " items</span></td>" +
+          return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + (order.items || []).reduce(function (s, i) { return s + (Number(i && i.qty) || 0); }, 0) + " items</span></td>" +
             '<td><span class="cell-main">' + esc(customer.name || "Customer") + '</span><span class="cell-sub">' + esc(customer.email || order.customerEmail || "") + "</span></td>" +
             '<td><span class="cell-main">' + esc(String(customerUid)) + "</span></td>" +
             "<td>" + deliveryHtml + "</td>" +
@@ -1473,13 +1532,17 @@
           (sentOrders.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Seller</th><th>Item</th><th>Total</th><th>Seller gets</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
             sentOrders.map(function (order) {
               var status = adminOrderStatus(order);
-              var sellerNet = sellerNetCents(orderTotal(order));
+              var sellerNet = orderSellerNetCents(order);
               var closed = status === "cancelled" || status === "refunded";
               var sellerApproved = !!(order && (order.sellerApprovedAt || (order.sellerApprovals && order.sellerEmail && order.sellerApprovals[String(order.sellerEmail).toLowerCase()])));
               var waitingSeller = !!order.sellerEmail && !sellerApproved && !closed && status !== "delivered";
               return '<tr><td><span class="cell-main">' + esc(order.number) + '</span><span class="cell-sub">' + formatDate(order.date) + "</span></td>" +
                 "<td>" + esc(order.sellerName || order.sellerEmail) + '<span class="cell-sub">' + esc(order.sellerEmail || "") + "</span></td>" +
-                "<td>" + (order.items || []).map(function (item) { var product = productById(item.productId); return esc((product ? product.name : item.name || "Item") + " x " + item.qty); }).join("<br>") + "</td>" +
+                "<td>" + (order.items || []).map(function (item) {
+                  var pid = item && (item.productId !== undefined && item.productId !== null && item.productId !== "" ? item.productId : item.id);
+                  var product = productById(pid);
+                  return esc((product ? product.name : item.name || ("Product #" + pid)) + " x " + (Number(item && item.qty) || 0));
+                }).join("<br>") + "</td>" +
                 "<td>" + money(orderTotal(order)) + "</td><td>" + money(sellerNet) + "</td>" +
                 "<td>" + badge(status.replace(/_/g, " "), status === "delivered" ? "badge-green" : "badge-yellow") + (waitingSeller ? '<span class="cell-sub">Waiting seller approval</span>' : (sellerApproved ? '<span class="cell-sub">Seller approved</span>' : '')) + "</td>" +
                 '<td><div class="table-actions">' + (status === "delivered"
@@ -1501,10 +1564,10 @@
       var deliveredOrders = deliverOrders.filter(function (order) { return adminOrderStatus(order) === "delivered"; }).length;
       var awaitingOrders = deliverOrders.filter(function (order) { return adminOrderStatus(order) !== "delivered"; });
       var pendingCredit = awaitingOrders.reduce(function (sum, order) {
-        return order.sellerEmail ? sum + sellerNetCents(orderTotal(order)) : sum;
+        return sum + orderSellerNetCents(order);
       }, 0);
       var creditedTotal = deliverOrders.reduce(function (sum, order) {
-        return adminOrderStatus(order) === "delivered" && order.sellerEmail ? sum + sellerNetCents(orderTotal(order)) : sum;
+        return adminOrderStatus(order) === "delivered" ? sum + orderSellerNetCents(order) : sum;
       }, 0);
       var resalePayPct = Math.round((100 - fee.resaleDiscount) * 100) / 100;
       return stats([
@@ -1524,12 +1587,14 @@
           "</div>" +
           (deliveredOrders ? '<p class="small muted" style="margin-top:.5rem">Credited on delivered orders so far: <strong>' + money(creditedTotal) + "</strong></p>" : "") +
         "</div>" +
-        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Commission &amp; seller resale</h2><p>Applies to every order and seller purchase.</p></div></div>' +
+        '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><div><h2>Commission &amp; seller resale</h2><p>Applies to every delivered order and seller purchase.</p></div></div>' +
           '<div class="stat-grid" style="margin-bottom:.7rem">' +
-            [["Seller commission (" + fee.seller + "%)", money(Math.round(revenue * fee.seller / 100)), "chart"],
-             ["Company commission (" + fee.admin + "%)", money(Math.round(revenue * fee.admin / 100)), "wallet"],
-             ["Seller receives (" + fee.net + "%)", money(Math.round(revenue * fee.net / 100)), "wallet"],
-             ["Seller resale cost", resalePayPct + "% of retail", "tag"]].map(function (stat) {
+            [["Seller profit (actual, delivered)", money(deliveredSellerTotals.profit), "chart"],
+             ["Seller commission target (" + fee.seller + "%)", money(deliveredSellerTotals.commissionTarget), "chart"],
+             ["Company commission (" + fee.admin + "%, delivered)", money(Math.max(0, deliveredSellerTotals.gross - deliveredSellerTotals.net)), "wallet"],
+             ["Seller receives (" + fee.net + "%, delivered)", money(deliveredSellerTotals.net), "wallet"],
+             ["Seller resale cost (actual)", money(deliveredSellerTotals.cost), "tag"],
+             ["Resale price rate", resalePayPct + "% of retail", "tag"]].map(function (stat) {
               return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
             }).join("") + "</div>" +
           '<form id="commission-form" class="form-grid">' +
@@ -1538,7 +1603,7 @@
             '<div class="field"><label class="label" for="commission-resale">Seller resale discount (%)</label><input class="input" id="commission-resale" inputmode="decimal" value="' + fee.resaleDiscount + '"></div>' +
             '<div class="full"><button class="btn btn-dark btn-sm" type="submit">Save commission settings</button> <span class="small muted">Seller receives ' + fee.net + "% of each delivered order; seller cost is " + resalePayPct + "% of retail.</span></div>" +
           "</form>" +
-          notice("On every delivered order the share remaining after the seller commission and the company commission is credited to the seller. Only sellers get " + fee.resaleDiscount + "% off every item listed in the store to resell it (seller cost " + resalePayPct + "% of retail).", "") +
+          notice("On every delivered order the seller wallet is credited the seller's item sales minus the company commission; shipping, tax and order-level discounts are excluded or shared proportionally. Actual profit also subtracts the seller's Buy-products cost, so older stock bought at a different resale discount keeps its real cost. Sellers currently get " + fee.resaleDiscount + "% off retail (cost " + resalePayPct + "% of retail).", "") +
         "</div>";
     }
 
@@ -1597,7 +1662,7 @@
         notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger.", "") +
         '<form id="balance-form" class="form-grid" style="margin-top:.6rem">' +
           '<div class="field"><label class="label" for="balance-user-search">Search user/seller</label><input class="input" id="balance-user-search" placeholder="Search by name or email" value="' + esc(balanceSearchQuery) + '"></div>' +
-          '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + '</select><p class="small muted" id="balance-user-current" style="margin-top:.35rem">Current balance: <strong>' + money(selectedBal) + '</strong></p></div>' +
+          '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + '</select><p class="small muted" id="balance-user-current" style="margin-top:.35rem">Current balance: <strong>' + money(selectedBal) + '</strong></p><p class="small" id="balance-user-preview" style="margin:.25rem 0 0;font-weight:800"></p></div>' +
           '<div class="field"><label class="label" for="balance-amount">Amount (USD)</label><input class="input" id="balance-amount" inputmode="decimal" placeholder="25.00 or -10.00"></div>' +
           '<div class="field full"><label class="label" for="balance-note">Reason</label><input class="input" id="balance-note" maxlength="200" placeholder="Goodwill credit, correction, refund…"></div>' +
           '<div class="field"><button class="btn btn-dark btn-sm" type="submit">Apply adjustment</button></div>' +
@@ -2359,11 +2424,30 @@
     var balanceSearch = $("#balance-user-search");
     var balanceUserSel = $("#balance-user");
     var balanceCurrent = $("#balance-user-current");
+    var balanceAmountInput = $("#balance-amount");
+    function selectedBalanceCents() {
+      if (!balanceUserSel) return 0;
+      var opt = balanceUserSel.options[balanceUserSel.selectedIndex];
+      return opt ? Number(opt.getAttribute('data-balance') || 0) : 0;
+    }
+    function updateBalancePreview() {
+      var preview = $("#balance-user-preview");
+      if (!preview) return;
+      var amountUsd = Number(balanceAmountInput && balanceAmountInput.value);
+      if (!isFinite(amountUsd) || amountUsd === 0) {
+        preview.textContent = "";
+        preview.style.color = "";
+        return;
+      }
+      var next = selectedBalanceCents() + Math.round(amountUsd * 100);
+      preview.textContent = "New balance: " + money(next) + (next < 0 ? " · negative ledger balance" : "");
+      preview.style.color = next < 0 ? "var(--red)" : "var(--green)";
+    }
     function updateBalanceCurrent() {
       if (!balanceUserSel || !balanceCurrent) return;
-      var opt = balanceUserSel.options[balanceUserSel.selectedIndex];
-      var bal = opt ? Number(opt.getAttribute('data-balance') || 0) : 0;
+      var bal = selectedBalanceCents();
       balanceCurrent.innerHTML = 'Current balance: <strong>' + money(bal) + '</strong>';
+      updateBalancePreview();
     }
     function filterBalanceUsers() {
       if (!balanceUserSel) return;
@@ -2404,6 +2488,7 @@
     }
     if (balanceSearch) balanceSearch.addEventListener('input', filterBalanceUsers);
     if (balanceUserSel) balanceUserSel.addEventListener('change', updateBalanceCurrent);
+    if (balanceAmountInput) balanceAmountInput.addEventListener('input', updateBalancePreview);
     filterBalanceUsers();
     if (balanceForm) balanceForm.addEventListener("submit", function (event) {
       event.preventDefault();
