@@ -811,15 +811,16 @@
     stores.forEach(function (store) { byKey[store.key] = store; });
     var requested = String(new URLSearchParams(location.search).get("seller") || "").trim().toLowerCase();
     var activeKey = "";
-    if (requested && byKey[requested]) activeKey = requested;
-    if (!activeKey && requested) {
+    var userPickedThread = false;
+    function requestedStoreKey() {
+      if (!requested) return "";
+      if (byKey[requested]) return requested;
       var byEmail = stores.find(function (store) { return store.sellerEmail === requested; });
-      if (byEmail) activeKey = byEmail.key;
-    }
-    if (!activeKey && requested) {
+      if (byEmail) return byEmail.key;
       var bySlug = stores.find(function (store) { return String(store.slug || "").toLowerCase() === requested; });
-      if (bySlug) activeKey = bySlug.key;
+      return bySlug ? bySlug.key : "";
     }
+    activeKey = requestedStoreKey();
     if (!activeKey) activeKey = stores[0] ? stores[0].key : "";
     var mobileShowThread = !!requested;
 
@@ -836,24 +837,27 @@
       return read(LOCAL_MESSAGES_KEY, []).filter(function (message) { return message && message.sellerSlug === store.slug; });
     }
     function writeMessage(store, message) {
-      if (!store) return;
+      if (!store) return false;
       if (store.sellerEmail && typeof D.readSellerMessages === "function" && typeof D.writeSellerMessages === "function") {
         var list = D.readSellerMessages(store.sellerEmail);
         list = Array.isArray(list) ? list.slice() : [];
         list.push(message);
-        D.writeSellerMessages(store.sellerEmail, list);
-        return;
+        var ok = D.writeSellerMessages(store.sellerEmail, list);
+        return ok !== false;
       }
       var local = read(LOCAL_MESSAGES_KEY, []);
       local.push(message);
-      write(LOCAL_MESSAGES_KEY, local);
+      return write(LOCAL_MESSAGES_KEY, local) !== false;
     }
+    var pulledStoreKey = "";
     function syncActiveStore() {
       var store = byKey[activeKey];
       if (!store || !store.sellerEmail || !window.DRM_BACKEND || !window.DRM_BACKEND.pullKeys) return;
       var key = (typeof D.sellerMessageKey === "function")
         ? D.sellerMessageKey(store.sellerEmail)
         : ("dollarama-preview-seller-messages@@" + store.sellerEmail);
+      if (key === pulledStoreKey) return;
+      pulledStoreKey = key;
       window.DRM_BACKEND.pullKeys([key]).catch(function () {});
     }
 
@@ -861,6 +865,13 @@
       stores = storeList();
       byKey = {};
       stores.forEach(function (store) { byKey[store.key] = store; });
+      if (requested && !userPickedThread) {
+        // Seller store data may arrive a moment after this page first renders
+        // (e.g. a direct link on a fresh browser). Keep resolving the requested
+        // seller on every live refresh until the customer picks a thread.
+        var reqKey = requestedStoreKey();
+        if (reqKey) activeKey = reqKey;
+      }
       if (!activeKey || !byKey[activeKey]) activeKey = stores[0] ? stores[0].key : "";
       var activeStore = byKey[activeKey] || { name: "Store", emoji: "S", hue: 45, key: "", slug: "", sellerEmail: "" };
       var who = chatIdentity();
@@ -876,11 +887,12 @@
             var msgs = messageList(store);
             var last = msgs.slice(-1)[0];
             var snippet = last ? String(last.body || (last.image ? "Photo" : "")).replace(/\s+/g, " ").trim().slice(0, 48) : "Start a conversation";
-            var hasReply = msgs.some(function (m) { return m && m.role === "seller"; });
+            var hasReply = msgs.some(function (m) { return m && (m.role === "seller" || m.role === "admin"); });
             var lastFromSeller = !!(last && last.role === "seller");
+            var lastFromSupport = !!(last && last.role === "admin");
             return '<button type="button" class="thread-item' + (store.key === activeKey ? " active" : "") + '" data-thread="' + esc(store.key) + '">' +
               '<span class="seller-avatar" style="--hue:' + (store.hue || 45) + ';width:2.2rem;height:2.2rem;font-size:.9rem;flex:0 0 2.2rem">' + esc(String(store.emoji || "S").slice(0, 2)) + '</span>' +
-              '<span style="min-width:0;flex:1"><strong style="font-size:.82rem">' + esc(store.name) + '</strong><span>' + esc((lastFromSeller ? "Seller: " : (last ? "You: " : "")) + snippet) + "</span></span>" +
+              '<span style="min-width:0;flex:1"><strong style="font-size:.82rem">' + esc(store.name) + '</strong><span>' + esc((lastFromSeller ? "Seller: " : (lastFromSupport ? "Support: " : (last ? "You: " : ""))) + snippet) + "</span></span>" +
               (hasReply ? '<span class="badge badge-green" style="margin-left:auto">Replied</span>' : '') +
               '</button>';
           }).join("") + "</div>" +
@@ -894,11 +906,13 @@
               '</div>' +
             "</div>" +
             '<div class="chat-log" id="message-log">' + (thread.length ? thread.map(function (message) {
-              var mine = !(message && message.role === "seller");
-              var whoLabel = mine ? "You" : (activeStore.name || "Seller");
+              var fromSeller = !!(message && message.role === "seller");
+              var fromSupport = !!(message && message.role === "admin");
+              var mine = !fromSeller && !fromSupport;
+              var whoLabel = mine ? "You" : (fromSupport ? "DOLLARAMA Support" : (activeStore.name || "Seller"));
               var body = esc(message.body || "");
               var image = message.image ? '<div style="margin-top:.35rem"><a href="' + esc(message.image) + '" target="_blank" rel="noopener"><img src="' + esc(message.image) + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></a></div>' : "";
-              return '<div class="chat-msg ' + (mine ? "me" : "") + '"><div style="font-size:.62rem;opacity:.72;margin-bottom:.15rem">' + esc(whoLabel) + '</div>' + body + image + '<div style="font-size:.6rem;opacity:.72;margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
+              return '<div class="chat-msg ' + (mine ? "me" : "") + '"' + (fromSupport ? ' style="border-left:3px solid #c79a2e"' : "") + '><div style="font-size:.62rem;opacity:.72;margin-bottom:.15rem">' + esc(whoLabel) + '</div>' + body + image + '<div style="font-size:.6rem;opacity:.72;margin-top:.2rem">' + formatDate(message.date) + "</div></div>";
             }).join("") : '<div class="empty-mini" style="margin:auto">No messages with this store yet. Ask about a product, price, or delivery below.</div>') + "</div>" +
             '<form class="chat-form" id="message-form" style="flex-wrap:wrap;align-items:flex-end">' +
               '<label class="sr-only" for="message-input">Message</label>' +
@@ -923,9 +937,10 @@
         mobileShowThread = false;
         render();
       });
-      $("[data-thread]").forEach(function (button) {
+      $$("[data-thread]").forEach(function (button) {
         button.addEventListener("click", function () {
           activeKey = button.getAttribute("data-thread") || activeKey;
+          userPickedThread = true;
           mobileShowThread = true;
           render();
           syncActiveStore();
@@ -964,7 +979,10 @@
             date: new Date().toISOString(),
             readBySeller: false
           };
-          writeMessage(activeStore, msg);
+          if (!writeMessage(activeStore, msg)) {
+            toast("Could not send your message — this device's storage is full. Free up space and try again.");
+            return;
+          }
           if (input) input.value = "";
           if (attach) attach.value = "";
           if (attachName) { attachName.textContent = ""; attachName.style.display = "none"; }
@@ -991,15 +1009,30 @@
       msgRefreshTimer = setTimeout(function () {
         msgRefreshTimer = null;
         var input = $("#message-input");
-        if (input && document.activeElement === input) return;
+        var draft = null, active = false, selStart = null, selEnd = null;
+        if (input && document.activeElement === input) {
+          active = true;
+          draft = input.value;
+          try { selStart = input.selectionStart; selEnd = input.selectionEnd; } catch (e) {}
+        }
         render();
+        syncActiveStore();
+        if (draft !== null) {
+          var again = $("#message-input");
+          if (again) {
+            again.value = draft;
+            if (active) {
+              try { again.focus(); again.setSelectionRange(selStart, selEnd); } catch (e) {}
+            }
+          }
+        }
       }, 30);
     };
     window.addEventListener("storage", function (event) {
       if (event && String(event.key || "").indexOf("dollarama-preview-") === 0) queueMsgRefresh();
     });
     window.addEventListener("drm:sync", function () { queueMsgRefresh(); });
-    window.addEventListener("drm:sync-ready", function () { queueMsgRefresh(); render(); });
+    window.addEventListener("drm:sync-ready", function () { queueMsgRefresh(); });
     render();
     syncActiveStore();
   }

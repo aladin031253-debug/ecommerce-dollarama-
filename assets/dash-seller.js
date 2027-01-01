@@ -180,6 +180,9 @@
     if (!m) return false;
     return m.role === "seller" || m.me === true || String(m.from || "").toLowerCase() === "you";
   }
+  function messageIsSupport(m) {
+    return !!(m && (m.role === "admin" || String(m.from || "").toLowerCase() === "support"));
+  }
   function messageThreadId(m) {
     return String((m && m.thread) || "legacy");
   }
@@ -189,19 +192,20 @@
       if (!m || typeof m !== "object") return;
       var tid = messageThreadId(m);
       var sellerSide = messageIsSeller(m);
+      var supportSide = messageIsSupport(m);
       var entry = map[tid];
       if (!entry) entry = map[tid] = { thread: tid, name: "Customer", email: "", messages: [], last: 0, unread: 0 };
       entry.messages.push(m);
       var stamp = Date.parse(m.date || m.updatedAt || "") || 0;
       if (stamp >= entry.last) {
         entry.last = stamp;
-        if (!sellerSide) {
+        if (!sellerSide && !supportSide) {
           if (m.customerName) entry.name = String(m.customerName);
           else if (m.from && m.from !== "Customer" && m.from !== "You") entry.name = String(m.from);
           if (m.customerEmail) entry.email = String(m.customerEmail);
         }
       }
-      if (!sellerSide && !m.readBySeller) entry.unread++;
+      if (!sellerSide && !supportSide && !m.readBySeller) entry.unread++;
     });
     var list = Object.keys(map).map(function (key) {
       var entry = map[key];
@@ -1454,7 +1458,7 @@
         var readAt = new Date().toISOString();
         var freshList = sellerMessageList();
         var updatedList = freshList.map(function (message) {
-          if (message && messageThreadId(message) === activeThread.thread && !messageIsSeller(message) && !message.readBySeller) {
+          if (message && messageThreadId(message) === activeThread.thread && !messageIsSeller(message) && !messageIsSupport(message) && !message.readBySeller) {
             return Object.assign({}, message, { readBySeller: true, updatedAt: readAt });
           }
           return message;
@@ -1470,7 +1474,7 @@
         var lastMessage = thread.messages[thread.messages.length - 1] || {};
         var snippet = String(lastMessage.body || (lastMessage.image ? "Photo" : "No messages yet")).replace(/\s+/g, " ").trim().slice(0, 64);
         if (lastMessage.image && lastMessage.body) snippet += " 📷";
-        var whoPrefix = messageIsSeller(lastMessage) ? "You: " : "";
+        var whoPrefix = messageIsSeller(lastMessage) ? "You: " : (messageIsSupport(lastMessage) ? "Support: " : "");
         var initials = String(thread.name || "Customer").trim().slice(0, 2).toUpperCase() || "C";
         var threadEmail = thread.email || (thread.thread.indexOf("@") !== -1 ? thread.thread : "Guest shopper");
         return '<div class="thread-item' + (thread.thread === activeThread.thread ? " active" : "") + '" data-seller-thread="' + esc(thread.thread) + '" role="button" tabindex="0" aria-label="Conversation with ' + esc(thread.name) + '">' +
@@ -1481,8 +1485,9 @@
       }).join("");
       var chatLogHtml = activeThread.messages.map(function (message) {
         var mine = messageIsSeller(message);
-        var who = mine ? (store.name || "You") : (message.customerName || activeThread.name || "Customer");
-        return '<div class="chat-msg' + (mine ? " me" : "") + '">' +
+        var support = messageIsSupport(message);
+        var who = mine ? (store.name || "You") : (support ? "DOLLARAMA Support" : (message.customerName || activeThread.name || "Customer"));
+        return '<div class="chat-msg' + (mine ? " me" : "") + '"' + (support ? ' style="border-left:3px solid #c79a2e"' : "") + '>' +
           '<div class="chat-msg-who" style="font-size:.62rem;opacity:.75;margin-bottom:.15rem">' + esc(who) + "</div>" +
           esc(message.body || "") +
           (message.image ? '<div style="margin-top:.35rem"><img src="' + esc(message.image) + '" alt="Attachment" style="max-width:100%;max-height:10rem;border-radius:.45rem;display:block"></div>' : "") +

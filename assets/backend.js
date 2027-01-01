@@ -204,13 +204,23 @@
     }
     if (t) tableRev[t] = revCounter;
   }
+  var lastStorageReportAt = 0;
+  function reportStorageError(key, error) {
+    if (Date.now() - lastStorageReportAt < 8000) return;
+    lastStorageReportAt = Date.now();
+    try {
+      if (typeof window !== "undefined" && window.dispatchEvent) {
+        window.dispatchEvent(new CustomEvent("drm:storage-error", { detail: { key: key, error: error && error.message ? error.message : String(error || "") } }));
+      }
+    } catch (e) {}
+  }
   function writeLocal(actualKey, value) {
     try {
       localStorage.setItem(actualKey, JSON.stringify(value === undefined ? null : value));
       rememberLocalIds(actualKey, value);
       bumpSliceRev(actualKey);
       return true;
-    } catch (e) { return false; }
+    } catch (e) { reportStorageError(actualKey, e); return false; }
   }
   function setLocalIfChanged(actualKey, value) {
     var local = readLocal(actualKey);
@@ -247,11 +257,29 @@
     return "h:" + hashString(stableStringify(item));
   }
 
-  /* Signature of a remotely stored row: data + list position. Including the
-     position means unshifting a new item (which shifts every later item's
-     sort) re-upserts those rows too, so other devices order the list right. */
+  /* Signature of a remotely stored row: a compact hash of data + list position.
+     Hashing keeps drm-sync-meta small (previously the whole row payload was
+     duplicated there, which doubled large sections and pushed browsers over
+     their localStorage quota). Including the position means unshifting a new
+     item (which shifts every later item's sort) re-upserts those rows too, so
+     other devices order the list right. */
+  function sigHash(value) {
+    return "h:" + hashString(stableStringify(value));
+  }
   function rowSig(data, sort) {
-    return stableStringify(data) + "@" + String(Number(sort) || 0);
+    return sigHash(data) + "@" + String(Number(sort) || 0);
+  }
+  /* Compact signatures look like "h:h<hex>" (sigHash). Older drm-sync-meta
+     entries stored the full stable JSON of the row; hash those on the fly too
+     so conflict resolution still works even if a map was not migrated yet. */
+  function compactSig(value) {
+    var s = String(value === undefined || value === null ? "" : value).replace(/@-?\d+$/, "");
+    if (!s) return null;
+    if (/^h:h[0-9a-f]+$/.test(s)) return s;
+    return "h:" + hashString(s);
+  }
+  function isCompactRowSig(value) {
+    return /^h:h[0-9a-f]+@-?\d+$/.test(String(value || ""));
   }
 
   /* Returns [{ id, data }] for a section value. */
@@ -398,14 +426,14 @@
         var remoteSig = stableStringify(rv[k]);
         if (localSig === remoteSig) { out[k] = lv[k]; return; }
         var prevSig = prevKnown && Object.prototype.hasOwnProperty.call(prevKnown, k)
-          ? String(prevKnown[k] || "").replace(/@-?\d+$/, "")
+          ? compactSig(prevKnown[k])
           : null;
         if (prevSig === null) {
           out[k] = rv[k];
-        } else if (localSig === prevSig) {
+        } else if (sigHash(lv[k]) === prevSig) {
           // Local is untouched old remote value -> accept remote update.
           out[k] = rv[k];
-        } else if (remoteSig === prevSig) {
+        } else if (sigHash(rv[k]) === prevSig) {
           // Remote unchanged, local edited -> keep local so the edit can be pushed.
           out[k] = lv[k];
         } else {
@@ -444,15 +472,15 @@
       var remoteSig = stableStringify(remoteItem);
       if (localSig === remoteSig) { byId[id] = item; return; }
       var prevSig = prevKnown && Object.prototype.hasOwnProperty.call(prevKnown, id)
-        ? String(prevKnown[id] || "").replace(/@-?\d+$/, "")
+        ? compactSig(prevKnown[id])
         : null;
       if (prevSig === null) {
         // Never synced this id before: remote is the shared source of truth.
         byId[id] = remoteItem;
-      } else if (localSig === prevSig) {
+      } else if (sigHash(item) === prevSig) {
         // Local is an untouched copy of the old remote row -> accept the remote update.
         byId[id] = remoteItem;
-      } else if (remoteSig === prevSig) {
+      } else if (sigHash(remoteItem) === prevSig) {
         // Remote unchanged, local edited -> keep local so the edit can be pushed.
         byId[id] = item;
       } else {
@@ -715,7 +743,28 @@
       var raw = localStorage.getItem(META_PREFIX + actualKey);
       if (raw !== null) {
         var parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          // Older versions stored the full stable JSON of each remote row in
+          // drm-sync-meta (doubling every large section). Convert those entries
+          // to compact hashes in place so existing browsers reclaim the space.
+          var migrated = {};
+          var changed = false;
+          Object.keys(parsed).forEach(function (id) {
+            var value = String(parsed[id] === undefined || parsed[id] === null ? "" : parsed[id]);
+            if (isCompactRowSig(value)) { migrated[id] = value; return; }
+            var at = value.match(/@(-?\d+)$/);
+            var body = at ? value.slice(0, at.index) : value;
+            migrated[id] = "h:" + hashString(body) + "@" + (at ? at[1] : "0");
+            changed = true;
+          });
+          if (changed) {
+            try {
+              if (Object.keys(migrated).length) localStorage.setItem(META_PREFIX + actualKey, JSON.stringify(migrated));
+              else localStorage.removeItem(META_PREFIX + actualKey);
+            } catch (e2) { /* quota: keep memory copy, retry on next save */ }
+          }
+          return migrated;
+        }
       }
     } catch (e) {}
     return {};
@@ -724,7 +773,7 @@
     try {
       if (!map || !Object.keys(map).length) localStorage.removeItem(META_PREFIX + actualKey);
       else localStorage.setItem(META_PREFIX + actualKey, JSON.stringify(map));
-    } catch (e) {}
+    } catch (e) { reportStorageError(META_PREFIX + actualKey, e); }
   }
   function getKnown(actualKey) {
     if (!Object.prototype.hasOwnProperty.call(known, actualKey)) known[actualKey] = loadKnown(actualKey);
@@ -1751,6 +1800,15 @@
     }
   }
 
+  /* Admins supervise every store conversation, so they pull every seller's
+     scoped seller_messages slice (customer <-> seller messages). Customers and
+     sellers keep pulling only their own scope. */
+  async function pullAllSellerMessageScopes(changed, options) {
+    options = options || {};
+    if (!isAdminSession()) return;
+    await pullAllScopesForBase("dollarama-preview-seller-messages", changed, options);
+  }
+
   async function pullAllTables(options) {
     options = options || {};
     var changed = [];
@@ -1780,6 +1838,7 @@
     await pullAllPublicStorefrontScopes(changed, options);
     await pullAllSellerApplicationScopes(changed, options);
     await pullAllSellerWalletScopes(changed, options);
+    await pullAllSellerMessageScopes(changed, options);
     return changed;
   }
 

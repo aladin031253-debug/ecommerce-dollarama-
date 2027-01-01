@@ -608,13 +608,58 @@
       if (!$("#sa-agree").checked) return toast("Please accept the seller agreement.");
       var docType = $("#sa-doc-type").value;
       var frontData = await imageFileToDataUrl(front, 900);
-      write(APPLICATION_KEY, {
-        name: name, email: email, phone: phone,
+      var emailKey = email.toLowerCase();
+      var application = {
+        id: Date.now(), name: name, email: emailKey, phone: phone,
         country: $("#sa-country").value, store: store,
         documents: [front.name],
         verification: { type: docType, front: front.name, back: "", frontData: frontData, backData: "" },
-        status: "pending", date: new Date().toISOString(), note: ""
-      });
+        status: "pending", date: new Date().toISOString(), note: "", reviewedAt: ""
+      };
+      var saved = write(APPLICATION_KEY, application);
+      // Mirror the application under the email-scoped key (same layout the
+      // admin dashboard and live chat seller form use) so approvals and
+      // per-account lookups always find this applicant, and one applicant's
+      // unscoped document can never overwrite another's scoped copy.
+      var scopedSaved = write(APPLICATION_KEY + "@@" + emailKey, application);
+      if (!saved && !scopedSaved) {
+        toast("Could not save your application on this device. Please free up browser storage and try again.");
+        return;
+      }
+      // Keep the shared account registry in sync so admin lists show the
+      // pending application and the seller status right away.
+      var reg = read("dollarama-preview-registered-users", []);
+      if (Array.isArray(reg)) {
+        var regChanged = false;
+        reg = reg.map(function (entry) {
+          if (String(entry.email || "").toLowerCase() !== emailKey) return entry;
+          regChanged = true;
+          return Object.assign({}, entry, { name: name, phone: phone, country: $("#sa-country").value, store: store, sellerApplicationStatus: "pending" });
+        });
+        if (regChanged) write("dollarama-preview-registered-users", reg);
+      }
+      // Notify the admin Customer service inbox (live chat thread) and keep a
+      // receipt in the applicant's own chat history.
+      try {
+        var sessionUser = D.currentUser ? D.currentUser() : null;
+        var sessionEmail = sessionUser && sessionUser.email ? String(sessionUser.email).toLowerCase() : "";
+        var thread = sessionEmail || emailKey;
+        var applicantName = (sessionUser && sessionUser.name) || name;
+        var chat = read("dollarama-preview-live-chat", []);
+        chat = Array.isArray(chat) ? chat : [];
+        var nowIso = new Date().toISOString();
+        chat.push({
+          id: Date.now(), thread: thread, name: applicantName, email: sessionEmail || emailKey,
+          role: "customer", body: "I submitted the seller application form.", date: nowIso,
+          readByCustomer: true, readByAdmin: false
+        });
+        chat.push({
+          id: Date.now() + 1, thread: thread, name: "Support", email: "",
+          role: "admin", body: "Thank you! Your seller application has been received and is pending review.", date: nowIso,
+          readByCustomer: false, readByAdmin: true
+        });
+        write("dollarama-preview-live-chat", chat);
+      } catch (e) {}
       toast("Application submitted for review.");
       renderSellerApplyPage();
     });

@@ -35,6 +35,147 @@
   var ADMIN_NOTIF_STATE_KEY = "drm-admin-notif-state";
   var adminNotifState = null;
   var adminNotifPanelOpen = false;
+  var SELLER_MESSAGES_BASE = "dollarama-preview-seller-messages";
+  var STORE_CHAT_PREFIX = "store::";
+
+  /* ── store conversations (customer <-> seller messages) ──────────────
+     Each seller's inbox lives in its own scoped slice
+     dollarama-preview-seller-messages@@<sellerEmail>. Admins pull every
+     scope (see backend pullAllSellerMessageScopes) and supervise them in
+     the same Customer service inbox as live chat. */
+  function sellerMessageStorageKey(sellerEmail) {
+    return SELLER_MESSAGES_BASE + "@@" + String(sellerEmail || "").trim().toLowerCase();
+  }
+  function sellerMessageScopes() {
+    var prefix = SELLER_MESSAGES_BASE + "@@";
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(prefix) !== 0) continue;
+        var scope = k.slice(prefix.length).trim().toLowerCase();
+        if (scope && out.indexOf(scope) === -1) out.push(scope);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function readStoreSellerMessages(sellerEmail) {
+    var clean = String(sellerEmail || "").trim().toLowerCase();
+    if (!clean) return [];
+    try {
+      var raw = localStorage.getItem(sellerMessageStorageKey(clean));
+      var list = raw === null ? [] : JSON.parse(raw);
+      return Array.isArray(list) ? list.filter(function (m) { return m && typeof m === "object"; }) : [];
+    } catch (e) { return []; }
+  }
+  function writeStoreSellerMessages(sellerEmail, list) {
+    var key = sellerMessageStorageKey(sellerEmail);
+    var value = Array.isArray(list) ? list : [];
+    var saved = true;
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { saved = false; }
+    try {
+      if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(key, value);
+    } catch (e2) {}
+    return saved;
+  }
+  function storeThreadKey(sellerEmail, thread) {
+    return STORE_CHAT_PREFIX + encodeURIComponent(String(sellerEmail || "").trim().toLowerCase()) + "::" + encodeURIComponent(String(thread || "legacy"));
+  }
+  function storeSellerName(sellerEmail) {
+    var profile = read("dollarama-preview-store-profile@@" + String(sellerEmail || "").toLowerCase(), null);
+    if (profile && profile.name) return String(profile.name);
+    var registry = read("dollarama-preview-registered-users", []);
+    var account = Array.isArray(registry) ? registry.find(function (entry) { return String(entry.email || "").toLowerCase() === String(sellerEmail || "").toLowerCase(); }) : null;
+    if (account && account.store) return String(account.store);
+    return String(sellerEmail || "Store");
+  }
+  function serviceConversations() {
+    var list = [];
+    var byId = {};
+    var liveAll = read(LIVE_CHAT_KEY, []);
+    var liveThreads = {};
+    (Array.isArray(liveAll) ? liveAll : []).forEach(function (message) {
+      if (!message || typeof message !== "object") return;
+      var thread = String(message.thread || message.email || message.name || "chat");
+      var entry = liveThreads[thread] || (liveThreads[thread] = {
+        id: thread, kind: "live", thread: thread, name: message.name || "Guest", email: message.email || "",
+        sub: message.email || thread, last: message.date || "", count: 0, unread: 0, messages: []
+      });
+      entry.messages.push(message);
+      entry.count += 1;
+      if (message.date && (!entry.last || String(message.date) >= String(entry.last))) entry.last = message.date;
+      if (message.name) entry.name = message.name;
+      if (message.email) { entry.email = message.email; entry.sub = message.email; }
+      if (message.role === "customer" && !message.readByAdmin) entry.unread += 1;
+    });
+    Object.keys(liveThreads).forEach(function (key) {
+      var entry = liveThreads[key];
+      list.push(entry);
+      byId[entry.id] = entry;
+    });
+    sellerMessageScopes().forEach(function (sellerEmail) {
+      var messages = readStoreSellerMessages(sellerEmail);
+      var storeName = storeSellerName(sellerEmail);
+      var groups = {};
+      messages.forEach(function (message) {
+        var thread = String(message.thread || "legacy");
+        var id = storeThreadKey(sellerEmail, thread);
+        var entry = groups[id] || (groups[id] = {
+          id: id, kind: "store", thread: thread, sellerEmail: sellerEmail, sellerName: storeName,
+          name: "Customer", email: "", customerEmail: "", customerName: "", sub: "", last: "", count: 0, unread: 0, messages: []
+        });
+        entry.messages.push(message);
+        entry.count += 1;
+        if (message.date && (!entry.last || String(message.date) >= String(entry.last))) entry.last = message.date;
+        if (message.role !== "admin" && message.role !== "seller") {
+          if (message.customerName) { entry.customerName = String(message.customerName); entry.name = String(message.customerName); }
+          if (message.customerEmail) entry.customerEmail = String(message.customerEmail);
+          if (message.seller) entry.sellerName = String(message.seller);
+        } else if (message.role === "seller" && message.seller) {
+          entry.sellerName = String(message.seller);
+        }
+        if (!message.readByAdmin && message.role !== "admin") entry.unread += 1;
+      });
+      Object.keys(groups).forEach(function (id) {
+        var entry = groups[id];
+        if (!entry.customerEmail && entry.thread.indexOf("@") !== -1) entry.customerEmail = entry.thread;
+        if (!entry.customerName) entry.name = entry.customerEmail || (entry.thread.indexOf("@") !== -1 ? entry.thread : "Guest shopper");
+        if (!entry.email) entry.email = entry.customerEmail || (entry.thread.indexOf("@") !== -1 ? entry.thread : entry.thread);
+        entry.sub = "Store: " + entry.sellerName + " · " + (entry.customerEmail || entry.thread);
+        list.push(entry);
+        byId[entry.id] = entry;
+      });
+    });
+    list.sort(function (a, b) {
+      var tb = Date.parse(b.last || "") || 0;
+      var ta = Date.parse(a.last || "") || 0;
+      if (tb !== ta) return tb - ta;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+    return { list: list, byId: byId };
+  }
+  function serviceUnreadCount() {
+    var unread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message && message.role === "customer" && !message.readByAdmin; }).length;
+    sellerMessageScopes().forEach(function (sellerEmail) {
+      readStoreSellerMessages(sellerEmail).forEach(function (message) {
+        if (message && message.role !== "admin" && !message.readByAdmin) unread += 1;
+      });
+    });
+    return unread;
+  }
+  /* Admin state is a cache of derived sections; never persist bulky document
+     images inside it (they already live in the seller application doc). */
+  function persistedStateSnapshot(src) {
+    var source = src || state || {};
+    var snapshot = Object.assign({}, source);
+    snapshot.applications = (source.applications || []).map(function (app) {
+      if (!app || !app.verification || typeof app.verification !== "object") return app;
+      var v = app.verification;
+      if (!v.frontData && !v.backData) return app;
+      return Object.assign({}, app, { verification: Object.assign({}, v, { frontData: "", backData: "" }) });
+    });
+    return snapshot;
+  }
 
   function proofOfDepositHtml(proof) {
     var images = [];
@@ -332,10 +473,14 @@
      applications). Called once at boot and again on every sync / storage
      event so new registrations and requests appear in the panel instantly. */
   function hydrateState() {
+  var __persistedHeavy = false;
   if (!state || state.version !== 2) {
     var persistedState = read(STATE_KEY, null);
     var persistedLegacy = (persistedState && persistedState.version === 2) ? persistedState : null;
     state = persistedLegacy || seedState();
+    if (persistedLegacy) {
+      try { __persistedHeavy = JSON.stringify(persistedLegacy) !== JSON.stringify(persistedStateSnapshot(persistedLegacy)); } catch (e) { __persistedHeavy = false; }
+    }
     migrateLegacyCompanyConfig(persistedLegacy);
   }
   applyCompanyConfigToState();
@@ -499,12 +644,12 @@
   // Persist only when hydration actually added/changed something (avoids
   // write loops between open admin tabs).
   var __hydratedChanged = JSON.stringify(state) !== __beforeHydrate;
-  if (__hydratedChanged) write(STATE_KEY, state);
+  if (__hydratedChanged || __persistedHeavy) write(STATE_KEY, persistedStateSnapshot());
   return __hydratedChanged;
   }
   hydrateState();
   function save(extra) {
-    write(STATE_KEY, state);
+    write(STATE_KEY, persistedStateSnapshot());
     writeCompanyConfigFromState(extra);
   }
   function log(action, entity) {
@@ -668,7 +813,7 @@
     var pendingApps = state.applications.filter(function (application) { return application.status === "pending"; }).length;
     var openTickets = state.tickets.filter(function (ticket) { return ticket.status === "open" || ticket.status === "pending"; }).length;
     var openReports = state.reports.filter(function (report) { return report.status === "open"; }).length;
-    var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
+    var chatUnread = serviceUnreadCount();
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     var pendingPayouts = state.payouts.filter(function (payout) { return payout.status === "requested"; }).length;
     var pendingLoans = read("dollarama-preview-loans", []).filter(function (loan) { return loan.status === "pending"; }).length;
@@ -832,6 +977,32 @@
         id: "chat:" + thread + ":" + String(msg.id != null ? msg.id : entry.latestAt), iso: msg.date || "", icon: "message", panel: "livechat",
         title: "New customer message" + (entry.count > 1 ? " (" + entry.count + ")" : ""),
         body: (msg.name || msg.email || "Customer") + ": " + adminNotifSnippet(msg.body || "Sent an attachment")
+      });
+    });
+    // Unread store conversations (customer <-> seller messages) that the admin
+    // has not opened yet, grouped per seller store thread.
+    var storeChatThreads = {};
+    sellerMessageScopes().forEach(function (sellerEmail) {
+      var storeName = storeSellerName(sellerEmail);
+      readStoreSellerMessages(sellerEmail).forEach(function (message) {
+        if (!message || message.role === "admin" || message.readByAdmin) return;
+        var thread = String(message.thread || "legacy");
+        var cid = storeThreadKey(sellerEmail, thread);
+        var entry = storeChatThreads[cid];
+        if (!entry) entry = storeChatThreads[cid] = { count: 0, latest: null, latestAt: -1, sellerEmail: sellerEmail, storeName: storeName };
+        entry.count += 1;
+        var t = adminNotifTime(message.date);
+        if (!entry.latest || t >= entry.latestAt) { entry.latest = message; entry.latestAt = t; }
+      });
+    });
+    Object.keys(storeChatThreads).forEach(function (cid) {
+      var entry = storeChatThreads[cid];
+      var msg = entry.latest || {};
+      var fromSeller = msg.role === "seller";
+      push({
+        id: "storechat:" + cid + ":" + String(msg.id != null ? msg.id : entry.latestAt), iso: msg.date || "", icon: "message", panel: "livechat",
+        title: (fromSeller ? "New seller message" : "New store message") + (entry.count > 1 ? " (" + entry.count + ")" : ""),
+        body: entry.storeName + " · " + (msg.customerName || msg.thread || "Customer") + ": " + adminNotifSnippet(msg.body || (msg.image ? "Sent an attachment" : ""))
       });
     });
     // Open reports.
@@ -1517,41 +1688,36 @@
     }
 
     if (id === "livechat") {
-      var chatAll = read(LIVE_CHAT_KEY, []);
-      var threads = {};
-      chatAll.forEach(function (message) {
-        var entry = threads[message.thread] || (threads[message.thread] = { thread: message.thread, name: message.name, email: message.email, last: message.date, count: 0, unread: 0 });
-        entry.count += 1;
-        entry.last = message.date;
-        if (message.name) entry.name = message.name;
-        if (message.email) entry.email = message.email;
-        if (message.role === "customer" && !message.readByAdmin) entry.unread += 1;
-      });
-      var threadList = Object.keys(threads).map(function (key) { return threads[key]; }).sort(function (a, b) { return new Date(b.last) - new Date(a.last); });
-      if (!activeChatThread && threadList.length) activeChatThread = threadList[0].thread;
-      if (activeChatThread && !threads[activeChatThread] && threadList.length) activeChatThread = threadList[0].thread;
-      var activeThread = threads[activeChatThread];
-      var conversation = chatAll.filter(function (message) { return message.thread === activeChatThread; });
-      return '<div class="panel"><div class="panel-head"><div><h2>Customer service</h2><p>Reply to customers who used the live chat button.</p></div><button class="btn btn-outline btn-sm" type="button" id="chat-refresh">Refresh</button></div>' +
+      var service = serviceConversations();
+      var threadList = service.list;
+      if (!activeChatThread && threadList.length) activeChatThread = threadList[0].id;
+      if (activeChatThread && !service.byId[activeChatThread] && threadList.length) activeChatThread = threadList[0].id;
+      var activeThread = service.byId[activeChatThread];
+      var conversation = activeThread ? activeThread.messages : [];
+      return '<div class="panel"><div class="panel-head"><div><h2>Customer service</h2><p>Reply to live chat customers and store conversations (customer ↔ seller messages).</p></div><button class="btn btn-outline btn-sm" type="button" id="chat-refresh">Refresh</button></div>' +
         (threadList.length
           ? '<div class="admin-chat-layout' + (chatMobileShowThread ? ' mobile-show-thread' : '') + '"><div class="thread-list">' + threadList.map(function (entry) {
-              return '<div class="thread-item' + (entry.thread === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.thread) + '" role="button" tabindex="0">' +
-                '<button type="button" class="thread-more-btn" data-thread-menu="' + esc(entry.thread) + '" aria-label="Chat options" title="Options" style="background:none;border:0;color:inherit;cursor:pointer;padding:.15rem .35rem;font-size:1.1rem;line-height:1;flex:0 0 auto">⋯</button>' +
+              return '<div class="thread-item' + (entry.id === activeChatThread ? " active" : "") + '" data-chat-thread="' + esc(entry.id) + '" role="button" tabindex="0">' +
+                '<button type="button" class="thread-more-btn" data-thread-menu="' + esc(entry.id) + '" aria-label="Chat options" title="Options" style="background:none;border:0;color:inherit;cursor:pointer;padding:.15rem .35rem;font-size:1.1rem;line-height:1;flex:0 0 auto">⋯</button>' +
                 '<span class="seller-avatar thread-avatar" style="--hue:45;width:2rem;height:2rem" aria-hidden="true">' + esc((Array.from(String(entry.name || entry.email || entry.thread || "G").trim())[0] || "G").toUpperCase()) + "</span>" +
-                '<span class="thread-meta" style="min-width:0;flex:1"><strong>' + esc(entry.name || "Guest") + '</strong><span>' + esc(entry.email || entry.thread) + "</span></span>" +
+                '<span class="thread-meta" style="min-width:0;flex:1"><strong>' + esc(entry.name || "Guest") + (entry.kind === "store" ? ' <span class="badge" style="font-size:.58rem;padding:.05rem .35rem">Store</span>' : '') + '</strong><span>' + esc(entry.sub || entry.email || entry.thread) + "</span></span>" +
                 (entry.unread ? '<span class="badge badge-yellow">' + entry.unread + "</span>" : "") +
-                '<div class="thread-menu" data-thread-menu-panel="' + esc(entry.thread) + '" hidden style="position:absolute;left:.5rem;top:2.2rem;background:#fff;border:1px solid #e5ddd0;border-radius:.55rem;box-shadow:0 8px 20px rgba(0,0,0,.08);z-index:5;min-width:8rem"><button type="button" class="thread-menu-delete" data-delete-thread-list="' + esc(entry.thread) + '" style="display:block;width:100%;text-align:left;background:none;border:0;padding:.55rem .75rem;cursor:pointer;font:inherit;color:#b42318">Delete chat</button></div>' +
+                '<div class="thread-menu" data-thread-menu-panel="' + esc(entry.id) + '" hidden style="position:absolute;left:.5rem;top:2.2rem;background:#fff;border:1px solid #e5ddd0;border-radius:.55rem;box-shadow:0 8px 20px rgba(0,0,0,.08);z-index:5;min-width:8rem"><button type="button" class="thread-menu-delete" data-delete-thread-list="' + esc(entry.id) + '" style="display:block;width:100%;text-align:left;background:none;border:0;padding:.55rem .75rem;cursor:pointer;font:inherit;color:#b42318">Delete chat</button></div>' +
                 "</div>";
             }).join("") + "</div>" +
-            '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm admin-chat-back" id="admin-chat-back" aria-label="Back to conversations">← Back</button><div style="min-width:0;flex:1"><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div>" + (activeChatThread ? '<button type="button" class="btn btn-ghost btn-sm" id="admin-chat-delete-thread" data-delete-thread="' + esc(activeChatThread) + '">Delete chat</button>' : '') + '</div>' +
+            '<div class="chat-window"><div class="chat-head" style="border-radius:1rem 1rem 0 0;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm admin-chat-back" id="admin-chat-back" aria-label="Back to conversations">← Back</button><div style="min-width:0;flex:1"><strong>' + esc(activeThread ? activeThread.name : "Guest") + "</strong><span>" + esc(activeThread ? (activeThread.sub || activeThread.email || activeThread.thread) : "") + " · " + (activeThread ? activeThread.count : 0) + " message" + (activeThread && activeThread.count === 1 ? "" : "s") + "</span></div>" + (activeChatThread ? '<button type="button" class="btn btn-ghost btn-sm" id="admin-chat-delete-thread" data-delete-thread="' + esc(activeChatThread) + '">Delete chat</button>' : '') + '</div>' +
               '<div class="chat-log" id="admin-chat-log" style="min-height:0">' + conversation.map(function (message) {
-                var attach = (message.attachment || message.image) ? '<div style="margin-top:.35rem"><a href="' + esc(message.attachment || message.image) + '" data-open-image="' + esc(message.attachment || message.image) + '" title="Open attachment"><img src="' + esc(message.attachment || message.image) + '" alt="' + esc(message.attachmentName || "Attachment") + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem">' + esc(message.attachmentName || "Attachment") + '</span></div>' : '';
+                var attachSrc = message.attachment || message.image || "";
+                var attach = attachSrc ? '<div style="margin-top:.35rem"><a href="' + esc(attachSrc) + '" data-open-image="' + esc(attachSrc) + '" title="Open attachment"><img src="' + esc(attachSrc) + '" alt="' + esc(message.attachmentName || "Attachment") + '" style="max-width:180px;max-height:140px;border-radius:.55rem;border:1px solid #e5ddd0;display:block;object-fit:cover"></a><span class="chat-time" style="display:block;margin-top:.15rem">' + esc(message.attachmentName || "Attachment") + '</span></div>' : '';
                 var bodyHtml = String(esc(message.body || "")).replace(/(https?:\/\/[^\s<]+)/g, function (url) { return '<a href="' + url + '" target="_blank" rel="noopener" style="text-decoration:underline;word-break:break-all">' + url + '</a>'; });
                 if (message.type === "seller_application_form") {
                   bodyHtml = '<strong>Seller application form</strong><p style="margin:.3rem 0 0">Seller application form was sent to this customer in chat.</p>';
                 }
-                return '<div class="chat-msg ' + (message.role === "admin" ? "me" : "") + '">' + bodyHtml + attach +
-                  '<span class="chat-time">' + (message.role === "admin" ? "You" : "Customer") + " · " + formatDateTime(message.date) + ' <button type="button" class="chat-msg-delete" data-delete-chat-msg="' + esc(String(message.id)) + '" aria-label="Delete message" title="Delete message" style="background:none;border:0;color:inherit;cursor:pointer;padding:0 0 0 .35rem;font:inherit;opacity:.75">Delete</button></span></div>';
+                var fromAdmin = message.role === "admin";
+                var fromSeller = message.role === "seller";
+                var roleLabel = fromAdmin ? "You" : (fromSeller ? "Seller" : "Customer");
+                return '<div class="chat-msg ' + (fromAdmin ? "me" : "") + '"' + (fromSeller ? ' style="border-left:3px solid #c79a2e"' : "") + '>' + bodyHtml + attach +
+                  '<span class="chat-time">' + roleLabel + " · " + formatDateTime(message.date) + ' <button type="button" class="chat-msg-delete" data-delete-chat-msg="' + esc(String(message.id)) + '" aria-label="Delete message" title="Delete message" style="background:none;border:0;color:inherit;cursor:pointer;padding:0 0 0 .35rem;font:inherit;opacity:.75">Delete</button></span></div>';
               }).join("") + "</div>" +
               '<form class="chat-form" id="admin-chat-form" style="flex-wrap:wrap;align-items:flex-end;gap:.4rem">' +
                 '<label class="sr-only" for="admin-chat-input">Reply</label>' +
@@ -1559,12 +1725,12 @@
                   '<textarea id="admin-chat-input" class="input" rows="2" placeholder="" style="resize:vertical;min-height:2.6rem;max-height:8rem;flex:1 1 auto"></textarea>' +
                   '<label class="btn btn-outline btn-sm" for="admin-chat-attachment" style="cursor:pointer;margin:0;padding:.45rem .6rem;line-height:1;flex:0 0 auto" title="Attach image" aria-label="Attach image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.78-7.78"/></svg></label>' +
                   '<input id="admin-chat-attachment" type="file" accept="image/*" class="sr-only">' +
-                  '<button type="button" class="btn btn-outline btn-sm" id="admin-chat-send-seller-form" style="padding:.45rem .6rem;line-height:1;flex:0 0 auto" title="Send seller application form" aria-label="Send seller application form"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h4"/></svg></button>' +
+                  (activeThread && activeThread.kind === "live" ? '<button type="button" class="btn btn-outline btn-sm" id="admin-chat-send-seller-form" style="padding:.45rem .6rem;line-height:1;flex:0 0 auto" title="Send seller application form" aria-label="Send seller application form"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h4"/></svg></button>' : '') +
                   '<button class="btn btn-dark btn-sm" type="submit" style="flex:0 0 auto">Send</button>' +
                 '</div>' +
                 '<div id="admin-chat-attachment-name" class="small muted" style="width:100%;display:none"></div>' +
               '</form></div></div>'
-          : '<div class="empty-mini">No live chat messages yet. When a customer uses the Live chat button, their conversation appears here.</div>') +
+          : '<div class="empty-mini">No customer service messages yet. Live chat conversations and customer ↔ seller store messages appear here.</div>') +
       "</div>";
     }
 
@@ -2523,19 +2689,38 @@
 
     if (id === "livechat") {
       var showThreadNow = chatMobileShowThread || window.innerWidth > 760;
-      if (activeChatThread && showThreadNow) {
-        var chatAllRead = read(LIVE_CHAT_KEY, []);
-        var changedRead = false;
-        chatAllRead.forEach(function (message) {
-          if (message.thread === activeChatThread && message.role === "customer" && !message.readByAdmin) {
-            message.readByAdmin = true;
-            changedRead = true;
+      var activeConv = activeChatThread ? serviceConversations().byId[activeChatThread] : null;
+      if (activeConv && showThreadNow) {
+        if (activeConv.kind === "store") {
+          var storeReadList = readStoreSellerMessages(activeConv.sellerEmail);
+          var storeReadChanged = false;
+          var readAtIso = new Date().toISOString();
+          storeReadList.forEach(function (message) {
+            if (String(message.thread || "legacy") === String(activeConv.thread) && message.role !== "admin" && !message.readByAdmin) {
+              message.readByAdmin = true;
+              message.updatedAt = readAtIso;
+              storeReadChanged = true;
+            }
+          });
+          if (storeReadChanged) {
+            writeStoreSellerMessages(activeConv.sellerEmail, storeReadList);
+            renderPanel("livechat");
+            return;
           }
-        });
-        if (changedRead) {
-          write(LIVE_CHAT_KEY, chatAllRead);
-          renderPanel("livechat");
-          return;
+        } else {
+          var chatAllRead = read(LIVE_CHAT_KEY, []);
+          var changedRead = false;
+          chatAllRead.forEach(function (message) {
+            if (message.thread === activeConv.thread && message.role === "customer" && !message.readByAdmin) {
+              message.readByAdmin = true;
+              changedRead = true;
+            }
+          });
+          if (changedRead) {
+            write(LIVE_CHAT_KEY, chatAllRead);
+            renderPanel("livechat");
+            return;
+          }
         }
       }
 
@@ -2545,28 +2730,42 @@
         renderPanel("livechat");
       });
 
-      var tombstoneChatIds = function (ids) {
+      var tombstoneChatIds = function (ids, key) {
         if (!ids || !ids.length) return;
         try {
           if (window.DRM_BACKEND && typeof window.DRM_BACKEND.tombstoneDelete === "function") {
-            window.DRM_BACKEND.tombstoneDelete(LIVE_CHAT_KEY, ids).catch(function () {});
+            window.DRM_BACKEND.tombstoneDelete(key || LIVE_CHAT_KEY, ids).catch(function () {});
           }
         } catch (e) {}
       };
 
-      var deleteThreadBtn = $("#admin-chat-delete-thread");
-      if (deleteThreadBtn) deleteThreadBtn.addEventListener("click", function () {
-        var thread = deleteThreadBtn.getAttribute("data-delete-thread");
-        if (!thread) return;
+      var deleteConversation = function (convId) {
+        if (!convId) return;
         if (!confirm("Delete this entire conversation?")) return;
-        var before = read(LIVE_CHAT_KEY, []);
-        var deletedIds = before.filter(function (message) { return message.thread === thread; }).map(function (message) { return String(message.id); });
-        var all = before.filter(function (message) { return message.thread !== thread; });
-        write(LIVE_CHAT_KEY, all);
-        tombstoneChatIds(deletedIds);
-        if (activeChatThread === thread) { activeChatThread = null; chatMobileShowThread = false; }
+        var conv = serviceConversations().byId[convId];
+        if (!conv) { activeChatThread = null; renderPanel("livechat"); return; }
+        var deletedIds;
+        if (conv.kind === "store") {
+          var storeBefore = readStoreSellerMessages(conv.sellerEmail);
+          deletedIds = storeBefore.filter(function (message) { return String(message.thread || "legacy") === String(conv.thread); }).map(function (message) { return String(message.id); });
+          var storeAfter = storeBefore.filter(function (message) { return String(message.thread || "legacy") !== String(conv.thread); });
+          writeStoreSellerMessages(conv.sellerEmail, storeAfter);
+          tombstoneChatIds(deletedIds, sellerMessageStorageKey(conv.sellerEmail));
+        } else {
+          var before = read(LIVE_CHAT_KEY, []);
+          deletedIds = before.filter(function (message) { return message.thread === conv.thread; }).map(function (message) { return String(message.id); });
+          var all = before.filter(function (message) { return message.thread !== conv.thread; });
+          write(LIVE_CHAT_KEY, all);
+          tombstoneChatIds(deletedIds);
+        }
+        if (activeChatThread === convId) { activeChatThread = null; chatMobileShowThread = false; }
         toast("Conversation deleted.");
         renderPanel("livechat");
+      };
+
+      var deleteThreadBtn = $("#admin-chat-delete-thread");
+      if (deleteThreadBtn) deleteThreadBtn.addEventListener("click", function () {
+        deleteConversation(deleteThreadBtn.getAttribute("data-delete-thread"));
       });
 
       $$("#admin-panel [data-delete-chat-msg]").forEach(function (btn) {
@@ -2576,11 +2775,20 @@
           var idMsg = btn.getAttribute("data-delete-chat-msg");
           if (!idMsg) return;
           if (!confirm("Delete this message?")) return;
-          var before = read(LIVE_CHAT_KEY, []);
-          var deletedIds = before.filter(function (message) { return String(message.id) === String(idMsg); }).map(function (message) { return String(message.id); });
-          var all = before.filter(function (message) { return String(message.id) !== String(idMsg); });
-          write(LIVE_CHAT_KEY, all);
-          tombstoneChatIds(deletedIds);
+          var conv = activeChatThread ? serviceConversations().byId[activeChatThread] : null;
+          if (conv && conv.kind === "store") {
+            var storeBefore = readStoreSellerMessages(conv.sellerEmail);
+            var storeDeleted = storeBefore.filter(function (message) { return String(message.thread || "legacy") === String(conv.thread) && String(message.id) === String(idMsg); }).map(function (message) { return String(message.id); });
+            var storeAll = storeBefore.filter(function (message) { return !(String(message.thread || "legacy") === String(conv.thread) && String(message.id) === String(idMsg)); });
+            writeStoreSellerMessages(conv.sellerEmail, storeAll);
+            tombstoneChatIds(storeDeleted, sellerMessageStorageKey(conv.sellerEmail));
+          } else {
+            var before = read(LIVE_CHAT_KEY, []);
+            var deletedIds = before.filter(function (message) { return String(message.id) === String(idMsg); }).map(function (message) { return String(message.id); });
+            var all = before.filter(function (message) { return String(message.id) !== String(idMsg); });
+            write(LIVE_CHAT_KEY, all);
+            tombstoneChatIds(deletedIds);
+          }
           toast("Message deleted.");
           renderPanel("livechat");
         });
@@ -2604,17 +2812,7 @@
         btn.addEventListener("click", function (event) {
           event.preventDefault();
           event.stopPropagation();
-          var thread = btn.getAttribute("data-delete-thread-list");
-          if (!thread) return;
-          if (!confirm("Delete this entire conversation?")) return;
-          var before = read(LIVE_CHAT_KEY, []);
-          var deletedIds = before.filter(function (message) { return message.thread === thread; }).map(function (message) { return String(message.id); });
-          var all = before.filter(function (message) { return message.thread !== thread; });
-          write(LIVE_CHAT_KEY, all);
-          tombstoneChatIds(deletedIds);
-          if (activeChatThread === thread) { activeChatThread = null; chatMobileShowThread = false; }
-          toast("Conversation deleted.");
-          renderPanel("livechat");
+          deleteConversation(btn.getAttribute("data-delete-thread-list"));
         });
       });
 
@@ -2676,7 +2874,8 @@
 
       var adminSendSellerFormBtn = $("#admin-chat-send-seller-form");
       if (adminSendSellerFormBtn) adminSendSellerFormBtn.addEventListener("click", function () {
-        if (!activeChatThread) return toast("Select a conversation first.");
+        var formConv = activeChatThread ? serviceConversations().byId[activeChatThread] : null;
+        if (!formConv || formConv.kind !== "live") return toast("Select a live chat conversation first.");
         if (adminSendSellerFormBtn.disabled) return;
         adminSendSellerFormBtn.disabled = true;
         var oldLabel = adminSendSellerFormBtn.textContent;
@@ -2684,16 +2883,16 @@
         setTimeout(function () {
           try {
             var all = read(LIVE_CHAT_KEY, []);
-            var first = all.find(function (message) { return message.thread === activeChatThread; });
+            var first = all.find(function (message) { return message.thread === formConv.thread; });
             all.push({
-              id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
+              id: Date.now(), thread: formConv.thread, name: first ? first.name : "Customer",
               email: first ? first.email : "", role: "admin",
               body: "Seller application form",
               type: "seller_application_form",
               attachment: "", attachmentName: "",
               date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
             });
-            write(LIVE_CHAT_KEY, all);
+            if (write(LIVE_CHAT_KEY, all) === false) throw new Error("storage");
             toast("Seller application form sent.");
             renderPanel("livechat");
           } catch (err) {
@@ -2723,15 +2922,35 @@
         if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending…"; }
         var send = function (attachment) {
           try {
-            var all = read(LIVE_CHAT_KEY, []);
-            var first = all.find(function (message) { return message.thread === activeChatThread; });
-            all.push({
-              id: Date.now(), thread: activeChatThread, name: first ? first.name : "Customer",
-              email: first ? first.email : "", role: "admin", body: body,
-              attachment: attachment ? attachment.src : "", attachmentName: attachment ? attachment.name : "",
-              date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
-            });
-            write(LIVE_CHAT_KEY, all);
+            var conv = activeChatThread ? serviceConversations().byId[activeChatThread] : null;
+            if (!conv) throw new Error("Conversation no longer exists");
+            if (conv.kind === "store") {
+              var storeList = readStoreSellerMessages(conv.sellerEmail).slice();
+              var sample = storeList.find(function (m) { return m && m.role !== "seller" && m.role !== "admin"; }) || storeList[0] || {};
+              storeList.push({
+                id: "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+                thread: conv.thread,
+                sellerSlug: sample.sellerSlug || "",
+                seller: sample.seller || conv.sellerName || "",
+                sellerEmail: conv.sellerEmail,
+                customerName: conv.customerName || conv.name || "Customer",
+                customerEmail: conv.customerEmail || "",
+                role: "admin", from: "Support", body: body,
+                image: attachment ? attachment.src : "",
+                date: new Date().toISOString(), readBySeller: false, readByAdmin: true
+              });
+              if (!writeStoreSellerMessages(conv.sellerEmail, storeList)) throw new Error("storage");
+            } else {
+              var all = read(LIVE_CHAT_KEY, []);
+              var first = all.find(function (message) { return message.thread === conv.thread; });
+              all.push({
+                id: Date.now(), thread: conv.thread, name: first ? first.name : "Customer",
+                email: first ? first.email : "", role: "admin", body: body,
+                attachment: attachment ? attachment.src : "", attachmentName: attachment ? attachment.name : "",
+                date: new Date().toISOString(), readByCustomer: false, readByAdmin: true
+              });
+              if (write(LIVE_CHAT_KEY, all) === false) throw new Error("storage");
+            }
             toast("Reply sent.");
             renderPanel("livechat");
           } catch (err) {
@@ -2763,10 +2982,12 @@
     }
     try { wireAdminPanel(id); } catch (err) { console.error("Admin panel wire error:", err); }
     if (id === "livechat" && window.DRM_BACKEND && typeof window.DRM_BACKEND.pullKeys === "function") {
-      window.DRM_BACKEND.pullKeys(["dollarama-preview-live-chat"]).catch(function () {});
+      var chatPullKeys = [LIVE_CHAT_KEY];
+      sellerMessageScopes().forEach(function (sellerEmail) { chatPullKeys.push(sellerMessageStorageKey(sellerEmail)); });
+      window.DRM_BACKEND.pullKeys(chatPullKeys).catch(function () {});
     }
     // sync bottom nav active/counts
-    var chatUnread = read(LIVE_CHAT_KEY, []).filter(function (message) { return message.role === "customer" && !message.readByAdmin; }).length;
+    var chatUnread = serviceUnreadCount();
     var pendingDeposits = read("dollarama-preview-deposit-requests", []).filter(function (request) { return request.status === "pending"; }).length;
     var pendingApps = state.applications.filter(function (a) { return a.status === "pending"; }).length;
     $$(".admin-bottom-nav-item[data-admin-bottom]").forEach(function (a) {

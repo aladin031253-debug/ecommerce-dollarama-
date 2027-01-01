@@ -54,12 +54,27 @@
       return raw === null ? fallback : JSON.parse(raw);
     } catch (error) { return fallback; }
   }
+  var lastStorageWarningAt = 0;
+  function warnStorageFull() {
+    if (Date.now() - lastStorageWarningAt < 8000) return;
+    lastStorageWarningAt = Date.now();
+    try { toast("This device's storage is full. Some changes could not be saved — free up space or try again."); } catch (e2) {}
+  }
+  function reportStorageFailure(key, error) {
+    try {
+      window.dispatchEvent(new CustomEvent("drm:storage-error", { detail: { key: key, error: error && error.message ? error.message : String(error || "") } }));
+    } catch (e) {}
+    warnStorageFull();
+  }
+  try { window.addEventListener("drm:storage-error", function () { warnStorageFull(); }); } catch (eStorageListener) {}
   function write(key, value) {
     var actualKey = storageKey(key);
-    try { localStorage.setItem(actualKey, JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
+    var saved = true;
+    try { localStorage.setItem(actualKey, JSON.stringify(value)); } catch (error) { saved = false; reportStorageFailure(actualKey, error); }
     try {
       if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(actualKey, value);
     } catch (error) { /* backend sync optional */ }
+    return saved;
   }
 
   /* ── marketplace commission & seller resale settings (global) ── */
@@ -1685,13 +1700,15 @@ function stars(rating) {
   }
   function writeSellerMessages(email, list) {
     var clean = String(email || "").trim().toLowerCase();
-    if (!clean) return;
+    if (!clean) return false;
     var actualKey = sellerMessageKey(clean);
     var value = Array.isArray(list) ? list : [];
-    try { localStorage.setItem(actualKey, JSON.stringify(value)); } catch (error) { /* storage may be blocked */ }
+    var saved = true;
+    try { localStorage.setItem(actualKey, JSON.stringify(value)); } catch (error) { saved = false; reportStorageFailure(actualKey, error); }
     try {
       if (window.DRM_BACKEND && window.DRM_BACKEND.queuePush) window.DRM_BACKEND.queuePush(actualKey, value);
     } catch (error) { /* backend sync optional */ }
+    return saved;
   }
 
   function initHeroSearch() {
