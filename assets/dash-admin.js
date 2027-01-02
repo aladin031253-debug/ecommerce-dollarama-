@@ -1659,7 +1659,7 @@
       var selectedBalEmail = String((balanceTargetEmail || (state.customers[0] && state.customers[0].email) || "")).toLowerCase();
       var selectedBal = walletCents(selectedBalEmail);
       return '<div class="panel"><div class="panel-head"><div><h2>Manual balance adjuster</h2><p>Credit or debit a user wallet.</p></div><span class="badge badge-yellow">' + adjustments.length + " adjustments</span></div>" +
-        notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger.", "") +
+        notice("Positive amounts credit the wallet; negative amounts debit it. Every change is listed below and appears in the seller funds ledger. Wallet amounts never go below $0.00.", "") +
         '<form id="balance-form" class="form-grid" style="margin-top:.6rem">' +
           '<div class="field"><label class="label" for="balance-user-search">Search user/seller</label><input class="input" id="balance-user-search" placeholder="Search by name or email" value="' + esc(balanceSearchQuery) + '"></div>' +
           '<div class="field"><label class="label" for="balance-user">User</label><select class="select" id="balance-user">' + (userOptions || '<option value="">No users registered</option>') + '</select><p class="small muted" id="balance-user-current" style="margin-top:.35rem">Current balance: <strong>' + money(selectedBal) + '</strong></p><p class="small" id="balance-user-preview" style="margin:.25rem 0 0;font-weight:800"></p></div>' +
@@ -2439,9 +2439,10 @@
         preview.style.color = "";
         return;
       }
-      var next = selectedBalanceCents() + Math.round(amountUsd * 100);
-      preview.textContent = "New balance: " + money(next) + (next < 0 ? " · negative ledger balance" : "");
-      preview.style.color = next < 0 ? "var(--red)" : "var(--green)";
+      var rawNext = selectedBalanceCents() + Math.round(amountUsd * 100);
+      var next = Math.max(0, rawNext);
+      preview.textContent = "New balance: " + money(next) + (rawNext < 0 ? " · debit capped at available balance" : "");
+      preview.style.color = rawNext < 0 ? "var(--red)" : "var(--green)";
     }
     function updateBalanceCurrent() {
       if (!balanceUserSel || !balanceCurrent) return;

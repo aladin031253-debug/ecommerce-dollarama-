@@ -1037,7 +1037,7 @@
         [["Profit (delivered)", money(stats.deliveredProfit || 0), "chart"], ["Commission target (delivered)", money(stats.commissionEarned), "chart"], ["Orders placed", stats.ordersPlaced, "package"], ["Units sold (delivered)", stats.deliveredUnits, "check-circle"], ["Products in store", catalog().length, "box"], ["Wallet amount", money(stats.available), "wallet"]].map(function (stat) {
           return '<div class="stat-card"><span class="stat-icon">' + icon(stat[2], 15) + '</span><p class="stat-value">' + stat[1] + '</p><p class="stat-label">' + stat[0] + "</p></div>";
         }).join("") + "</div>" +
-        '<p class="small muted" style="margin:.55rem .1rem 0;line-height:1.45">Profit is delivered-order sales after company commission and the actual Buy-products cost. Wallet amount is cash only: approved deposits + delivered sales − stock purchases − adjustments − withdrawals.</p>' +
+        '<p class="small muted" style="margin:.55rem .1rem 0;line-height:1.45">Profit is delivered-order sales after company commission and the actual Buy-products cost. Wallet amount is cash only: approved deposits + delivered sales − stock purchases − adjustments − withdrawals. On delivery the wallet receives the order\'s invested stock cost plus its profit. The wallet amount never goes below $0.00.</p>' +
         '<div class="panel" style="margin-top:.7rem"><div class="panel-head"><h2>Recent orders</h2><a class="link-arrow" href="#orders">All orders ' + icon("arrow", 12) + '</a></div>' +
           (orders.length
             ? '<div class="orders-layout"><div class="orders-layout-table">' + ordersTable(orders.slice(0, 3)) + '</div><div class="orders-layout-summary">' + ordersAmountSummary(orders) + '</div></div>'
@@ -1219,7 +1219,9 @@
       var ledger = [];
       sellerOrders().forEach(function (order) {
         if (orderStatus(order) === "delivered") {
-          ledger.push({ date: order.date, type: "Sale", text: order.number, amount: sellerNet(sellerOrderTotal(order)), status: "settled" });
+          var sale = orderBreakdown(order);
+          var saleAmount = sale && sale.matched ? sale.net : sellerNet(sellerOrderTotal(order));
+          ledger.push({ date: order.date, type: "Sale", text: order.number, amount: saleAmount, status: "settled" });
         }
       });
       deposits.forEach(function (deposit) {

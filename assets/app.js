@@ -263,9 +263,10 @@
      admin Users & customers table so all three always show the same number.
      Wallet = approved deposits + delivered sales (net of company commission)
      + balance adjustments - reserved/paid withdrawals - inventory purchases.
-     It is the exact sum of the funds ledger, so a debit larger than the
-     current balance carries over as a negative balance instead of silently
-     forgiving debt and inflating later credits. */
+     The account balance never goes below $0.00: a debit larger than the
+     balance is capped at $0.00 so the wallet is never displayed negative.
+     For each delivered order the wallet credit is the seller's net sale
+     amount, which equals the invested stock cost plus the order's profit. */
   function walletSummary(email) {
     var key = String(email || "").trim().toLowerCase();
     var commission = commissionSettings();
@@ -310,7 +311,9 @@
       result.deliveredGross += b.gross;
       result.deliveredNet += b.net;
       result.deliveredCost += b.cost;
-      events.push({ at: stampOf(order.date, order.id), id: String(order.number || order.id || ""), delta: b.net });
+      // Crediting the seller's net sale returns the invested stock cost
+      // (b.cost) plus the order profit (b.profit); b.net === b.cost + b.profit.
+      events.push({ at: stampOf(order.date, order.id), id: String(order.number || order.id || ""), delta: b.profit + b.cost });
     });
     result.deliveredProfit = result.deliveredNet - result.deliveredCost;
     result.commissionEarned = Math.round(result.deliveredGross * sellerRate);
@@ -366,10 +369,12 @@
       return String(a.id).localeCompare(String(b.id));
     });
     var raw = 0;
+    var balance = 0;
     events.forEach(function (ev) {
       raw += ev.delta;
+      balance = Math.max(0, balance + ev.delta);
     });
-    result.wallet = raw;
+    result.wallet = Math.max(0, balance);
     result.raw = raw;
     return result;
   }
